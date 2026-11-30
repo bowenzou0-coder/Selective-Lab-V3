@@ -283,7 +283,7 @@ export function WritingAnswerPane({
       </div>
 
       {/* Plain Text Writing Editor (spellCheck disabled per NSW CBT rules) */}
-      <div>
+      <div data-tour="exam-writing-editor">
         <label htmlFor="writing-response-editor" className="sr-only">
           {t('writ.defaultTitle')}
         </label>

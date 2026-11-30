@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { Express } from 'express';
 import { requireStudentOrAdmin, type AuthenticatedRequest } from '../auth.ts';
-import { decidePracticeQuestionOrderWithGemini, getOrCreateDailyFocusPlan } from '../geminiPlanner.ts';
+import { getOrCreateDailyFocusPlan } from '../geminiPlanner.ts';
 import type { QuestionSelectionItem } from '../storage/repository.ts';
 import {
   DEFAULT_AUTO_CALIBRATE,
@@ -15,6 +15,7 @@ import {
   type SessionSelectionDecision,
 } from '../../shared/contracts.ts';
 import {
+  clampAlgorithmAdjustments,
   computeOfficialPaceMinutesForItems,
   MAX_POOL_MOCK_COUNTS,
   repairDrillTimeLimitSec,
@@ -24,6 +25,7 @@ import {
   selectPoolMockQuestions,
   selectPracticeSession,
   selectRepairDrillQuestions,
+  toStudentQuestionView,
 } from '../../shared/engine.ts';
 import type { AppContext } from '../context.ts';
 import {
@@ -74,6 +76,7 @@ export function registerSessionCreateRoute(app: Express, ctx: AppContext): void 
       const customTimeLimitSec =
         req.body?.customTimeLimitSec !== undefined ? Number(req.body.customTimeLimitSec) : undefined;
       const repairTargetIds = parseRepairTargetIds(req.body?.questionIds);
+      const requestedCoachMode = req.body?.coachMode === true;
 
       if (mode === 'admin_calibration') {
         res.status(403).json({ error: 'Admin calibration sessions must be created via /api/admin/calibration/session.' });
@@ -294,11 +297,13 @@ export function registerSessionCreateRoute(app: Express, ctx: AppContext): void 
                 skillStates,
                 evidenceMap,
                 questionMemory,
+                recentAttempts: () => repo.listPartAttempts(80, studentId, false),
                 questions: () =>
                   effectiveSection
                     ? repo.listSelectionQuestions({ qcStatus: 'active', poolType: 'practice' })
                     : Promise.resolve(candidateQuestions),
                 config: effectiveConfig,
+                preferFastDeterministic: true,
                 nowIso,
               })).plan;
         const seed = Date.now() & 0xfffffff;
@@ -319,22 +324,36 @@ export function registerSessionCreateRoute(app: Express, ctx: AppContext): void 
         } else {
           const cappedDrillCount =
             questionCount !== undefined ? Math.min(50, Math.max(1, questionCount)) : undefined;
-          const ordered = await decidePracticeQuestionOrderWithGemini({
+          const baseAdj = clampAlgorithmAdjustments(dailyPlan?.algorithmAdjustments);
+          const dailyLimitsOverride =
+            effectiveConfig.autoCalibrate?.enabled && dailyPlan?.dailyQuestionLimitBySection
+              ? dailyPlan.dailyQuestionLimitBySection
+              : undefined;
+          // Instant deterministic difficulty-calibrated selection (<10ms) so Start Practice never stalls on network AI calls.
+          selectedMeta = selectPracticeSession({
             mode: normalizedMode,
             sectionFilter: effectiveSection,
             difficulty: effectiveSection ? difficulty : undefined,
+            sectionDifficulty: dailyPlan?.sectionDifficulty,
             questions: candidateQuestions,
             skillStates,
             questionMemory,
             evidenceMap,
-            dailyPlan,
+            skillFocusWeights: dailyPlan?.skillWeights,
+            algorithmAdjustments: baseAdj,
+            dailyLimitsOverride,
             questionCountOverride: cappedDrillCount,
             config: effectiveConfig,
             nowIso,
             seed,
           });
-          selectedMeta = ordered.questions;
-          selectionDecision = ordered.decision;
+          selectionDecision = {
+            source: 'deterministic',
+            rationale:
+              dailyPlan?.rationale ||
+              'Selected by difficulty-calibrated SM-2 spaced review, retention checks, and skill priority scoring.',
+            algorithmAdjustments: baseAdj,
+          };
         }
         effectiveMode = normalizedMode;
         if (mode === 'writing_sprint') {
@@ -389,6 +408,14 @@ export function registerSessionCreateRoute(app: Express, ctx: AppContext): void 
           ? new Date(Date.parse(startedAtIso) + effectiveTimeLimitSec * 1000).toISOString()
           : undefined;
 
+      // Coach Mode is strictly restricted to targeted practice drills & repair drills (never mocks/benchmarks/diagnostic).
+      const coachModeAllowed =
+        requestedCoachMode &&
+        !mockSource &&
+        !batchId &&
+        !mockBatch &&
+        (effectiveMode === 'repair_drill' || (effectiveMode === 'section_drill' && Boolean(sectionFilter) && sectionFilter !== 'WRIT'));
+
       const session: SessionRecord = {
         sessionId: `sess_${crypto.randomUUID().slice(0, 12)}`,
         studentId,
@@ -404,6 +431,7 @@ export function registerSessionCreateRoute(app: Express, ctx: AppContext): void 
         ...(difficulty && (mockSource === 'pool' || (effectiveMode === 'section_drill' && Boolean(sectionFilter)))
           ? { difficultyPreset: difficulty }
           : {}),
+        ...(coachModeAllowed ? { coachMode: true } : {}),
         timeMultiplier,
         status: 'in_progress',
         plannedQuestionIds: snapshots.map((s) => s.questionId),
@@ -439,9 +467,13 @@ export function registerSessionCreateRoute(app: Express, ctx: AppContext): void 
         return;
       }
 
+      // Return stripped StudentQuestionView[] directly so SessionPlayerView paints Q1 in 0ms without a second roundtrip.
+      const studentQuestions = snapshots.map((s) => toStudentQuestionView(s.question, s.stimulus, false));
+
       res.status(201).json({
         sessionId: session.sessionId,
         session,
+        questions: studentQuestions,
         serverNowIso: new Date().toISOString(),
       });
     } catch (err) {

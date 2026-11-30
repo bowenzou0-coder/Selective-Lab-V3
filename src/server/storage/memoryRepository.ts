@@ -14,6 +14,7 @@ import type {
   QuestionItem,
   QuestionMasteryEvidence,
   QuestionMemoryState,
+  RecurringTrapStat,
   SessionCheckpoint,
   SessionQuestionSnapshot,
   SessionRecord,
@@ -27,6 +28,7 @@ import { DEFAULT_LEARNING_CONFIG, type SectionCode } from '../../shared/contract
 import { computeBankMasterySummary, computeEvidenceRevision } from '../../shared/mastery.ts';
 import { computePoolHealth, deriveQuestionProgressMeta, type PoolHealthSummary } from '../../shared/bankStatus.ts';
 import { getQuestionBatchTag } from '../../shared/engine.ts';
+import { getSydneyDateString } from '../../shared/sydneyDate.ts';
 import { computeCanonicalHash } from '../manifestValidator.ts';
 import { buildMediaMigrationManifest } from '../mediaService.ts';
 import { deepFreeze, toQuestionMeta, toQuestionSelection } from './questionBankCache.ts';
@@ -797,8 +799,12 @@ export class MemoryRepository implements AppRepository {
   }
 
   async getTodayAttemptCounts(studentId: string, datePrefix: string): Promise<TodayAttemptCounts> {
+    const isYmd = /^\d{4}-\d{2}-\d{2}$/.test(datePrefix);
     const rows = this.attempts.filter(
-      (a) => (a.studentId || DEFAULT_STUDENT_ID) === studentId && !a.isSandbox && a.createdAt.startsWith(datePrefix)
+      (a) =>
+        (a.studentId || DEFAULT_STUDENT_ID) === studentId &&
+        !a.isSandbox &&
+        (isYmd ? getSydneyDateString(a.createdAt) === datePrefix : a.createdAt.startsWith(datePrefix))
     );
     return {
       attempted: rows.length,
@@ -1291,6 +1297,68 @@ export class MemoryRepository implements AppRepository {
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
       .slice(0, limit)
       .map((a) => structuredClone(a));
+  }
+
+  async listRecentAttemptsForSkills(
+    studentId: string,
+    skillIds: string[],
+    perSkillLimit = 20
+  ): Promise<Map<string, boolean[]>> {
+    const wanted = new Set(skillIds.filter(Boolean));
+    const out = new Map<string, boolean[]>();
+    if (wanted.size === 0) return out;
+    const sorted = this.attempts
+      .filter((a) => (a.studentId || DEFAULT_STUDENT_ID) === studentId && !a.isSandbox && wanted.has(a.skillId))
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    for (const a of sorted) {
+      const list = out.get(a.skillId) ?? [];
+      if (list.length < perSkillLimit) {
+        list.push(Boolean(a.isCorrect));
+        out.set(a.skillId, list);
+      }
+    }
+    return out;
+  }
+
+  async getRecurringTrapStats(studentId: string, limit = 6): Promise<RecurringTrapStat[]> {
+    const misses = this.attempts
+      .filter((a) => (a.studentId || DEFAULT_STUDENT_ID) === studentId && !a.isSandbox && !a.isCorrect)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .slice(0, 300);
+
+    const agg = new Map<string, { section: SectionCode; missCount: number; qids: Set<string>; latestMs: number }>();
+    for (const a of misses) {
+      const tags = a.trapTags;
+      if (!tags || tags.length === 0) continue;
+      const section: SectionCode = a.skillId.startsWith('READ.')
+        ? 'READ'
+        : a.skillId.startsWith('MATH.')
+          ? 'MATH'
+          : a.skillId.startsWith('THINK.')
+            ? 'THINK'
+            : 'WRIT';
+      const ts = Date.parse(a.createdAt) || 0;
+      for (const rawTag of tags) {
+        const tag = rawTag.trim();
+        if (!tag) continue;
+        const cur = agg.get(tag) || { section, missCount: 0, qids: new Set<string>(), latestMs: ts };
+        cur.missCount += 1;
+        cur.qids.add(a.questionId);
+        if (ts > cur.latestMs) cur.latestMs = ts;
+        agg.set(tag, cur);
+      }
+    }
+
+    return Array.from(agg.entries())
+      .filter(([, v]) => v.missCount >= 2)
+      .sort((a, b) => b[1].missCount - a[1].missCount || b[1].latestMs - a[1].latestMs)
+      .slice(0, Math.max(1, Math.min(20, limit)))
+      .map(([tag, v]) => ({
+        tag,
+        section: v.section,
+        missCount: v.missCount,
+        recentQuestionIds: Array.from(v.qids).slice(0, 3),
+      }));
   }
 
   async getQuestionEvidence(studentId: string): Promise<Record<string, QuestionMasteryEvidence>> {

@@ -1,9 +1,9 @@
-import { createSession } from '../sessionLaunch';
+import { createSession, warmSessionPlayer } from '../sessionLaunch';
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Play, RotateCcw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Play, RotateCcw, Shield } from 'lucide-react';
 import { api, peekCachedResource, type DashboardResponse } from '../api';
 import { getLocalizedSectionMixParts, useI18n } from '../i18n';
-import type { DifficultyPreset, SectionCode } from '../../shared/contracts';
+import type { DifficultyCalibrationTier, DifficultyPreset, SectionCode } from '../../shared/contracts';
 import {
   IsometricBookStarIllustration,
   IsometricCompassTimerIllustration,
@@ -64,9 +64,11 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
   const [pendingLaunch, setPendingLaunch] = useState<PendingLaunchSpec | null>(null);
   const [error, setError] = useState('');
 
-  // Flexible Practice Drill counts per section (default 10) and blended difficulty preset
+  // Flexible Practice Drill counts per section (default 10), blended difficulty preset, and Coach Mode toggle
   const [drillCounts, setDrillCounts] = useState<DrillCounts>(() => drillCountsFrom(initialDashboard));
   const [drillDifficulty, setDrillDifficulty] = useState<DifficultyPreset>('medium');
+  const [drillCoachMode, setDrillCoachMode] = useState(false);
+  const userTouchedDifficultyRef = useRef(false);
 
   const drillDefaultRef = useRef(initialDashboard?.sectionDrillQuestionCount);
 
@@ -85,6 +87,12 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
         if (res.sectionDrillQuestionCount && drillDefaultRef.current !== res.sectionDrillQuestionCount) {
           drillDefaultRef.current = res.sectionDrillQuestionCount;
           setDrillCounts(drillCountsFrom(res));
+        }
+        // Align default drill difficulty with today's calibrated tier unless the learner picked one manually.
+        if (!userTouchedDifficultyRef.current && res.dailyFocusPlan?.sectionDifficulty) {
+          const recSec = res.dailyFocusPlan.recommendedSection || 'MATH';
+          const preset = res.dailyFocusPlan.sectionDifficulty[recSec]?.recommendedPreset;
+          if (preset) setDrillDifficulty(preset);
         }
         setError('');
         if (res.shouldShowOnboarding) {
@@ -138,31 +146,40 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
 
   const dailyMixSummaryParts = getLocalizedSectionMixParts(dailyLimits, sectionShortLabel);
 
+  // 1-click instant start for everyday Today's Practice & Section Drills (no extra modal friction);
+  // full timed mocks & benchmarks still use the confirmation dialog.
   const requestDailyLaunch = () => {
-    const goalMin = data?.dailyGoalMinutes ?? 25;
-    setPendingLaunch({
-      key: 'daily',
-      title: t('home.modalTodaysSetTitle'),
-      questionCountLabel:
-        dailyTotalQuestions > 0
-          ? `${t('home.modalDrillCount', { count: dailyTotalQuestions })} (${dailyMixSummaryParts.join(isZh ? '、' : ', ')})`
-          : t('home.todayPlanFallback'),
-      durationLabel: t('home.modalDailyDuration', { min: goalMin }),
-      payload: { mode: 'daily_adaptive' },
-    });
+    void launch('daily', { mode: 'daily_adaptive' });
   };
-
 
   const requestDrillLaunch = (drill: SectionDrill) => {
-    setPendingLaunch(buildDrillLaunchSpec(drill, drillCounts, data, t, isZh, drillDifficulty));
+    const spec = buildDrillLaunchSpec(drill, drillCounts, data, t, isZh, drillDifficulty, drillCoachMode);
+    if (drill.code === 'WRIT') {
+      setPendingLaunch(spec);
+      return;
+    }
+    void launch(spec.key, spec.payload);
   };
 
+  const tierLabel = (tier: DifficultyCalibrationTier): string => {
+    if (tier === 'confidence_rebuild') return t('home.calRebuild');
+    if (tier === 'consolidate') return t('home.calConsolidate');
+    if (tier === 'progressive_overload') return t('home.calStepUp');
+    if (tier === 'selective_peak') return t('home.calPeak');
+    return t('home.calBalanced');
+  };
 
   const focusPlan = data?.dailyFocusPlan;
   const writingDrill = SECTION_DRILLS[3];
   const todayMinutes = data?.todayMinutes ?? 0;
   const dailyGoalMinutes = data?.dailyGoalMinutes ?? 25;
   const streakDays = data?.streakDays ?? 0;
+  const streakShields = data?.streakShieldAvailable ?? 0;
+  const todayDone = data?.todaySlotsAttempted ?? 0;
+  const dailyTargetQs = Math.max(1, dailyTotalQuestions);
+  const dailyProgressPct = Math.min(100, Math.round((todayDone / dailyTargetQs) * 100));
+  const dailyComplete = todayDone >= dailyTargetQs && dailyTotalQuestions > 0;
+  const remainingTodayQs = Math.max(0, dailyTargetQs - todayDone);
 
   return (
     <main className="px-4 sm:px-7 lg:px-9 py-8 sm:py-10 space-y-12 max-w-[1160px] mx-auto">
@@ -271,8 +288,19 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
               </div>
               <div className="h-10 w-px bg-[#113C36]/15" aria-hidden="true" />
               <div>
-                <div className="font-serif-display font-extrabold text-[44px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
-                  {loading ? <Skeleton className="skeleton-on-tint h-[44px] w-[2.2ch]" /> : `${streakDays}d`}
+                <div className="flex items-center gap-2">
+                  <div className="font-serif-display font-extrabold text-[44px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
+                    {loading ? <Skeleton className="skeleton-on-tint h-[44px] w-[2.2ch]" /> : `${streakDays}d`}
+                  </div>
+                  {!loading && (streakShields > 0 || data?.streakShieldUsedRecently) && (
+                    <span
+                      title={t('home.streakShieldHint')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/70 text-[11px] font-sans-display font-semibold text-[#113C36]"
+                    >
+                      <Shield className="w-3 h-3 text-[#1D6346]" />
+                      <span>{data?.streakShieldUsedRecently ? t('home.shieldProtected') : t('home.shieldCount', { count: streakShields })}</span>
+                    </span>
+                  )}
                 </div>
                 <div className="mt-1.5 text-xs font-medium text-[#113C36]/75">
                   {t('home.studyStreak')}
@@ -280,10 +308,37 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
               </div>
             </div>
 
+            {/* Systematic Daily Study Progress Bar (holds learners to the full calibrated daily target) */}
+            {!loading && dailyTotalQuestions > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#113C36]/85 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5">
+                    {dailyComplete && <CheckCircle2 className="w-3.5 h-3.5 text-[#1D6346] shrink-0" />}
+                    <span>
+                      {dailyComplete
+                        ? t('home.dailyTargetComplete', { done: todayDone, target: dailyTargetQs })
+                        : t('home.dailyTargetProgress', { done: todayDone, target: dailyTargetQs, remaining: remainingTodayQs })}
+                    </span>
+                  </span>
+                  <span className="font-sans-display font-semibold">{dailyProgressPct}%</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-[#113C36]/15 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                      dailyComplete ? 'bg-[#1D6346]' : 'bg-[#113C36]'
+                    }`}
+                    style={{ width: `${dailyProgressPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <button
                 type="button"
                 disabled={launching !== null}
+                onPointerEnter={warmSessionPlayer}
+                onFocus={warmSessionPlayer}
                 onClick={requestDailyLaunch}
                 className="px-5 py-2.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold inline-flex items-center gap-2 transition-tactile disabled:opacity-60 cursor-pointer whitespace-nowrap"
               >
@@ -375,6 +430,28 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
             </div>
           </div>
           <p className="text-[13px] text-[#4A5955] leading-relaxed">{focusPlan.rationale}</p>
+          {focusPlan.sectionDifficulty && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {(['READ', 'MATH', 'THINK'] as const).map((sec) => {
+                const cal = focusPlan.sectionDifficulty![sec];
+                if (!cal) return null;
+                const badgeCls =
+                  cal.tier === 'progressive_overload' || cal.tier === 'selective_peak'
+                    ? 'bg-[#E5F0EA] border-[#C5DDD1] text-[#1D6346]'
+                    : cal.tier === 'confidence_rebuild'
+                      ? 'bg-[#FDF0E2] border-[#EAB690]/60 text-[#A35116]'
+                      : 'bg-white border-[#E5DFD5] text-[#4A5955]';
+                return (
+                  <span
+                    key={sec}
+                    className={`px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${badgeCls}`}
+                  >
+                    {sectionShortLabel(sec)}: {tierLabel(cal.tier)}
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
 
@@ -419,9 +496,14 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
         data={data}
         drillCounts={drillCounts}
         difficulty={drillDifficulty}
+        coachMode={drillCoachMode}
         launching={launching}
         onChangeCount={(section, count) => setDrillCounts((prev) => ({ ...prev, [section]: count }))}
-        onChangeDifficulty={setDrillDifficulty}
+        onChangeDifficulty={(next) => {
+          userTouchedDifficultyRef.current = true;
+          setDrillDifficulty(next);
+        }}
+        onChangeCoachMode={setDrillCoachMode}
         onRequestDrill={requestDrillLaunch}
       />
 

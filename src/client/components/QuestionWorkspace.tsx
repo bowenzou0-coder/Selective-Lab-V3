@@ -239,12 +239,13 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
               (mode === 'adminPreview' && primaryPart?.evidenceRefs)) &&
               ((primaryRes?.evidenceRefs || primaryPart?.evidenceRefs || []).length > 0) && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {(primaryRes?.evidenceRefs || primaryPart?.evidenceRefs || []).map((ev) => {
+                  {(primaryRes?.evidenceRefs || primaryPart?.evidenceRefs || []).map((ev, evIdx) => {
                     const isActive = activeEvidenceRef?.refId === ev.refId;
                     return (
                       <button
                         key={ev.refId}
                         type="button"
+                        data-tour={evIdx === 0 ? 'review-evidence-btn' : undefined}
                         onClick={() => handleCitationClick(ev)}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-tactile ${
                           isActive
@@ -435,6 +436,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
         {/* LEFT PANE: #FFFFFF Open-Book Reading / Stimulus Sheet */}
         <section
           id={`${paneIdBase}-stimulus`}
+          data-tour="exam-passage"
           aria-label={t('ws.passageAndVisual')}
           className={`min-w-0 ${mobileTab === 'stimulus' ? 'block' : 'hidden lg:block'} ${
             embedded
@@ -494,6 +496,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
         {/* RIGHT PANE: #FAF8F5 Answer Pane */}
         <section
           id={`${paneIdBase}-answer`}
+          data-tour="exam-answer-panel"
           aria-label={t('ws.questionAndAnswer')}
           className={`min-w-0 ${mobileTab === 'answer' ? 'flex' : 'hidden lg:flex'} ${
             embedded
@@ -571,9 +574,10 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                 {shouldUseVisualOptionGrid(activePart.options) ? (
                   <div
                     data-testid="visual-options-grid"
+                    data-tour="exam-options"
                     className="grid grid-cols-2 gap-3"
                   >
-                    {activePart.options.map((opt) => {
+                    {activePart.options.map((opt, optIdx) => {
                       const picked = answersByPartId[activePart.partId] === opt.key;
                       const elim = !readOnly && (eliminatedByPartId[activePart.partId] || []).includes(opt.key);
                       const isCorrect = singlePartCorrectKey === opt.key;
@@ -660,6 +664,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                           {!readOnly && (
                             <button
                               type="button"
+                              data-tour={optIdx === 0 ? 'exam-eliminate-first' : undefined}
                               aria-label={`${t('ws.crossOutOption')} ${opt.key}`}
                               aria-pressed={elim}
                               title={t('ws.crossOutOption')}
@@ -692,8 +697,8 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                     })}
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
-                    {activePart.options.map((opt) => {
+                  <div data-tour="exam-options" className="space-y-2.5">
+                    {activePart.options.map((opt, optIdx) => {
                       const picked = answersByPartId[activePart.partId] === opt.key;
                       const elim = !readOnly && (eliminatedByPartId[activePart.partId] || []).includes(opt.key);
                       const isCorrect = singlePartCorrectKey === opt.key;
@@ -766,6 +771,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                           {!readOnly && (
                             <button
                               type="button"
+                              data-tour={optIdx === 0 ? 'exam-eliminate-first' : undefined}
                               aria-label={`${t('ws.crossOutOption')} ${opt.key}`}
                               aria-pressed={elim}
                               title={t('ws.crossOutOption')}

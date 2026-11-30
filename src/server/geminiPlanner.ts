@@ -4,6 +4,7 @@ import {
   type DailyFocusPlan,
   type DifficultyPreset,
   type LearningConfig,
+  type PartAttemptRecord,
   type QuestionItem,
   type QuestionMasteryEvidence,
   type QuestionMemoryState,
@@ -12,6 +13,7 @@ import {
   type SessionSelectionDecision,
   type SkillState,
 } from '../shared/contracts.ts';
+import { getSydneyDateString } from '../shared/sydneyDate.ts';
 import {
   clampAlgorithmAdjustments,
   pickReadingCohesive,
@@ -441,10 +443,14 @@ type DailyFocusPlanInput = {
   skillStates: MaybeLazy<Record<string, SkillState>>;
   evidenceMap: MaybeLazy<Record<string, QuestionMasteryEvidence>>;
   questionMemory: MaybeLazy<Record<string, QuestionMemoryState>>;
+  /** Optional recent non-sandbox attempts to drive fast difficulty progressive overload / confidence guard. */
+  recentAttempts?: MaybeLazy<PartAttemptRecord[]>;
   /** Pass a loader to fetch the bank only when today's plan is not already cached. */
   questions: MaybeLazy<SelectionQuestion[]>;
   config?: LearningConfig;
   forceRefresh?: boolean;
+  /** Skip blocking Gemini API roundtrip on interactive hot paths (e.g. dashboard load, session create). */
+  preferFastDeterministic?: boolean;
   nowIso?: string;
   decideFn?: DecisionsExecutor;
 };
@@ -473,7 +479,7 @@ export async function getOrCreateDailyFocusPlan(input: DailyFocusPlanInput): Pro
     requests = new Map();
     dailyFocusInFlight.set(input.repo, requests);
   }
-  const key = `${input.studentId}:${(input.nowIso ?? new Date().toISOString()).slice(0, 10)}`;
+  const key = `${input.studentId}:${getSydneyDateString(input.nowIso ?? new Date().toISOString())}`;
   const existing = requests.get(key);
   if (existing) return existing;
   const pending = loadOrCreateDailyFocusPlan(input);
@@ -487,7 +493,7 @@ export async function getOrCreateDailyFocusPlan(input: DailyFocusPlanInput): Pro
 
 async function loadOrCreateDailyFocusPlan(input: DailyFocusPlanInput): Promise<DailyFocusPlanResult> {
   const nowIso = input.nowIso ?? new Date().toISOString();
-  const planDate = nowIso.slice(0, 10);
+  const planDate = getSydneyDateString(nowIso);
 
   const wantsAutoCalibrate = Boolean(input.config?.autoCalibrate?.enabled);
 
@@ -503,23 +509,25 @@ async function loadOrCreateDailyFocusPlan(input: DailyFocusPlanInput): Promise<D
     }
   }
 
-  const [questions, skillStates, evidenceMap, questionMemory] = await Promise.all([
+  const [questions, skillStates, evidenceMap, questionMemory, recentAttempts] = await Promise.all([
     resolveLazy(input.questions),
     resolveLazy(input.skillStates),
     resolveLazy(input.evidenceMap),
     resolveLazy(input.questionMemory),
+    input.recentAttempts ? resolveLazy(input.recentAttempts) : Promise.resolve(undefined),
   ]);
   const deterministic = buildDeterministicDailyFocusPlan({
     studentId: input.studentId,
     skillStates,
     evidenceMap,
     questionMemory,
+    recentAttempts,
     questions,
     config: input.config,
     nowIso,
   });
 
-  if (!input.decideFn && !isGeminiConfigured()) {
+  if (input.preferFastDeterministic || (!input.decideFn && !isGeminiConfigured())) {
     await input.repo.saveDailyFocusPlan(input.studentId, deterministic).catch(() => undefined);
     return { plan: deterministic };
   }
@@ -560,6 +568,7 @@ export async function generateDailyFocusPlanStateless(input: {
   skillStates: Record<string, SkillState>;
   evidenceMap: Record<string, QuestionMasteryEvidence>;
   questionMemory: Record<string, QuestionMemoryState>;
+  recentAttempts?: PartAttemptRecord[];
   questions: SelectionQuestion[];
   config?: LearningConfig;
   nowIso?: string;
@@ -571,6 +580,7 @@ export async function generateDailyFocusPlanStateless(input: {
     skillStates: input.skillStates,
     evidenceMap: input.evidenceMap,
     questionMemory: input.questionMemory,
+    recentAttempts: input.recentAttempts,
     questions: input.questions,
     config: input.config,
     nowIso,
@@ -631,6 +641,7 @@ export async function decidePracticeQuestionOrderWithGemini<
     mode: input.mode,
     sectionFilter: input.sectionFilter,
     difficulty: input.difficulty,
+    sectionDifficulty: input.dailyPlan?.sectionDifficulty,
     questions: input.questions,
     skillStates: input.skillStates,
     questionMemory: input.questionMemory,

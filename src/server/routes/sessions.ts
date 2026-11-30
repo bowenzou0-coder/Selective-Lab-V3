@@ -57,6 +57,7 @@ export function registerSessionRoutes(app: Express, ctx: AppContext): void {
       );
 
       let reviewResults: Record<string, MarkingResult[]> | undefined;
+      let coachReviewResults: Record<string, MarkingResult[]> | undefined;
       let writingReview:
         | {
             submissionId: string;
@@ -68,6 +69,18 @@ export function registerSessionRoutes(app: Express, ctx: AppContext): void {
             evaluatingInProgress?: boolean;
           }[]
         | undefined;
+
+      // In Coach Mode (drills & repair drills), only reveal explanations for questions the learner has already locked & checked.
+      if (!isSubmitted && session.coachMode && session.checkpoint?.coachCheckedQuestionIds?.length) {
+        const checkedSet = new Set(session.checkpoint.coachCheckedQuestionIds);
+        const answers = session.checkpoint.answersByPartId ?? {};
+        coachReviewResults = {};
+        for (const pair of pairs) {
+          if (!checkedSet.has(pair.question.questionId) || pair.question.formatType === 'WRIT_TYPED_TASK') continue;
+          const { results } = gradeSubmission(pair.question, answers);
+          coachReviewResults[pair.question.questionId] = results;
+        }
+      }
 
       if (isSubmitted) {
         if (session.submissionSummary?.reviewResults) {
@@ -111,6 +124,7 @@ export function registerSessionRoutes(app: Express, ctx: AppContext): void {
         session,
         questions,
         reviewResults,
+        ...(coachReviewResults && Object.keys(coachReviewResults).length > 0 ? { coachReviewResults } : {}),
         writingReview,
         serverNowIso: new Date().toISOString(),
       });
@@ -207,6 +221,22 @@ export function registerSessionRoutes(app: Express, ctx: AppContext): void {
           const { pairs } = await resolveSessionQuestionPairs(repo, session);
           checkpointToSave = mergeActiveSectionCheckpoint(session.checkpoint, cp, pairs, activeSec);
         }
+      } else if (session.coachMode && session.checkpoint?.coachCheckedQuestionIds?.length) {
+        // Lock answers for already-checked Coach Mode questions so they cannot be altered after seeing feedback.
+        const { pairs } = await resolveSessionQuestionPairs(repo, session);
+        const checkedSet = new Set(session.checkpoint.coachCheckedQuestionIds);
+        const lockedAnswers = { ...(cp.answersByPartId || {}) };
+        for (const pair of pairs) {
+          if (!checkedSet.has(pair.question.questionId)) continue;
+          for (const part of pair.question.parts) {
+            lockedAnswers[part.partId] = session.checkpoint.answersByPartId?.[part.partId] ?? null;
+          }
+        }
+        checkpointToSave = {
+          ...cp,
+          answersByPartId: lockedAnswers,
+          coachCheckedQuestionIds: session.checkpoint.coachCheckedQuestionIds,
+        };
       }
 
       const saved = await repo.saveSessionCheckpoint(
@@ -235,6 +265,149 @@ export function registerSessionRoutes(app: Express, ctx: AppContext): void {
       }
       console.error('PATCH /api/student/sessions/:id/checkpoint error:', err);
       res.status(500).json({ error: 'Failed to save checkpoint.' });
+    }
+  });
+
+  // Coach Mode instant check: grades a single answered question and locks its pick so the learner
+  // gets immediate worked explanations without leaking unchecked answer keys.
+  app.post('/api/student/sessions/:id/coach-check', requireStudentOrAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const { session, forbidden } = await resolveSessionForCaller(
+        repo,
+        req.params.id,
+        req.auth!.studentId
+      );
+      if (!session) {
+        res.status(404).json({ error: 'Session not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({ error: 'Forbidden: session belongs to another user.' });
+        return;
+      }
+      if (!session.coachMode || (session.mode !== 'section_drill' && session.mode !== 'repair_drill')) {
+        res.status(403).json({ error: 'Coach Mode check is not enabled for this session.' });
+        return;
+      }
+      if (session.status !== 'in_progress') {
+        res.status(409).json({
+          error: 'Session already submitted.',
+          alreadySubmitted: session.status === 'submitted',
+          currentRevision: session.checkpointRevision ?? 1,
+          serverCheckpoint: session.checkpoint,
+        });
+        return;
+      }
+      const questionId = typeof req.body?.questionId === 'string' ? req.body.questionId.trim() : '';
+      const incomingAnswers = (req.body?.answersByPartId && typeof req.body.answersByPartId === 'object'
+        ? req.body.answersByPartId
+        : {}) as Record<string, string | null>;
+      const rawExpectedRev = req.body?.expectedRevision;
+      const expectedRevision =
+        rawExpectedRev !== undefined && rawExpectedRev !== null && !Number.isNaN(Number(rawExpectedRev))
+          ? Number(rawExpectedRev)
+          : undefined;
+
+      if (!questionId) {
+        res.status(400).json({ error: 'questionId is required.' });
+        return;
+      }
+
+      const { pairs } = await resolveSessionQuestionPairs(repo, session);
+      const targetPair = pairs.find((p) => p.question.questionId === questionId);
+      if (!targetPair || targetPair.question.formatType === 'WRIT_TYPED_TASK') {
+        res.status(404).json({ error: 'Question not found in this session.' });
+        return;
+      }
+
+      const alreadyChecked = (session.checkpoint?.coachCheckedQuestionIds || []).includes(questionId);
+      const mergedAnswers: Record<string, string | null> = {
+        ...(session.checkpoint?.answersByPartId || {}),
+      };
+      if (!alreadyChecked) {
+        for (const part of targetPair.question.parts) {
+          if (part.partId in incomingAnswers) {
+            mergedAnswers[part.partId] = incomingAnswers[part.partId] ?? null;
+          }
+        }
+      }
+
+      const missingPart = targetPair.question.parts.some((p) => !mergedAnswers[p.partId]);
+      if (missingPart) {
+        res.status(400).json({ error: 'Select an answer before checking this question.' });
+        return;
+      }
+
+      const { results, validationErrors } = gradeSubmission(targetPair.question, mergedAnswers);
+      if (validationErrors.length > 0) {
+        res.status(400).json({ error: validationErrors.join(' ') });
+        return;
+      }
+
+      if (alreadyChecked) {
+        res.json({
+          ok: true,
+          questionId,
+          results,
+          checkpointRevision: session.checkpointRevision ?? 1,
+          coachCheckedQuestionIds: session.checkpoint?.coachCheckedQuestionIds || [questionId],
+          serverNowIso: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const updated = await repo.updateSessionProgressState(
+        session.sessionId,
+        req.auth!.studentId,
+        (s) => {
+          const prevCp: SessionCheckpoint = s.checkpoint || {
+            currentIndex: 0,
+            elapsedSec: 0,
+            answersByPartId: {},
+            flaggedQuestionIds: [],
+          };
+          const nextChecked = Array.from(new Set([...(prevCp.coachCheckedQuestionIds || []), questionId]));
+          const nextAnswers = { ...(prevCp.answersByPartId || {}) };
+          for (const part of targetPair.question.parts) {
+            nextAnswers[part.partId] = mergedAnswers[part.partId] ?? null;
+          }
+          s.checkpoint = {
+            ...prevCp,
+            answersByPartId: nextAnswers,
+            coachCheckedQuestionIds: nextChecked,
+          };
+        },
+        expectedRevision
+      );
+
+      res.json({
+        ok: true,
+        questionId,
+        results,
+        checkpointRevision: updated.checkpointRevision,
+        coachCheckedQuestionIds: updated.session.checkpoint?.coachCheckedQuestionIds || [questionId],
+        serverNowIso: new Date().toISOString(),
+      });
+    } catch (err) {
+      if (err instanceof RevisionConflictError) {
+        res.status(409).json({
+          error: err.message,
+          currentRevision: err.currentRevision,
+          serverCheckpoint: err.serverCheckpoint,
+        });
+        return;
+      }
+      if (err instanceof ForbiddenError) {
+        res.status(403).json({ error: err.message });
+        return;
+      }
+      if (err instanceof NotFoundError) {
+        res.status(404).json({ error: err.message });
+        return;
+      }
+      console.error('POST /api/student/sessions/:id/coach-check error:', err);
+      res.status(500).json({ error: 'Failed to check answer.' });
     }
   });
 

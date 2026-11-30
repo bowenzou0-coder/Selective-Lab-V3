@@ -16,6 +16,7 @@ import type {
   MockTestBatch,
   QuestionFlagRecord,
   QuestionItem,
+  RecurringTrapStat,
   SectionCode,
   SessionMode,
   SessionRecord,
@@ -75,6 +76,8 @@ export interface CustomBatchOption {
 export interface DashboardResponse {
   studentId: string;
   streakDays: number;
+  streakShieldAvailable?: number;
+  streakShieldUsedRecently?: boolean;
   dailyGoalMinutes: number;
   sectionDrillQuestionCount: number;
   sectionDrillTimeMinutes: number;
@@ -101,6 +104,7 @@ export interface SessionDetailResponse {
   questions: StudentQuestionView[];
   serverNowIso?: string;
   reviewResults?: Record<string, MarkingResult[]>;
+  coachReviewResults?: Record<string, MarkingResult[]>;
   writingReview?: {
     submissionId: string;
     questionId: string;
@@ -149,6 +153,7 @@ export interface ProgressResponse {
   totalAttempts: number;
   masterySummary: BankMasterySummary;
   benchmarkReports?: BenchmarkReportRecord[];
+  recurringTraps?: RecurringTrapStat[];
 }
 
 export interface AdminStatusResponse {
@@ -413,6 +418,82 @@ interface CacheEntry {
 const apiCache = new Map<CachedResourceKey, CacheEntry>();
 let apiCacheScope: string | null = null;
 
+// Short-lived handoff cache so POST /api/student/sessions -> SessionPlayerView renders Q1 in 0ms.
+interface PrimedSessionEntry {
+  scope: string | null;
+  detail: SessionDetailResponse;
+  primedAtMs: number;
+}
+const primedSessions = new Map<string, PrimedSessionEntry>();
+const PRIMED_SESSION_TTL_MS = 20_000;
+
+export function primeSessionDetail(sessionId: string, detail: SessionDetailResponse): void {
+  primedSessions.set(sessionId, { scope: apiCacheScope, detail, primedAtMs: Date.now() });
+}
+
+export function consumePrimedSessionDetail(sessionId: string): SessionDetailResponse | null {
+  const entry = primedSessions.get(sessionId);
+  if (!entry) return null;
+  primedSessions.delete(sessionId);
+  if (entry.scope !== apiCacheScope || Date.now() - entry.primedAtMs > PRIMED_SESSION_TTL_MS) {
+    return null;
+  }
+  return entry.detail;
+}
+
+const SWR_STORAGE_PREFIX = 'selective_lab_swr_v1:';
+
+function getSessionStorageSafe(): Storage | null {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistCacheEntry(key: CachedResourceKey, data: unknown, fetchedAtMs: number): void {
+  if (!apiCacheScope) return;
+  const storage = getSessionStorageSafe();
+  if (!storage) return;
+  try {
+    storage.setItem(`${SWR_STORAGE_PREFIX}${apiCacheScope}:${key}`, JSON.stringify({ data, fetchedAtMs }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function removePersistedCacheEntries(scope: string | null, keys: readonly CachedResourceKey[] = ALL_CACHED_KEYS): void {
+  if (!scope) return;
+  const storage = getSessionStorageSafe();
+  if (!storage) return;
+  try {
+    for (const key of keys) {
+      storage.removeItem(`${SWR_STORAGE_PREFIX}${scope}:${key}`);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function hydratePersistedCache(scope: string): void {
+  const storage = getSessionStorageSafe();
+  if (!storage) return;
+  const now = Date.now();
+  for (const key of ALL_CACHED_KEYS) {
+    try {
+      const raw = storage.getItem(`${SWR_STORAGE_PREFIX}${scope}:${key}`);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as { data?: unknown; fetchedAtMs?: number };
+      if (parsed && parsed.data !== undefined && typeof parsed.fetchedAtMs === 'number' && now - parsed.fetchedAtMs <= API_CACHE_MAX_STALE_MS) {
+        // Hydrate as stale-but-paintable so reloads paint instantaneously while revalidating silently.
+        apiCache.set(key, { data: parsed.data, fetchedAtMs: Math.min(parsed.fetchedAtMs, now - API_CACHE_FRESH_MS - 1) });
+      }
+    } catch {
+      // ignore corrupted entries
+    }
+  }
+}
+
 function cacheEntry(key: CachedResourceKey): CacheEntry {
   let entry = apiCache.get(key);
   if (!entry) {
@@ -424,7 +505,9 @@ function cacheEntry(key: CachedResourceKey): CacheEntry {
 
 /** Drop every cached response and in-flight dedupe (tests, sign-in/out, account delete). */
 export function clearApiCache(): void {
+  removePersistedCacheEntries(apiCacheScope);
   apiCache.clear();
+  primedSessions.clear();
 }
 
 /**
@@ -433,8 +516,15 @@ export function clearApiCache(): void {
  */
 export function setApiCacheScope(scope: string | null): void {
   if (scope === apiCacheScope) return;
-  clearApiCache();
+  apiCache.clear();
+  primedSessions.clear();
+  if (scope === null) {
+    removePersistedCacheEntries(apiCacheScope);
+  }
   apiCacheScope = scope;
+  if (scope) {
+    hydratePersistedCache(scope);
+  }
 }
 
 export function getApiCacheScope(): string | null {
@@ -443,6 +533,7 @@ export function getApiCacheScope(): string | null {
 
 /** Forget cached responses after a mutation; the next read fetches fresh data. */
 export function invalidateApiCache(keys: readonly CachedResourceKey[] = ALL_CACHED_KEYS): void {
+  removePersistedCacheEntries(apiCacheScope, keys);
   for (const key of keys) {
     apiCache.delete(key);
   }
@@ -460,6 +551,7 @@ export function patchCachedResource<K extends CachedResourceKey>(
   if (!entry || entry.data === undefined) return;
   entry.inFlight = undefined;
   entry.data = update(entry.data as CachedResourceMap[K]);
+  persistCacheEntry(key, entry.data, entry.fetchedAtMs);
 }
 
 /** Synchronous read for first paint: returns a cached copy younger than the stale limit. */
@@ -499,6 +591,7 @@ export function fetchCachedResource<K extends CachedResourceKey>(
         entry.data = data;
         entry.fetchedAtMs = Date.now();
         entry.inFlight = undefined;
+        persistCacheEntry(key, data, entry.fetchedAtMs);
       }
       return data;
     },
@@ -611,16 +704,47 @@ export const api = {
     customTimeLimitSec?: number;
     /** `repair_drill` only: limit the drill to these missed questions. */
     questionIds?: string[];
+    /** Instant feedback after locking each answer (section_drill & repair_drill only). */
+    coachMode?: boolean;
   }) =>
-    invalidating(request<{ sessionId: string; session: SessionRecord; serverNowIso?: string }>(
-      '/api/student/sessions',
-      {
+    invalidating(
+      request<{
+        sessionId: string;
+        session: SessionRecord;
+        questions?: StudentQuestionView[];
+        serverNowIso?: string;
+      }>('/api/student/sessions', {
         method: 'POST',
         body: JSON.stringify(payload),
-      }
-    ), SESSION_KEYS),
+      }).then((res) => {
+        if (res.questions && res.questions.length > 0) {
+          primeSessionDetail(res.sessionId, {
+            session: res.session,
+            questions: res.questions,
+            serverNowIso: res.serverNowIso,
+          });
+        }
+        return res;
+      }),
+      SESSION_KEYS
+    ),
   getSession: (id: string) =>
     request<SessionDetailResponse>(`/api/student/sessions/${encodeURIComponent(id)}`),
+  coachCheckQuestion: (
+    id: string,
+    payload: { questionId: string; answersByPartId: Record<string, string | null>; expectedRevision?: number }
+  ) =>
+    request<{
+      ok: true;
+      questionId: string;
+      results: MarkingResult[];
+      checkpointRevision: number;
+      coachCheckedQuestionIds: string[];
+      serverNowIso?: string;
+    }>(`/api/student/sessions/${encodeURIComponent(id)}/coach-check`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   saveCheckpoint: (
     id: string,
     checkpoint: NonNullable<SessionRecord['checkpoint']>,

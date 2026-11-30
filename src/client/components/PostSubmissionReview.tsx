@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LanguageToggle, useI18n } from '../i18n';
 import { SegmentedControl } from './ui/SegmentedControl';
-import { CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Sparkles } from 'lucide-react';
 import type { SessionDetailResponse } from '../api';
-import type { EvidenceCitationRef, MarkingResult, StudentQuestionView } from '../../shared/contracts';
+import type {
+  EvidenceCitationRef,
+  MarkingResult,
+  SessionSubmissionPayload,
+  StudentQuestionView,
+} from '../../shared/contracts';
 import {
   evaluateNswBenchmark,
   extractBenchmarkScoresFromSession,
@@ -34,12 +39,26 @@ interface PostSubmissionReviewProps {
   elapsedSec: number;
   questions: StudentQuestionView[];
   reviewResults: Record<string, MarkingResult[]>;
+  questionTimeSecById?: Record<string, number>;
+  sessionImpact?: SessionSubmissionPayload['sessionImpact'];
   writingReview?: SessionDetailResponse['writingReview'];
+  /** Optional external jump (used by the interactive sample-exam review walkthrough). */
+  externalSelectedQuestionId?: string;
+  /** Optional interactive tutorial observer for live filter / evidence / writing-tab clicks. */
+  onReviewInteraction?: (event: 'filter' | 'evidence' | 'exemplar') => void;
   onDoneHome: () => void;
   onViewProgress: () => void;
   onViewBenchmarks?: () => void;
   /** Opens a newly created repair drill; the repair button is hidden without it. */
   onStartRepairDrill?: (sessionId: string) => void;
+}
+
+function formatDurationCompact(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r === 0 ? `${m}m` : `${m}m ${String(r).padStart(2, '0')}s`;
 }
 
 export function PostSubmissionReview({
@@ -51,7 +70,11 @@ export function PostSubmissionReview({
   elapsedSec,
   questions,
   reviewResults,
+  questionTimeSecById,
+  sessionImpact,
   writingReview: initialWritingReview,
+  externalSelectedQuestionId,
+  onReviewInteraction,
   onDoneHome,
   onViewProgress,
   onViewBenchmarks,
@@ -78,6 +101,14 @@ export function PostSubmissionReview({
       setWritingReview(initialWritingReview);
     }
   }, [initialWritingReview]);
+
+  useEffect(() => {
+    if (externalSelectedQuestionId) {
+      setFilter('all');
+      setSelectedQuestionId(externalSelectedQuestionId);
+      setActiveEvidenceRef(null);
+    }
+  }, [externalSelectedQuestionId]);
 
   const { evaluatingId, evalError, evaluateWriting } = useWritingEvaluation({
     sessionId,
@@ -192,6 +223,7 @@ export function PostSubmissionReview({
   const handleFilterChange = (next: ReviewFilter) => {
     setFilter(next);
     setActiveEvidenceRef(null);
+    onReviewInteraction?.('filter');
     const nextList = questions.filter((q) => matchesReviewFilter(itemStatusMap.get(q.questionId), next));
     if (nextList.length > 0 && !nextList.some((q) => q.questionId === selectedQuestionId)) {
       setSelectedQuestionId(nextList[0].questionId);
@@ -211,6 +243,33 @@ export function PostSubmissionReview({
   );
 
   const activeStatus = activeQuestion ? itemStatusMap.get(activeQuestion.questionId) : undefined;
+  const activeDwellSec = activeQuestion ? questionTimeSecById?.[activeQuestion.questionId] : undefined;
+  const activeTargetSec = useMemo(() => {
+    if (!activeQuestion || activeQuestion.formatType === 'WRIT_TYPED_TASK') return 0;
+    return activeQuestion.parts.reduce((sum, p) => sum + (p.targetTimeSec || 60), 0);
+  }, [activeQuestion]);
+  const activePaceFlag: 'time_trap' | 'rushed' | null = useMemo(() => {
+    if (
+      !activeQuestion ||
+      activeQuestion.formatType === 'WRIT_TYPED_TASK' ||
+      typeof activeDwellSec !== 'number' ||
+      activeDwellSec <= 0 ||
+      !activeStatus?.hasIncorrect
+    ) {
+      return null;
+    }
+    if (activeDwellSec >= Math.max(90, activeTargetSec * 1.8)) return 'time_trap';
+    if (activeDwellSec <= 15 && !activeStatus.hasUnanswered) return 'rushed';
+    return null;
+  }, [activeQuestion, activeDwellSec, activeTargetSec, activeStatus]);
+
+  const showImpactStrip = Boolean(
+    sessionImpact &&
+      !isWritingOnly &&
+      (sessionImpact.repairsCleared > 0 ||
+        sessionImpact.timeTrapCount > 0 ||
+        sessionImpact.rushedMissCount > 0)
+  );
   const writingFooterNav =
     filteredQuestions.length > 1 ? (
       <ReviewPrevNext
@@ -224,7 +283,7 @@ export function PostSubmissionReview({
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#FAF8F5] text-[#113C36]">
       {/* Quiet Review Top Rail */}
-      <header className="sticky top-0 z-30 border-b border-[#E5DFD5] bg-[#F3EFE8] px-4 sm:px-6 py-3">
+      <header data-tour="review-header" className="sticky top-0 z-30 border-b border-[#E5DFD5] bg-[#F3EFE8] px-4 sm:px-6 py-3">
         <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-baseline gap-3">
@@ -243,7 +302,9 @@ export function PostSubmissionReview({
 
             {/* Filter Tabs (hidden for writing-only sessions) */}
             {!isWritingOnly && (
-              <ReviewFilterTabs filter={filter} counts={counts} onChange={handleFilterChange} />
+              <div data-tour="review-filters">
+                <ReviewFilterTabs filter={filter} counts={counts} onChange={handleFilterChange} />
+              </div>
             )}
           </div>
 
@@ -296,6 +357,35 @@ export function PostSubmissionReview({
           </div>
         )}
       </header>
+
+      {/* Session Momentum & Pace Impact Strip */}
+      {showImpactStrip && sessionImpact && (
+        <div className="shrink-0 border-b border-[#E5DFD5] bg-white px-4 sm:px-6 py-2.5">
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center gap-2 text-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5 font-sans-display font-semibold text-[#113C36] mr-1">
+              <Sparkles className="w-3.5 h-3.5 text-[#1D6346]" />
+              <span>{t('rev.impactTitle')}</span>
+            </span>
+            {sessionImpact.repairsCleared > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#E5F3EC] border border-[#1D6346]/25 text-[#1D6346] font-medium">
+                {t('rev.repairsCleared', { count: sessionImpact.repairsCleared })}
+              </span>
+            )}
+            {sessionImpact.timeTrapCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FDF0E2] border border-[#A35116]/25 text-[#A35116] font-medium">
+                <Clock className="w-3 h-3" />
+                <span>{t('rev.timeTrapCount', { count: sessionImpact.timeTrapCount })}</span>
+              </span>
+            )}
+            {sessionImpact.rushedMissCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F3EFE8] border border-[#CFC6B9] text-[#4A5955] font-medium">
+                <AlertTriangle className="w-3 h-3 text-[#A35116]" />
+                <span>{t('rev.rushedMissCount', { count: sessionImpact.rushedMissCount })}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Read-only Benchmark Standing Summary (for full mocks & benchmark exams) */}
       {showSessionBenchmark && readOnlyBenchmarkEval && (
@@ -370,20 +460,53 @@ export function PostSubmissionReview({
                   </span>
                 )}
                 {isActiveWriting ? (
-                  <SegmentedControl<WritingViewMode>
-                    ariaLabel={t('rev.writingMetricsTitle')}
-                    className="bg-white border-[#E5DFD5]"
-                    segmentClassName="px-3 py-1"
-                    value={writingViewMode}
-                    onChange={setWritingViewMode}
-                    options={[
-                      { value: 'critique', label: t('rev.tabCritique') },
-                      { value: 'exemplar', label: t('rev.tabExemplar') },
-                      { value: 'prompt', label: t('rev.tabPrompt') },
-                    ]}
-                  />
+                  <div data-tour="review-writing-tabs">
+                    <SegmentedControl<WritingViewMode>
+                      ariaLabel={t('rev.writingMetricsTitle')}
+                      className="bg-white border-[#E5DFD5]"
+                      segmentClassName="px-3 py-1"
+                      value={writingViewMode}
+                      onChange={(nextMode) => {
+                        setWritingViewMode(nextMode);
+                        if (nextMode === 'exemplar') onReviewInteraction?.('exemplar');
+                      }}
+                      options={[
+                        { value: 'critique', label: t('rev.tabCritique') },
+                        { value: 'exemplar', label: t('rev.tabExemplar') },
+                        { value: 'prompt', label: t('rev.tabPrompt') },
+                      ]}
+                    />
+                  </div>
                 ) : (
-                  activeStatus && <ObjectiveStatusChip status={activeStatus} />
+                  <>
+                    {activeStatus && <ObjectiveStatusChip status={activeStatus} />}
+                    {typeof activeDwellSec === 'number' && activeDwellSec > 0 && (
+                      <span
+                        data-tour="review-dwell"
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-medium tabular-nums ${
+                          activePaceFlag === 'time_trap'
+                            ? 'bg-[#FDF0E2] border-[#A35116]/30 text-[#A35116]'
+                            : activePaceFlag === 'rushed'
+                              ? 'bg-[#F3EFE8] border-[#CFC6B9] text-[#4A5955]'
+                              : 'bg-white border-[#E5DFD5] text-[#4A5955]'
+                        }`}
+                      >
+                        <Clock className="w-3 h-3 shrink-0" />
+                        <span>
+                          {t('rev.questionDwell', {
+                            spent: formatDurationCompact(activeDwellSec),
+                            target: formatDurationCompact(activeTargetSec || 60),
+                          })}
+                        </span>
+                        {activePaceFlag === 'time_trap' && (
+                          <strong className="font-sans-display font-semibold ml-1">{t('rev.timeTrapBadge')}</strong>
+                        )}
+                        {activePaceFlag === 'rushed' && (
+                          <strong className="font-sans-display font-semibold ml-1">{t('rev.rushedBadge')}</strong>
+                        )}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -418,7 +541,10 @@ export function PostSubmissionReview({
               answersByPartId={activeAnswersByPartId}
               reviewResults={reviewResults[activeQuestion.questionId] || []}
               activeEvidenceRef={activeEvidenceRef}
-              onSelectEvidenceRef={setActiveEvidenceRef}
+              onSelectEvidenceRef={(ref) => {
+                setActiveEvidenceRef(ref);
+                if (ref) onReviewInteraction?.('evidence');
+              }}
               footerNav={
                 <ReviewPrevNext
                   items={filteredQuestions}

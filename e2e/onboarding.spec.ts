@@ -8,10 +8,11 @@ test('PIN student tours all four tabs, completes calibration and reads worked ex
   const steps = [
     ['/', 'Welcome to Selective Lab', 'Start walkthrough'],
     ['/', 'Dashboard — your daily home', 'Next'],
+    ['/', 'Section drills & Coach mode', 'Next'],
+    ['/', 'Mock exam simulator', 'Next'],
     ['/benchmarks', 'Official benchmarks', 'Next'],
-    ['/progress', 'Progress & mastery', 'Next'],
-    ['/settings', 'Settings — make it yours', 'Next'],
-    ['/', 'Ready to calibrate your study plan?', 'Start calibration test'],
+    ['/progress', 'Progress, repairs & recurring traps', 'Next'],
+    ['/settings', 'Settings — make it yours', 'Continue to sample exam'],
   ];
   for (const [path, title, next] of steps) {
     await expect(page).toHaveURL(url => url.pathname === path);
@@ -20,6 +21,17 @@ test('PIN student tours all four tabs, completes calibration and reads worked ex
     await expect(tour).toBeInViewport({ ratio: 1 });
     await tour.getByRole('button', { name: next, exact: true }).click();
   }
+  await expect(page).toHaveURL(url => url.pathname === '/tutorial-exam');
+  const dock = page.getByRole('complementary', { name: 'Interactive exam walkthrough guide' });
+  await expect(dock).toBeVisible();
+  for (let i = 0; i < 9; i++) {
+    await dock.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await dock.getByRole('button', { name: 'Submit & tour review', exact: true }).click();
+  for (let i = 0; i < 4; i++) {
+    await dock.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await dock.getByRole('button', { name: 'Start calibration test', exact: true }).click();
   await expect(page).toHaveURL(/\/session\//);
   // Diagnostic selection orders the starter questions. Follow the rendered order.
   for (let i = 1; i <= 2; i++) {

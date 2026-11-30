@@ -131,8 +131,10 @@ export function registerStudentSettingsRoutes(app: Express, ctx: AppContext): vo
         skillStates: () => repo.getSkillStates(studentId),
         evidenceMap: () => repo.getQuestionEvidence(studentId),
         questionMemory: () => repo.getQuestionMemory(studentId),
+        recentAttempts: () => repo.listPartAttempts(80, studentId, false),
         questions: () => repo.listSelectionQuestions({ qcStatus: 'active', poolType: 'practice' }),
         config: effectiveConfig,
+        preferFastDeterministic: true,
       });
 
       res.json({
@@ -219,13 +221,14 @@ export function registerStudentSettingsRoutes(app: Express, ctx: AppContext): vo
       if (!enforceAiRateLimit(ctx.aiRateLimiter, 'recalibrate', studentId, res, 'daily plan recalibration')) {
         return;
       }
-      const [configData, existing, questions, skillStates, evidenceMap, questionMemory] = await Promise.all([
+      const [configData, existing, questions, skillStates, evidenceMap, questionMemory, recentAttempts] = await Promise.all([
         repo.getActiveConfig(),
         repo.getLearnerPreferences(studentId),
         repo.listSelectionQuestions({ qcStatus: 'active', poolType: 'practice' }),
         repo.getSkillStates(studentId),
         repo.getQuestionEvidence(studentId),
         repo.getQuestionMemory(studentId),
+        repo.listPartAttempts(80, studentId, false),
       ]);
 
       let activePrefs = existing;
@@ -250,6 +253,7 @@ export function registerStudentSettingsRoutes(app: Express, ctx: AppContext): vo
         skillStates,
         evidenceMap,
         questionMemory,
+        recentAttempts,
         questions,
         config: effectiveConfig,
       });

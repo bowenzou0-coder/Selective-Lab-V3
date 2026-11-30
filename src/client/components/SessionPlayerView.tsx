@@ -1,12 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { api, type ApiError, type SessionDetailResponse } from '../api';
+import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { api, consumePrimedSessionDetail, type ApiError, type SessionDetailResponse } from '../api';
 import { CheckpointSaveQueue } from '../checkpointQueue';
 import type {
+  EvidenceCitationRef,
   MarkingResult,
   QuestionItem,
   SessionCheckpoint,
   SessionRecord,
+  SessionSubmissionPayload,
   StudentQuestionView,
 } from '../../shared/contracts';
 import { useI18n } from '../i18n';
@@ -133,6 +135,33 @@ export function SessionPlayerView({
   // Submission Review
   const [reviewResults, setReviewResults] = useState<Record<string, MarkingResult[]> | undefined>();
   const [writingReview, setWritingReview] = useState<SessionDetailResponse['writingReview']>();
+  const [submittedImpact, setSubmittedImpact] = useState<SessionSubmissionPayload['sessionImpact']>();
+  const [submittedQuestionTimes, setSubmittedQuestionTimes] = useState<Record<string, number> | undefined>();
+
+  // Coach Mode (instant check after locking a question in section/repair drills)
+  const [coachCheckedIds, setCoachCheckedIds] = useState<string[]>([]);
+  const [coachReviewByQid, setCoachReviewByQid] = useState<Record<string, MarkingResult[]>>({});
+  const [coachChecking, setCoachChecking] = useState(false);
+  const [coachEvidenceRef, setCoachEvidenceRef] = useState<EvidenceCitationRef | null>(null);
+
+  // Per-question active dwell time tracker (zero per-second React re-renders)
+  const questionTimesRef = useRef<Record<string, number>>({});
+  const activeQuestionTrackRef = useRef<{ questionId: string; enteredAtMs: number } | null>(null);
+  const localDraftTimerRef = useRef<number | null>(null);
+
+  const flushActiveQuestionDwell = useCallback((): Record<string, number> => {
+    const tracker = activeQuestionTrackRef.current;
+    const now = Date.now();
+    if (tracker && typeof document !== 'undefined' && document.visibilityState !== 'hidden') {
+      const deltaSec = Math.max(0, (now - tracker.enteredAtMs) / 1000);
+      if (deltaSec >= 0.5) {
+        const prev = questionTimesRef.current[tracker.questionId] ?? 0;
+        questionTimesRef.current[tracker.questionId] = Math.round(prev + deltaSec);
+      }
+      tracker.enteredAtMs = now;
+    }
+    return { ...questionTimesRef.current };
+  }, []);
 
   // Admin Calibration Inspector (strictly admin-only)
   const [inspectorMap, setInspectorMap] = useState<Record<string, QuestionItem>>({});
@@ -177,6 +206,8 @@ export function SessionPlayerView({
       setHighlightsByStimulusId(cp.passageHighlightsByStimulusId || {});
       setWritingDraft(cp.writingDraft || { planNotes: '', responseText: '' });
       setWritingDraftsByQuestionId(cp.writingDraftsByQuestionId || {});
+      questionTimesRef.current = { ...(cp.questionTimeSecById || {}) };
+      setCoachCheckedIds(cp.coachCheckedQuestionIds || []);
       checkpointRef.current = cp;
     },
     [clock]
@@ -192,6 +223,8 @@ export function SessionPlayerView({
       passageHighlightsByStimulusId: highlightsByStimulusId,
       writingDraft,
       writingDraftsByQuestionId,
+      questionTimeSecById: { ...questionTimesRef.current },
+      ...(coachCheckedIds.length > 0 ? { coachCheckedQuestionIds: coachCheckedIds } : {}),
     };
   }, [
     currentIndex,
@@ -202,6 +235,7 @@ export function SessionPlayerView({
     highlightsByStimulusId,
     writingDraft,
     writingDraftsByQuestionId,
+    coachCheckedIds,
   ]);
 
   const syncClockFromSession = useCallback(
@@ -236,158 +270,197 @@ export function SessionPlayerView({
     [clock]
   );
 
-  // Load authoritative session from server
+  // Load authoritative session from server (or consume 0ms primed payload from createSession)
   useEffect(() => {
     let active = true;
     saveQueueRef.current?.dispose();
     saveQueueRef.current = null;
-    setLoading(true);
     setError('');
     setConflictState(null);
     setRecoverableDraft(null);
+    setCoachReviewByQid({});
+    setCoachEvidenceRef(null);
+    setSubmittedImpact(undefined);
+    setSubmittedQuestionTimes(undefined);
     autoSubmittedRef.current = false;
-    api
-      .getSession(sessionId)
-      .then(async (res) => {
-        if (!active) return;
-        syncClockFromSession(res.session, res.serverNowIso);
-        sessionRef.current = res.session;
-        setSession(res.session);
-        setQuestions(res.questions);
-        const initialRev = res.session.checkpointRevision ?? 1;
-        checkpointRevisionRef.current = initialRev;
 
-        const queue = new CheckpointSaveQueue<SessionCheckpoint>({
-          initialRevision: initialRev,
-          getPayload: () => ({ ...checkpointRef.current, elapsedSec: clock.getElapsedSec() }),
-          canSave: () =>
-            Boolean(
-              sessionRef.current &&
-                sessionRef.current.status === 'in_progress' &&
-                sessionRef.current.sectionState?.phase !== 'on_break' &&
-                !submittingRef.current
-            ),
-          saveFn: (payload, expectedRevision) =>
-            api.saveCheckpoint(res.session.sessionId, payload, expectedRevision),
-          onBeforeSave: (payload) => {
-            writeLocalDraft(draftStorageKey, payload);
-            setSaveStatus('saving');
-          },
-          onSaved: (saveRes, stillDirty) => {
-            checkpointRevisionRef.current = queue.getRevision();
-            if (saveRes.serverNowIso && !Number.isNaN(Date.parse(saveRes.serverNowIso))) {
-              clock.setServerNow(saveRes.serverNowIso);
-            }
-            setConflictState(null);
-            if (!stillDirty) {
-              dirtyRef.current = false;
-              clearLocalDraft(draftStorageKey);
-              setSaveStatus('saved');
-            }
-          },
-          onAlreadySubmitted: async () => {
-            clearLocalDraft(draftStorageKey);
+    const primed = consumePrimedSessionDetail(sessionId);
+    if (!primed) {
+      setLoading(true);
+    }
+
+    const hydrateSession = async (res: SessionDetailResponse) => {
+      if (!active) return;
+      syncClockFromSession(res.session, res.serverNowIso);
+      sessionRef.current = res.session;
+      setSession(res.session);
+      setQuestions(res.questions);
+      if (res.coachReviewResults) {
+        setCoachReviewByQid(res.coachReviewResults);
+      }
+      if (res.session.submissionSummary?.sessionImpact) {
+        setSubmittedImpact(res.session.submissionSummary.sessionImpact);
+      }
+      if (res.session.submissionSummary?.questionTimeSecById) {
+        setSubmittedQuestionTimes(res.session.submissionSummary.questionTimeSecById);
+      }
+      const initialRev = res.session.checkpointRevision ?? 1;
+      checkpointRevisionRef.current = initialRev;
+
+      const queue = new CheckpointSaveQueue<SessionCheckpoint>({
+        initialRevision: initialRev,
+        getPayload: () => ({
+          ...checkpointRef.current,
+          elapsedSec: clock.getElapsedSec(),
+          questionTimeSecById: flushActiveQuestionDwell(),
+        }),
+        canSave: () =>
+          Boolean(
+            sessionRef.current &&
+              sessionRef.current.status === 'in_progress' &&
+              sessionRef.current.sectionState?.phase !== 'on_break' &&
+              !submittingRef.current
+          ),
+        saveFn: (payload, expectedRevision) =>
+          api.saveCheckpoint(res.session.sessionId, payload, expectedRevision),
+        onBeforeSave: (payload) => {
+          writeLocalDraft(draftStorageKey, payload);
+          setSaveStatus('saving');
+        },
+        onSaved: (saveRes, stillDirty) => {
+          checkpointRevisionRef.current = queue.getRevision();
+          if (saveRes.serverNowIso && !Number.isNaN(Date.parse(saveRes.serverNowIso))) {
+            clock.setServerNow(saveRes.serverNowIso);
+          }
+          setConflictState(null);
+          if (!stillDirty) {
             dirtyRef.current = false;
-            try {
-              const refreshed = await api.getSession(res.session.sessionId);
-              if (!active) return;
-              sessionRef.current = refreshed.session;
-              setSession(refreshed.session);
-              setQuestions(refreshed.questions);
-              const rev = refreshed.session.checkpointRevision ?? 1;
-              checkpointRevisionRef.current = rev;
-              queue.clearConflict(rev, true);
-              syncClockFromSession(refreshed.session, refreshed.serverNowIso);
-              autoSubmittedRef.current = false;
-              if (refreshed.session.status === 'submitted') {
-                if (refreshed.reviewResults) setReviewResults(refreshed.reviewResults);
-                if (refreshed.writingReview) setWritingReview(refreshed.writingReview);
-                onActiveSessionClearedRef.current?.();
-              } else {
-                if (refreshed.session.checkpoint) {
-                  applyCheckpointToState(refreshed.session.checkpoint, refreshed.questions.length);
-                }
-                setSaveStatus('saved');
+            clearLocalDraft(draftStorageKey);
+            setSaveStatus('saved');
+          }
+        },
+        onAlreadySubmitted: async () => {
+          clearLocalDraft(draftStorageKey);
+          dirtyRef.current = false;
+          try {
+            const refreshed = await api.getSession(res.session.sessionId);
+            if (!active) return;
+            sessionRef.current = refreshed.session;
+            setSession(refreshed.session);
+            setQuestions(refreshed.questions);
+            const rev = refreshed.session.checkpointRevision ?? 1;
+            checkpointRevisionRef.current = rev;
+            queue.clearConflict(rev, true);
+            syncClockFromSession(refreshed.session, refreshed.serverNowIso);
+            autoSubmittedRef.current = false;
+            if (refreshed.session.status === 'submitted') {
+              if (refreshed.reviewResults) setReviewResults(refreshed.reviewResults);
+              if (refreshed.writingReview) setWritingReview(refreshed.writingReview);
+              if (refreshed.session.submissionSummary?.sessionImpact) {
+                setSubmittedImpact(refreshed.session.submissionSummary.sessionImpact);
               }
-            } catch {
-              if (active) setSaveStatus('failed');
-            }
-          },
-          onConflict: (conflict) => {
-            setConflictState({
-              currentRevision: conflict.currentRevision,
-              serverCheckpoint: conflict.serverCheckpoint,
-            });
-            setSaveStatus('conflict');
-          },
-          onError: () => {
-            setSaveStatus('failed');
-          },
-        });
-        saveQueueRef.current = queue;
-
-        const cp = res.session.checkpoint;
-        if (cp) {
-          applyCheckpointToState(cp, res.questions.length);
-          syncClockFromSession(res.session, res.serverNowIso);
-        }
-
-        if (res.session.status === 'in_progress' && res.session.sectionState?.phase !== 'on_break') {
-          const localDraft = readLocalDraft(draftStorageKey);
-          if (localDraft) {
-            const normCp = (c?: SessionCheckpoint) =>
-              JSON.stringify({
-                currentIndex: c?.currentIndex ?? 0,
-                answersByPartId: c?.answersByPartId || {},
-                flaggedQuestionIds: [...(c?.flaggedQuestionIds || [])].sort(),
-                eliminatedOptionsByPartId: c?.eliminatedOptionsByPartId || {},
-                passageHighlightsByStimulusId: c?.passageHighlightsByStimulusId || {},
-                planNotes: c?.writingDraft?.planNotes || '',
-                responseText: c?.writingDraft?.responseText || '',
-                writingDraftsByQuestionId: c?.writingDraftsByQuestionId || {},
-              });
-            if (normCp(cp) !== normCp(localDraft.checkpoint)) {
-              setRecoverableDraft(localDraft);
-              setSaveStatus('unsent');
+              if (refreshed.session.submissionSummary?.questionTimeSecById) {
+                setSubmittedQuestionTimes(refreshed.session.submissionSummary.questionTimeSecById);
+              }
+              onActiveSessionClearedRef.current?.();
             } else {
-              clearLocalDraft(draftStorageKey);
+              if (refreshed.session.checkpoint) {
+                applyCheckpointToState(refreshed.session.checkpoint, refreshed.questions.length);
+              }
               setSaveStatus('saved');
             }
+          } catch {
+            if (active) setSaveStatus('failed');
+          }
+        },
+        onConflict: (conflict) => {
+          setConflictState({
+            currentRevision: conflict.currentRevision,
+            serverCheckpoint: conflict.serverCheckpoint,
+          });
+          setSaveStatus('conflict');
+        },
+        onError: () => {
+          setSaveStatus('failed');
+        },
+      });
+      saveQueueRef.current = queue;
+
+      const cp = res.session.checkpoint;
+      if (cp) {
+        applyCheckpointToState(cp, res.questions.length);
+        syncClockFromSession(res.session, res.serverNowIso);
+      }
+
+      if (res.session.status === 'in_progress' && res.session.sectionState?.phase !== 'on_break') {
+        const localDraft = readLocalDraft(draftStorageKey);
+        if (localDraft) {
+          const normCp = (c?: SessionCheckpoint) =>
+            JSON.stringify({
+              currentIndex: c?.currentIndex ?? 0,
+              answersByPartId: c?.answersByPartId || {},
+              flaggedQuestionIds: [...(c?.flaggedQuestionIds || [])].sort(),
+              eliminatedOptionsByPartId: c?.eliminatedOptionsByPartId || {},
+              passageHighlightsByStimulusId: c?.passageHighlightsByStimulusId || {},
+              planNotes: c?.writingDraft?.planNotes || '',
+              responseText: c?.writingDraft?.responseText || '',
+              writingDraftsByQuestionId: c?.writingDraftsByQuestionId || {},
+            });
+          if (normCp(cp) !== normCp(localDraft.checkpoint)) {
+            setRecoverableDraft(localDraft);
+            setSaveStatus('unsent');
           } else {
+            clearLocalDraft(draftStorageKey);
             setSaveStatus('saved');
           }
         } else {
-          clearLocalDraft(draftStorageKey);
-          if (res.session.status !== 'in_progress' && !res.session.isSandbox) {
-            onActiveSessionClearedRef.current?.();
-          }
+          setSaveStatus('saved');
         }
-
-        if (res.reviewResults) setReviewResults(res.reviewResults);
-        if (res.writingReview) setWritingReview(res.writingReview);
-
-        if (res.session.mode === 'admin_calibration' && isAdmin) {
-          try {
-            const insp = await api.getCalibrationInspector(sessionId);
-            // Closed by default: the admin opens the slide-over with the toggle or the I key.
-            if (active) setInspectorMap(insp.inspectorByQuestionId);
-          } catch {
-            // ignore
-          }
+      } else {
+        clearLocalDraft(draftStorageKey);
+        if (res.session.status !== 'in_progress' && !res.session.isSandbox) {
+          onActiveSessionClearedRef.current?.();
         }
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : t('session.unableLoad'));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      }
+
+      if (res.reviewResults) setReviewResults(res.reviewResults);
+      if (res.writingReview) setWritingReview(res.writingReview);
+
+      if (res.session.mode === 'admin_calibration' && isAdmin) {
+        try {
+          const insp = await api.getCalibrationInspector(sessionId);
+          // Closed by default: the admin opens the slide-over with the toggle or the I key.
+          if (active) setInspectorMap(insp.inspectorByQuestionId);
+        } catch {
+          // ignore
+        }
+      }
+      if (active) setLoading(false);
+    };
+
+    if (primed) {
+      void hydrateSession(primed);
+    } else {
+      api
+        .getSession(sessionId)
+        .then(hydrateSession)
+        .catch((err) => {
+          if (active) {
+            setError(err instanceof Error ? err.message : t('session.unableLoad'));
+            setLoading(false);
+          }
+        });
+    }
     return () => {
       active = false;
+      if (localDraftTimerRef.current !== null) {
+        window.clearTimeout(localDraftTimerRef.current);
+        localDraftTimerRef.current = null;
+      }
       saveQueueRef.current?.dispose();
       saveQueueRef.current = null;
     };
-  }, [sessionId, isAdmin, draftStorageKey, applyCheckpointToState, syncClockFromSession, clock]);
+  }, [sessionId, isAdmin, draftStorageKey, applyCheckpointToState, syncClockFromSession, clock, flushActiveQuestionDwell]);
 
   const flushCheckpoint = useCallback(async (overrideExpectedRevision?: number) => {
     const queue = saveQueueRef.current;
@@ -455,7 +528,7 @@ export function SessionPlayerView({
   const currentQuestion = questions[currentIndex];
 
   const persistDraftPatch = useCallback(
-    (patch: Partial<SessionCheckpoint>) => {
+    (patch: Partial<SessionCheckpoint>, options?: { debounceLocal?: boolean }) => {
       dirtyRef.current = true;
       saveQueueRef.current?.markDirty();
       setSaveStatus('unsent');
@@ -463,15 +536,56 @@ export function SessionPlayerView({
         ...checkpointRef.current,
         ...patch,
         elapsedSec: clock.getElapsedSec(),
+        questionTimeSecById: { ...questionTimesRef.current },
       };
       checkpointRef.current = nextCp;
-      writeLocalDraft(draftStorageKey, nextCp);
+      if (options?.debounceLocal) {
+        if (localDraftTimerRef.current !== null) {
+          window.clearTimeout(localDraftTimerRef.current);
+        }
+        localDraftTimerRef.current = window.setTimeout(() => {
+          localDraftTimerRef.current = null;
+          writeLocalDraft(draftStorageKey, checkpointRef.current);
+        }, 180);
+      } else {
+        if (localDraftTimerRef.current !== null) {
+          window.clearTimeout(localDraftTimerRef.current);
+          localDraftTimerRef.current = null;
+        }
+        writeLocalDraft(draftStorageKey, nextCp);
+      }
     },
     [draftStorageKey, clock]
   );
 
   const currentQuestionId = currentQuestion?.questionId;
   const currentStimId = currentQuestion?.stimulus?.stimulusId || currentQuestionId;
+
+  // Track real active dwell time per question (flushes on question change or tab hide; zero per-second re-renders).
+  useEffect(() => {
+    if (!session || session.status !== 'in_progress' || session.sectionState?.phase === 'on_break' || !currentQuestionId) {
+      activeQuestionTrackRef.current = null;
+      return;
+    }
+    flushActiveQuestionDwell();
+    activeQuestionTrackRef.current = { questionId: currentQuestionId, enteredAtMs: Date.now() };
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') {
+        flushActiveQuestionDwell();
+      } else if (activeQuestionTrackRef.current) {
+        activeQuestionTrackRef.current.enteredAtMs = Date.now();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      flushActiveQuestionDwell();
+    };
+  }, [session?.sessionId, session?.status, session?.sectionState?.phase, currentQuestionId, flushActiveQuestionDwell]);
+
+  const isCurrentCoachChecked = Boolean(
+    session?.coachMode && currentQuestionId && coachCheckedIds.includes(currentQuestionId)
+  );
   const updateHighlights = useCallback((text?: string) => {
     if (!currentStimId) return;
     const prevMap = checkpointRef.current.passageHighlightsByStimulusId ?? {};
@@ -500,13 +614,14 @@ export function SessionPlayerView({
     const nextMap = { ...drafts, [currentQuestionId]: updated };
     setWritingDraft(updated);
     setWritingDraftsByQuestionId(nextMap);
-    persistDraftPatch({ writingDraft: updated, writingDraftsByQuestionId: nextMap });
+    persistDraftPatch({ writingDraft: updated, writingDraftsByQuestionId: nextMap }, { debounceLocal: true });
   }, [currentQuestionId, persistDraftPatch]);
   const handleWritingPlan = useCallback((value: string) => updateWritingDraft('planNotes', value), [updateWritingDraft]);
   const handleWritingResponse = useCallback((value: string) => updateWritingDraft('responseText', value), [updateWritingDraft]);
 
   const handleSelectAnswer = useCallback(
     (partId: string, key: string | null) => {
+      if (isCurrentCoachChecked) return;
       const prevAnswers = checkpointRef.current.answersByPartId || {};
       const prevVal = prevAnswers[partId] ?? null;
       if (prevVal === key) return;
@@ -521,11 +636,12 @@ export function SessionPlayerView({
       setAnswersByPartId(next);
       persistDraftPatch({ answersByPartId: next });
     },
-    [persistDraftPatch, pushUndoEntry]
+    [isCurrentCoachChecked, persistDraftPatch, pushUndoEntry]
   );
 
   const handleToggleEliminate = useCallback(
     (partId: string, key: string) => {
+      if (isCurrentCoachChecked) return;
       const prevMap = checkpointRef.current.eliminatedOptionsByPartId || {};
       const prevList = prevMap[partId] || [];
       const nextList = prevList.includes(key) ? prevList.filter((k) => k !== key) : [...prevList, key];
@@ -540,7 +656,7 @@ export function SessionPlayerView({
       setEliminatedByPartId(next);
       persistDraftPatch({ eliminatedOptionsByPartId: next });
     },
-    [persistDraftPatch, pushUndoEntry]
+    [isCurrentCoachChecked, persistDraftPatch, pushUndoEntry]
   );
 
   const handleToggleFlag = useCallback(
@@ -632,12 +748,47 @@ export function SessionPlayerView({
         ? Math.max(minIdx, activeSection.endIndex - 1)
         : Math.max(0, questions.length - 1);
       const bounded = Math.max(minIdx, Math.min(maxIdx, nextIdx));
+      flushActiveQuestionDwell();
       persistDraftPatch({ currentIndex: bounded });
       setCurrentIndex(bounded);
       setActiveGapIndex(0);
+      setCoachEvidenceRef(null);
     },
-    [activeSection, questions.length, persistDraftPatch]
+    [activeSection, questions.length, persistDraftPatch, flushActiveQuestionDwell]
   );
+
+  const handleCoachCheck = useCallback(async () => {
+    if (!session?.coachMode || !currentQuestion || coachChecking || isCurrentCoachChecked) return;
+    setCoachChecking(true);
+    setError('');
+    try {
+      // Flush any queued checkpoint changes first so expectedRevision stays aligned cleanly.
+      await saveQueueRef.current?.flush();
+      const expectedRev = saveQueueRef.current?.getRevision() ?? checkpointRevisionRef.current;
+      const partAnswers: Record<string, string | null> = {};
+      for (const p of currentQuestion.parts) {
+        partAnswers[p.partId] = checkpointRef.current.answersByPartId?.[p.partId] ?? null;
+      }
+      const res = await api.coachCheckQuestion(session.sessionId, {
+        questionId: currentQuestion.questionId,
+        answersByPartId: partAnswers,
+        expectedRevision: expectedRev,
+      });
+      checkpointRevisionRef.current = res.checkpointRevision;
+      saveQueueRef.current?.clearConflict(res.checkpointRevision, true);
+      setCoachCheckedIds(res.coachCheckedQuestionIds);
+      setCoachReviewByQid((prev) => ({ ...prev, [res.questionId]: res.results }));
+      checkpointRef.current = {
+        ...checkpointRef.current,
+        coachCheckedQuestionIds: res.coachCheckedQuestionIds,
+      };
+      setSaveStatus('saved');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('session.coachCheckError'));
+    } finally {
+      setCoachChecking(false);
+    }
+  }, [session, currentQuestion, coachChecking, isCurrentCoachChecked, t]);
 
   const isLockedStudentSession = Boolean(
     session &&
@@ -804,11 +955,13 @@ export function SessionPlayerView({
     setError('');
     try {
       const expectedRev = saveQueueRef.current?.getRevision() ?? checkpointRevisionRef.current;
+      const finalTimes = flushActiveQuestionDwell();
       const res = await api.submitSession(
         session.sessionId,
         {
           ...checkpointRef.current,
           elapsedSec: clock.getElapsedSec(),
+          questionTimeSecById: finalTimes,
         },
         false,
         session.isSandbox ? undefined : expectedRev
@@ -827,6 +980,8 @@ export function SessionPlayerView({
       );
       setReviewResults(res.reviewResults);
       setWritingReview(res.writingReview);
+      setSubmittedImpact(res.sessionImpact);
+      setSubmittedQuestionTimes(res.questionTimeSecById ?? finalTimes);
       onActiveSessionClearedRef.current?.();
     } catch (err) {
       const apiErr = err as ApiError;
@@ -860,11 +1015,13 @@ export function SessionPlayerView({
     setError('');
     try {
       const expectedRev = saveQueueRef.current?.getRevision() ?? checkpointRevisionRef.current;
+      const finalTimes = flushActiveQuestionDwell();
       const res = await api.completeSessionSection(
         session.sessionId,
         {
           ...checkpointRef.current,
           elapsedSec: clock.getElapsedSec(),
+          questionTimeSecById: finalTimes,
         },
         expectedRev
       );
@@ -880,6 +1037,8 @@ export function SessionPlayerView({
         clock.setRunning(false);
         setReviewResults(res.reviewResults);
         setWritingReview(res.writingReview);
+        setSubmittedImpact(res.sessionImpact);
+        setSubmittedQuestionTimes(res.questionTimeSecById ?? finalTimes);
         onActiveSessionClearedRef.current?.();
       } else {
         syncClockFromSession(res.session, res.serverNowIso);
@@ -1020,6 +1179,21 @@ export function SessionPlayerView({
     return writingDraftsByQuestionId[writQ.questionId]?.responseText ?? writingDraft.responseText;
   }, [sectionQuestions, writingDraftsByQuestionId, writingDraft.responseText]);
 
+  const currentQuestionAllAnswered = Boolean(
+    currentQuestion &&
+      currentQuestion.formatType !== 'WRIT_TYPED_TASK' &&
+      currentQuestion.parts.length > 0 &&
+      currentQuestion.parts.every((p) => Boolean(answersByPartId[p.partId]))
+  );
+  const canCoachCheckNow = Boolean(
+    session?.coachMode &&
+      currentQuestion &&
+      currentQuestion.formatType !== 'WRIT_TYPED_TASK' &&
+      !isCurrentCoachChecked &&
+      !isTimeUp &&
+      !submitting
+  );
+
   const finishBtnLabel = submitting
     ? t('session.submitting')
     : sectionState && activeSection && !isLastSection
@@ -1038,6 +1212,17 @@ export function SessionPlayerView({
       </button>
 
       <div className="flex items-center gap-2">
+        {canCoachCheckNow && (
+          <button
+            type="button"
+            disabled={!currentQuestionAllAnswered || coachChecking}
+            onClick={() => void handleCoachCheck()}
+            className="px-4 py-2 rounded-[10px] border border-[#1D6346]/40 bg-[#E5F0EA] hover:bg-[#d6e8de] text-[#113C36] text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer transition-tactile"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>{coachChecking ? t('session.coachChecking') : t('session.coachCheckBtn')}</span>
+          </button>
+        )}
         {currentIndex < sectionEnd - 1 ? (
           <button
             type="button"
@@ -1059,7 +1244,19 @@ export function SessionPlayerView({
         )}
       </div>
     </div>
-  ), [currentIndex, sectionStart, sectionEnd, handleGoIndex, t, submitting, finishBtnLabel]);
+  ), [
+    currentIndex,
+    sectionStart,
+    sectionEnd,
+    handleGoIndex,
+    t,
+    submitting,
+    finishBtnLabel,
+    canCoachCheckNow,
+    currentQuestionAllAnswered,
+    coachChecking,
+    handleCoachCheck,
+  ]);
 
   if (loading) {
     return (
@@ -1111,6 +1308,8 @@ export function SessionPlayerView({
           elapsedSec={session.checkpoint?.elapsedSec ?? clock.getElapsedSec()}
           questions={questions}
           reviewResults={reviewResults}
+          questionTimeSecById={submittedQuestionTimes ?? session.checkpoint?.questionTimeSecById}
+          sessionImpact={submittedImpact}
           writingReview={writingReview}
           onDoneHome={() => onNavigate('/')}
           onViewProgress={() => onNavigate('/progress')}
@@ -1281,8 +1480,8 @@ export function SessionPlayerView({
 
       {/* Open-Book Split Spread QuestionWorkspace */}
       <QuestionWorkspace
-        mode="exam"
-        frozen={isTimeUp || submitting}
+        mode={isCurrentCoachChecked && coachReviewByQid[currentQuestion.questionId] ? 'review' : 'exam'}
+        frozen={isTimeUp || submitting || isCurrentCoachChecked}
         question={currentQuestion}
         passageLabel={passageLabel}
         writingClock={clock}
@@ -1298,6 +1497,9 @@ export function SessionPlayerView({
         writingDraft={writingDraftsByQuestionId[currentQuestion.questionId] ?? writingDraft}
         onChangeWritingPlan={handleWritingPlan}
         onChangeWritingResponse={handleWritingResponse}
+        reviewResults={isCurrentCoachChecked ? coachReviewByQid[currentQuestion.questionId] : undefined}
+        activeEvidenceRef={isCurrentCoachChecked ? coachEvidenceRef : null}
+        onSelectEvidenceRef={isCurrentCoachChecked ? setCoachEvidenceRef : undefined}
         footerNav={footerNav}
       />
 

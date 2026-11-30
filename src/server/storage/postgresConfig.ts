@@ -11,7 +11,7 @@ export function isPostgresConfigured(env: NodeJS.ProcessEnv = process.env): bool
 export function getPostgresPoolConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig {
   const connectionString = env.DATABASE_URL?.trim();
   const poolOptions = {
-    max: env.VERCEL ? 3 : 10,
+    max: env.VERCEL ? 5 : 10,
     connectionTimeoutMillis: 15_000,
     idleTimeoutMillis: 5_000,
     allowExitOnIdle: true,

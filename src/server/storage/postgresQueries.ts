@@ -13,11 +13,13 @@ import {
   type QuestionItem,
   type QuestionMasteryEvidence,
   type QuestionMemoryState,
+  type RecurringTrapStat,
   type SectionCode,
   type SectionMasteryBreakdown,
   type StimulusGroup,
 } from '../../shared/contracts.ts';
 import { formatMasteryPercent } from '../../shared/mastery.ts';
+import { getSydneyDayUtcRange } from '../../shared/sydneyDate.ts';
 import { SELECTION_COLUMNS_SQL, deepFreeze, selectionFromRow, type SelectionRow } from './questionBankCache.ts';
 import type {
   AdminBankStatusSummary,
@@ -359,27 +361,112 @@ export async function queryTodayAttemptCounts(
   studentId: string,
   datePrefix: string
 ): Promise<TodayAttemptCounts> {
-  const escaped = datePrefix.replace(/[\\%_]/g, '\\$&');
-  // Legacy imports can carry an offset. Use the timestamp index to narrow to
-  // adjacent UTC dates, then retain the exact stored date-prefix semantics.
-  const dayStart = /^\d{4}-\d{2}-\d{2}$/.test(datePrefix) ? Date.parse(datePrefix) : NaN;
-  const params = [studentId, `${escaped}%`];
-  let dateRange = '';
-  if (Number.isFinite(dayStart)) {
-    const dayMs = 86_400_000;
-    params.push(new Date(dayStart - dayMs).toISOString(), new Date(dayStart + 2 * dayMs).toISOString());
-    dateRange = 'AND created_at >= $3::timestamptz AND created_at < $4::timestamptz';
+  const sydneyRange = getSydneyDayUtcRange(datePrefix);
+  if (sydneyRange) {
+    const { rows } = await pool.query<{ attempted: number; correct: number }>(
+      `SELECT
+         count(*)::int AS attempted,
+         count(*) FILTER (WHERE is_correct)::int AS correct
+       FROM part_attempts
+       WHERE student_id = $1 AND NOT is_sandbox
+         AND created_at >= $2::timestamptz AND created_at < $3::timestamptz`,
+      [studentId, sydneyRange.startIso, sydneyRange.endIso]
+    );
+    return rows[0] || { attempted: 0, correct: 0 };
   }
+  const escaped = datePrefix.replace(/[\\%_]/g, '\\$&');
   const { rows } = await pool.query<{ attempted: number; correct: number }>(
     `SELECT
        count(*)::int AS attempted,
        count(*) FILTER (WHERE is_correct)::int AS correct
      FROM part_attempts
-     WHERE student_id = $1 AND NOT is_sandbox ${dateRange}
+     WHERE student_id = $1 AND NOT is_sandbox
        AND data->>'createdAt' LIKE $2 ESCAPE '\\'`,
-    params
+    [studentId, `${escaped}%`]
   );
   return rows[0] || { attempted: 0, correct: 0 };
+}
+
+export async function queryRecentAttemptsForSkills(
+  pool: Pool,
+  studentId: string,
+  skillIds: string[],
+  perSkillLimit = 20
+): Promise<Map<string, boolean[]>> {
+  const uniqueSkills = Array.from(new Set(skillIds.filter(Boolean)));
+  const out = new Map<string, boolean[]>();
+  if (uniqueSkills.length === 0) return out;
+  const { rows } = await pool.query<{ skill_id: string; is_correct: boolean }>(
+    `WITH ranked AS (
+       SELECT skill_id, is_correct,
+              row_number() OVER (PARTITION BY skill_id ORDER BY created_at DESC) AS rn
+       FROM part_attempts
+       WHERE student_id = $1 AND NOT is_sandbox AND skill_id = ANY($2::text[])
+     )
+     SELECT skill_id, is_correct FROM ranked WHERE rn <= $3 ORDER BY skill_id, rn ASC`,
+    [studentId, uniqueSkills, Math.max(1, perSkillLimit)]
+  );
+  for (const r of rows) {
+    const list = out.get(r.skill_id);
+    if (list) list.push(Boolean(r.is_correct));
+    else out.set(r.skill_id, [Boolean(r.is_correct)]);
+  }
+  return out;
+}
+
+export async function queryRecurringTrapStats(
+  pool: Pool,
+  studentId: string,
+  limit = 6
+): Promise<RecurringTrapStat[]> {
+  const { rows } = await pool.query<{
+    tag: string;
+    section: SectionCode;
+    miss_count: number;
+    recent_qids: string[];
+  }>(
+    `WITH recent_misses AS (
+       SELECT question_id, part_id, skill_id, data, created_at
+       FROM part_attempts
+       WHERE student_id = $1 AND NOT is_sandbox AND NOT is_correct
+       ORDER BY created_at DESC
+       LIMIT 300
+     ),
+     extracted AS (
+       SELECT
+         rm.question_id,
+         CASE
+           WHEN rm.skill_id LIKE 'READ.%' THEN 'READ'
+           WHEN rm.skill_id LIKE 'MATH.%' THEN 'MATH'
+           WHEN rm.skill_id LIKE 'THINK.%' THEN 'THINK'
+           ELSE 'WRIT'
+         END AS section,
+         tag_val AS tag,
+         rm.created_at
+       FROM recent_misses rm
+       CROSS JOIN LATERAL jsonb_array_elements_text(
+         CASE WHEN jsonb_typeof(rm.data->'trapTags') = 'array' THEN rm.data->'trapTags' ELSE '[]'::jsonb END
+       ) AS tag_val
+       WHERE length(trim(tag_val)) > 0
+     )
+     SELECT
+       tag,
+       min(section)::text AS section,
+       count(*)::int AS miss_count,
+       (array_agg(DISTINCT question_id))[1:3] AS recent_qids
+     FROM extracted
+     GROUP BY tag
+     HAVING count(*) >= 2
+     ORDER BY miss_count DESC, max(created_at) DESC
+     LIMIT $2`,
+    [studentId, Math.max(1, Math.min(20, limit))]
+  );
+  return rows.map((r) => ({
+    tag: r.tag,
+    section: r.section,
+    missCount: r.miss_count,
+    recentQuestionIds: r.recent_qids || [],
+  }));
 }
 
 /**

@@ -163,7 +163,7 @@ export function registerStudentProgressRoutes(app: Express, ctx: AppContext): vo
     try {
       await ctx.ensureSeeded();
       const studentId = req.auth!.studentId;
-      const [configData, skillStates, sessions, writingSubmissions, savedReports, stats] = await Promise.all([
+      const [configData, skillStates, sessions, writingSubmissions, savedReports, stats, recurringTraps] = await Promise.all([
         repo.getActiveConfig(),
         repo.getSkillStates(studentId),
         req.query.view === 'summary'
@@ -176,6 +176,7 @@ export function registerStudentProgressRoutes(app: Express, ctx: AppContext): vo
           writingSubmissionsCount: 0,
           writingEvaluatedCount: 0,
         }),
+        repo.getRecurringTrapStats ? repo.getRecurringTrapStats(studentId, 6) : Promise.resolve([]),
       ]);
 
       const writingQuestionIds = [...new Set(writingSubmissions.map((w) => w.questionId))];
@@ -210,6 +211,7 @@ export function registerStudentProgressRoutes(app: Express, ctx: AppContext): vo
         totalAttempts: stats.totalAttempts,
         masterySummary,
         benchmarkReports,
+        recurringTraps,
       });
     } catch (err) {
       console.error('GET /api/student/progress error:', err);

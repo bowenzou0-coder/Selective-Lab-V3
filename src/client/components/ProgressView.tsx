@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { SkillReadiness } from './SkillReadiness';
-import { Award, BookOpen, PenTool, ShieldCheck } from 'lucide-react';
+import { Award, BookOpen, PenTool, ShieldCheck, Target } from 'lucide-react';
 import { useCachedResource } from '../useCachedResource';
 import { Skeleton, SkeletonRegion } from './ui/Skeleton';
 import { BenchmarkReportSummaryCard } from './BenchmarkReportSummaryCard';
@@ -130,6 +130,45 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
 
       {/* Practise my mistakes: one-click repair drill over needs-repair questions */}
       {ms && <RepairDrillCard summary={ms} onLaunched={onLaunchSession ?? onOpenSession} />}
+
+      {/* Top Recurring Traps (aggregated from recent missed attempts' trapTags) */}
+      {data.recurringTraps && data.recurringTraps.length > 0 && (
+        <section className="p-5 sm:p-6 rounded-[16px] border border-[#E5DFD5] bg-white space-y-3.5">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#A35116]">
+              <Target className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('prog.trapsEyebrow')}</span>
+            </div>
+            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36]">
+              {t('prog.trapsTitle')}
+            </h2>
+            <p className="text-[13px] text-[#4A5955]">{t('prog.trapsSub')}</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {data.recurringTraps.map((trap) => {
+              const label = trap.tag
+                .replace(/[_-]+/g, ' ')
+                .replace(/\b\w/g, (c) => c.toUpperCase());
+              return (
+                <div
+                  key={`${trap.section}:${trap.tag}`}
+                  className="px-3.5 py-3 rounded-[12px] border border-[#E5DFD5] bg-[#FAF8F5] flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-sans-display font-semibold text-[#113C36] truncate">
+                      {label}
+                    </div>
+                    <div className="text-[11px] text-[#615E57] mt-0.5">{sectionLabel(trap.section)}</div>
+                  </div>
+                  <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#FDF0E2] border border-[#A35116]/25 text-[11px] font-sans-display font-semibold text-[#A35116] tabular-nums">
+                    {t('prog.trapMissCount', { count: trap.missCount })}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Bank-Wide Retained Mastery Dashboard */}
       {ms && (

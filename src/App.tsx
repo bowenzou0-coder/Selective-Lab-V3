@@ -21,12 +21,16 @@ const loadBenchmarksView = () => import('./client/components/BenchmarksView');
 const loadProgressView = () => import('./client/components/ProgressView');
 const loadSettingsView = () => import('./client/components/SettingsView');
 const loadOnboardingTour = () => import('./client/components/OnboardingTour');
+const loadGuidedSampleExam = () => import('./client/components/onboarding/GuidedSampleExamView');
 const HomeView = lazy(() => loadHomeView().then((m) => ({ default: m.HomeView })));
 const AdminView = lazy(() => loadAdminView().then((m) => ({ default: m.AdminView })));
 const BenchmarksView = lazy(() => loadBenchmarksView().then((m) => ({ default: m.BenchmarksView })));
 const ProgressView = lazy(() => loadProgressView().then((m) => ({ default: m.ProgressView })));
 const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
 const OnboardingTour = lazy(() => loadOnboardingTour().then((m) => ({ default: m.OnboardingTour })));
+const GuidedSampleExamView = lazy(() =>
+  loadGuidedSampleExam().then((m) => ({ default: m.GuidedSampleExamView }))
+);
 const SessionPlayerView = lazy(() => loadSessionPlayer().then((m) => ({ default: m.SessionPlayerView })));
 
 const PREFETCH_ROUTES: Record<string, { data?: CachedResourceKey; chunk?: () => Promise<unknown> }> = {
@@ -111,6 +115,14 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    // Start downloading the landing route chunk in parallel with auth verification to eliminate the boot waterfall.
+    const initialPath = window.location.pathname || '/';
+    if (initialPath === '/') void loadHomeView().catch(() => undefined);
+    else if (initialPath.startsWith('/progress')) void loadProgressView().catch(() => undefined);
+    else if (initialPath.startsWith('/benchmarks')) void loadBenchmarksView().catch(() => undefined);
+    else if (initialPath.startsWith('/settings')) void loadSettingsView().catch(() => undefined);
+    else if (initialPath.startsWith('/session/')) void loadSessionPlayer().catch(() => undefined);
+
     api.getMe()
       .then((identity) => {
         if (active) setAuth(identity);
@@ -247,6 +259,20 @@ export default function App() {
     handleOpenSession(res.sessionId);
   }, [auth, handleOpenSession]);
 
+  const handleEnterSampleExam = useCallback(() => {
+    setTourOpen(false);
+    void loadGuidedSampleExam().catch(() => undefined);
+    navigate('/tutorial-exam');
+  }, [navigate]);
+
+  const handleExitTutorialExam = useCallback(() => {
+    if (auth?.authenticated && auth.studentId) {
+      setLocalOnboardingDone(auth.studentId, true);
+      void api.setOnboardingStatus(true).catch(() => {});
+    }
+    navigate('/');
+  }, [auth, navigate]);
+
   const handleAccountDeleted = useCallback(
     (result?: AccountDeleteResponse) => {
       const deletedStudentId = result?.studentId || (auth?.authenticated ? auth.studentId : null);
@@ -321,18 +347,21 @@ export default function App() {
     auth?.authenticated && auth.activeSessionId ? `/session/${auth.activeSessionId}` : null;
   const effectivePath = lockedPath ?? path;
   const isAdminRoute = effectivePath.startsWith('/admin');
+  const isTutorialExamRoute = effectivePath === '/tutorial-exam';
   const sessionMatch = effectivePath.match(/^\/session\/([^/]+)$/);
   const speedInsightsRoute = sessionMatch
     ? '/session/[sessionId]'
-    : isAdminRoute
-      ? '/admin'
-      : effectivePath.startsWith('/settings')
-        ? '/settings'
-        : effectivePath.startsWith('/benchmarks')
-          ? '/benchmarks'
-          : effectivePath.startsWith('/progress')
-            ? '/progress'
-            : '/';
+    : isTutorialExamRoute
+      ? '/tutorial-exam'
+      : isAdminRoute
+        ? '/admin'
+        : effectivePath.startsWith('/settings')
+          ? '/settings'
+          : effectivePath.startsWith('/benchmarks')
+            ? '/benchmarks'
+            : effectivePath.startsWith('/progress')
+              ? '/progress'
+              : '/';
 
   const demoBanner = isDisposableDemo ? (
     <div
@@ -391,6 +420,21 @@ export default function App() {
         </>
       );
     }
+  } else if (isTutorialExamRoute) {
+    // Interactive Guided Sample Exam + Review walkthrough (100% sandboxed, zero stats touched)
+    content = (
+      <>
+        {demoBanner}
+        <ErrorBoundary resetKey={effectivePath} fullPage>
+          <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+            <GuidedSampleExamView
+              onExitStudio={handleExitTutorialExam}
+              onStartCalibration={handleStartCalibration}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      </>
+    );
   } else if (sessionMatch) {
     // Quiet Exam Room — drop the Oat Studio sidebar completely during active sessions
     content = (
@@ -472,7 +516,7 @@ export default function App() {
                 currentPath={effectivePath}
                 onNavigate={navigate}
                 onDismiss={handleDismissTour}
-                onStartCalibration={handleStartCalibration}
+                onEnterSampleExam={handleEnterSampleExam}
               />
             </Suspense>
           </ErrorBoundary>

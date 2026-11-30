@@ -14,7 +14,7 @@ export function useRepairDrillLaunch(onLaunched: (sessionId: string) => void) {
   const busyRef = useRef(false);
 
   const launch = useCallback(
-    async (payload: { mode: 'repair_drill'; questionIds?: string[] }) => {
+    async (payload: { mode: 'repair_drill'; questionIds?: string[]; coachMode?: boolean }) => {
       if (busyRef.current) return;
       busyRef.current = true;
       setLaunching(true);

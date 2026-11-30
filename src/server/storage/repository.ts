@@ -22,6 +22,7 @@ import type {
   QuestionItem,
   QuestionMasteryEvidence,
   QuestionMemoryState,
+  RecurringTrapStat,
   SectionCode,
   SessionCheckpoint,
   SessionQuestionSnapshot,
@@ -510,6 +511,14 @@ export interface AppRepository {
 
   appendPartAttempts(attempts: PartAttemptRecord[]): Promise<void>;
   listPartAttempts(limit?: number, studentId?: string, includeSandbox?: boolean): Promise<PartAttemptRecord[]>;
+  /** Targeted recent isCorrect flags per skill (newest first) for plateau detection on session submit. */
+  listRecentAttemptsForSkills?(
+    studentId: string,
+    skillIds: string[],
+    perSkillLimit?: number
+  ): Promise<Map<string, boolean[]>>;
+  /** Top recurring trapTags from recent missed non-sandbox attempts. */
+  getRecurringTrapStats?(studentId: string, limit?: number): Promise<RecurringTrapStat[]>;
 
   getQuestionEvidence(studentId: string): Promise<Record<string, QuestionMasteryEvidence>>;
   upsertQuestionEvidence(entries: QuestionMasteryEvidence[], studentId: string): Promise<void>;

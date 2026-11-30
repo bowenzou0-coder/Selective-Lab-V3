@@ -1,5 +1,6 @@
 import type { DashboardResponse } from '../../api';
 import { useI18n, type MessageKey } from '../../i18n';
+import { warmSessionPlayer } from '../../sessionLaunch';
 import type { DifficultyPreset, SectionCode, SessionMode } from '../../../shared/contracts';
 import { SectionThumbnail } from '../StudioIllustrations';
 import { NumericInput } from '../ui/NumericInput';
@@ -59,7 +60,8 @@ export function buildDrillLaunchSpec(
   data: DashboardResponse | null,
   t: Translate,
   isZh: boolean,
-  difficulty: DifficultyPreset = 'medium'
+  difficulty: DifficultyPreset = 'medium',
+  coachMode = false
 ): PendingLaunchSpec {
   const { qCount, mins: min } = resolveDrillSize(drill, drillCounts, data);
   const diffLabel =
@@ -84,7 +86,7 @@ export function buildDrillLaunchSpec(
     payload: {
       mode: drill.mode,
       sectionFilter: drill.code,
-      ...(drill.code === 'WRIT' ? {} : { difficulty }),
+      ...(drill.code === 'WRIT' ? {} : { difficulty, ...(coachMode ? { coachMode: true } : {}) }),
       questionCount: drill.code === 'WRIT' ? 1 : qCount,
       customTimeLimitSec: drill.code === 'WRIT' ? undefined : min * 60,
     },
@@ -95,9 +97,11 @@ interface PracticeDrillsListProps {
   data: DashboardResponse | null;
   drillCounts: DrillCounts;
   difficulty: DifficultyPreset;
+  coachMode: boolean;
   launching: string | null;
   onChangeCount: (section: DrillCountSection, count: number) => void;
   onChangeDifficulty: (difficulty: DifficultyPreset) => void;
+  onChangeCoachMode: (enabled: boolean) => void;
   onRequestDrill: (drill: SectionDrill) => void;
 }
 
@@ -106,9 +110,11 @@ export function PracticeDrillsList({
   data,
   drillCounts,
   difficulty,
+  coachMode,
   launching,
   onChangeCount,
   onChangeDifficulty,
+  onChangeCoachMode,
   onRequestDrill,
 }: PracticeDrillsListProps) {
   const { t } = useI18n();
@@ -124,22 +130,33 @@ export function PracticeDrillsList({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <span className="text-xs font-sans-display font-semibold text-[#4A5955]">
-            {t('home.difficultyLabel')}
-          </span>
-          <SegmentedControl<DifficultyPreset>
-            ariaLabel={t('home.difficultyLabel')}
-            className="bg-[#F3EFE8] border-[#E5DFD5]"
-            segmentClassName="px-3 py-1"
-            value={difficulty}
-            onChange={onChangeDifficulty}
-            options={[
-              { value: 'easy', label: t('home.diffEasy') },
-              { value: 'medium', label: t('home.diffMedium') },
-              { value: 'hard', label: t('home.diffHard') },
-            ]}
-          />
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <label className="inline-flex items-center gap-1.5 text-xs font-sans-display font-medium text-[#4A5955] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={coachMode}
+              onChange={(e) => onChangeCoachMode(e.target.checked)}
+              className="accent-[#113C36]"
+            />
+            <span>{t('coach.toggleLabel')}</span>
+          </label>
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs font-sans-display font-semibold text-[#4A5955]">
+              {t('home.difficultyLabel')}
+            </span>
+            <SegmentedControl<DifficultyPreset>
+              ariaLabel={t('home.difficultyLabel')}
+              className="bg-[#F3EFE8] border-[#E5DFD5]"
+              segmentClassName="px-3 py-1"
+              value={difficulty}
+              onChange={onChangeDifficulty}
+              options={[
+                { value: 'easy', label: t('home.diffEasy') },
+                { value: 'medium', label: t('home.diffMedium') },
+                { value: 'hard', label: t('home.diffHard') },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -191,10 +208,12 @@ export function PracticeDrillsList({
                 <button
                   type="button"
                   disabled={launching !== null || qCount === 0}
+                  onPointerEnter={warmSessionPlayer}
+                  onFocus={warmSessionPlayer}
                   onClick={() => onRequestDrill(drill)}
                   className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#113C36] hover:text-white hover:border-[#113C36] text-xs font-sans-display font-semibold text-[#113C36] transition-tactile cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
-                  {t('home.startDrill')}
+                  {launching === `drill_${drill.code}` ? t('home.preparing') : t('home.startDrill')}
                 </button>
               </div>
             </div>

@@ -806,7 +806,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         <button
           type="button"
           onClick={onReplayTour}
-          className="px-4 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-xs font-sans-display font-semibold text-[#113C36] cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap"
+          className="px-4 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-xs font-sans-display font-semibold text-[#113C36] cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap shrink-0"
         >
           {t('settings.replayTour')}
         </button>

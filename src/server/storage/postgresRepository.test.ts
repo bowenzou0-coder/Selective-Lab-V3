@@ -55,7 +55,7 @@ test('Postgres URLs enforce verified TLS remotely and allow local opt-out', () =
   });
   assert.equal(remote.ssl, true);
   assert.equal(remote.host, undefined);
-  assert.equal(remote.max, 3);
+  assert.equal(remote.max, 5);
   assert.equal(getPostgresPoolConfig({ DATABASE_URL: 'postgres://127.0.0.1/lab' }).ssl, false);
   assert.equal(getPostgresPoolConfig({ DATABASE_URL: 'postgres://[::1]/lab' }).ssl, false);
   assert.equal(getPostgresPoolConfig({ DATABASE_URL: 'postgres://example.test/lab?sslnegotiation=postgres' }).ssl, true);

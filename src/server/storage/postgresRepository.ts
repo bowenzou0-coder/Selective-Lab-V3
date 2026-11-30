@@ -14,6 +14,7 @@ import type {
   QuestionItem,
   QuestionMasteryEvidence,
   QuestionMemoryState,
+  RecurringTrapStat,
   SessionCheckpoint,
   SessionQuestionSnapshot,
   SessionRecord,
@@ -50,6 +51,8 @@ import {
   queryFilteredSelection,
   queryPoolHealthByLearner,
   queryQuestionsPaginatedSql,
+  queryRecentAttemptsForSkills,
+  queryRecurringTrapStats,
   querySessionSummaries,
   queryStudentDashboardBankSummary,
   queryStudentProgressStats,
@@ -648,8 +651,10 @@ export class PostgresRepository implements AppRepository {
     includeHistorical?: boolean;
   }): Promise<QuestionSelectionItem[]> {
     await this.ensureSchema();
-    const hasSqlPushdown = Boolean(filter?.section || filter?.batchId || filter?.batchTag || filter?.poolType);
-    if (filter?.includeHistorical || (hasSqlPushdown && !this.bank.hasWarmSelection())) {
+    // Only bypass the slim ~110 KB selection cache for historical rows or narrow batch queries when cold.
+    // Standard student practice/section filters warm and reuse the in-memory selection snapshot!
+    const hasNarrowBatchPushdown = Boolean(filter?.batchId || filter?.batchTag);
+    if (filter?.includeHistorical || (hasNarrowBatchPushdown && !this.bank.hasWarmSelection())) {
       return queryFilteredSelection(this.pool, filter || {});
     }
     const latest = await this.bank.getLatestSelection();
@@ -1585,6 +1590,20 @@ export class PostgresRepository implements AppRepository {
       : 'SELECT data FROM part_attempts WHERE student_id = $1 AND is_sandbox = FALSE ORDER BY created_at DESC LIMIT $2';
     const { rows } = await this.pool.query(query, [studentId, limit]);
     return rows.map((r) => r.data as PartAttemptRecord);
+  }
+
+  async listRecentAttemptsForSkills(
+    studentId: string,
+    skillIds: string[],
+    perSkillLimit = 20
+  ): Promise<Map<string, boolean[]>> {
+    await this.ensureSchema();
+    return queryRecentAttemptsForSkills(this.pool, studentId, skillIds, perSkillLimit);
+  }
+
+  async getRecurringTrapStats(studentId: string, limit = 6): Promise<RecurringTrapStat[]> {
+    await this.ensureSchema();
+    return queryRecurringTrapStats(this.pool, studentId, limit);
   }
 
   async getQuestionEvidence(studentId: string): Promise<Record<string, QuestionMasteryEvidence>> {

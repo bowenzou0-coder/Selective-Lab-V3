@@ -200,8 +200,8 @@ export class QuestionBankCache {
 
   constructor(
     private readonly pool: Pool,
-    /** Skip re-checking the fingerprint for reads this close together (e.g. Promise.all fan-out). */
-    private readonly revalidateMs = 1000
+    /** Skip re-checking the fingerprint for reads inside this window (local bank writes call invalidate() immediately). */
+    private readonly revalidateMs = 15_000
   ) {}
 
   invalidate(): void {

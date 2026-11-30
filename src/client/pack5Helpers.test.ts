@@ -95,6 +95,31 @@ test('centred tour steps fit narrow screens', () => {
   assert.equal(placement.style.transform, 'translate(-50%, -50%)');
 });
 
+test('tall mid-page sections never squish the tour card into a scrollbox', () => {
+  const viewport = { w: 1280, h: 800 };
+  // Large full-width card (#mock-simulator) occupying 520px in the middle of an 800px screen
+  const target = padTargetRect({ left: 260, top: 150, width: 960, height: 520 }, viewport);
+  const placement = computeTourPlacement(target, viewport, false, 310);
+  assert.ok(placement.maxBodyHeight >= 310, `expected unclipped height >= 310, got ${placement.maxBodyHeight}`);
+  assert.ok(placement.style.width > 410, 'widens into a landscape shape when vertical space is tight');
+  assertCardInsideViewport(placement, viewport.w);
+});
+
+test('split-pane exam targets dock the tour card in the opposite pane without overlapping', () => {
+  const viewport = { w: 1280, h: 800 };
+  const leftPane = padTargetRect({ left: 0, top: 90, width: 640, height: 690 }, viewport);
+  const rightPlace = computeTourPlacement(leftPane, viewport, false, 290);
+  assert.equal(rightPlace.caretSide, 'left');
+  assert.ok((rightPlace.style.left as number) >= leftPane.left + leftPane.width);
+  assertCardInsideViewport(rightPlace, viewport.w);
+
+  const rightPane = padTargetRect({ left: 640, top: 90, width: 640, height: 690 }, viewport);
+  const leftPlace = computeTourPlacement(rightPane, viewport, false, 290);
+  assert.equal(leftPlace.caretSide, 'right');
+  assert.ok((leftPlace.style.left as number) + leftPlace.style.width <= rightPane.left);
+  assertCardInsideViewport(leftPlace, viewport.w);
+});
+
 test('padTargetRect keeps the spotlight inside the viewport on both sides', () => {
   const rect = padTargetRect({ left: 0, top: 790, width: 120, height: 40 }, { w: 390, h: 820 });
   assert.equal(rect.left, 4);

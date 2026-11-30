@@ -23,8 +23,10 @@ import {
   type WritingEvaluationRecord,
 } from '../shared/contracts.ts';
 import { computeWritingMetrics, detectPlateauStatus, gradeSubmission, updateFamilyMemoryOnce, updateSkillState } from '../shared/engine.ts';
+import { computeSectionDifficultyCalibration, deriveOverallZpdOffset } from '../shared/difficultyCalibration.ts';
 import { advanceQuestionEvidence, buildEvidenceKey, computeEvidenceRevision } from '../shared/mastery.ts';
 import { buildBenchmarkReportRecord } from '../shared/nswBenchmark.ts';
+import { getSydneyDateString, shiftDateString } from '../shared/sydneyDate.ts';
 
 export function getOfficialTimeLimitSec(sectionFilter?: SectionCode): number {
   if (sectionFilter === 'WRIT') return 1800; // 30 min
@@ -173,6 +175,15 @@ export function mergeActiveSectionCheckpoint(
     Math.min(maxIdx, Number.isFinite(incoming.currentIndex) ? incoming.currentIndex : activeSection.startIndex)
   );
 
+  const questionTimeSecById = { ...(base.questionTimeSecById || {}) };
+  const inTimes = incoming.questionTimeSecById || {};
+  for (const qid of activeQuestionIds) {
+    const val = inTimes[qid];
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+      questionTimeSecById[qid] = Math.round(val);
+    }
+  }
+
   return {
     currentIndex,
     elapsedSec: Number.isFinite(incoming.elapsedSec) ? Math.max(0, Math.round(incoming.elapsedSec)) : base.elapsedSec,
@@ -182,6 +193,8 @@ export function mergeActiveSectionCheckpoint(
     passageHighlightsByStimulusId,
     writingDraft,
     writingDraftsByQuestionId,
+    ...(Object.keys(questionTimeSecById).length > 0 ? { questionTimeSecById } : {}),
+    ...(base.coachCheckedQuestionIds?.length ? { coachCheckedQuestionIds: base.coachCheckedQuestionIds } : {}),
   };
 }
 
@@ -218,27 +231,80 @@ export function computeTotalSectionedElapsedSec(
   return total;
 }
 
-export function computeSessionStreak(
-  sessions: readonly Pick<SessionRecord, 'status' | 'isSandbox' | 'completedAt'>[]
-): number {
+export interface StreakSummary {
+  streakDays: number;
+  shieldAvailable: number;
+  shieldUsedRecently: boolean;
+}
+
+/**
+ * Computes study streak using Australia/Sydney calendar dates with Automatic Streak Shield:
+ * 1 shield earned per 7 completed study days (max 2 stored), automatically bridging at most
+ * 1 missed day so illness or school camp never wipes out a sustained systematic routine.
+ */
+export function computeStreakWithShield(
+  sessions: readonly Pick<SessionRecord, 'status' | 'isSandbox' | 'completedAt'>[],
+  nowIso?: string
+): StreakSummary {
   const completedDays = new Set<string>();
   for (const s of sessions) {
     if (s.status === 'submitted' && !s.isSandbox && s.completedAt) {
-      completedDays.add(s.completedAt.slice(0, 10));
+      completedDays.add(getSydneyDateString(s.completedAt));
     }
   }
-  if (completedDays.size === 0) return 0;
+  if (completedDays.size === 0) {
+    return { streakDays: 0, shieldAvailable: 0, shieldUsedRecently: false };
+  }
+  const earnedShields = Math.min(2, Math.floor(completedDays.size / 7));
+  let remainingShields = earnedShields;
+  let shieldUsedRecently = false;
+
+  const todayKey = getSydneyDateString(nowIso ?? new Date());
+  let cursor = completedDays.has(todayKey) ? todayKey : shiftDateString(todayKey, -1);
+
+  // If neither today nor yesterday has a session, a shield can bridge yesterday only if 2 days ago was completed.
+  if (!completedDays.has(cursor)) {
+    const twoDaysAgo = shiftDateString(todayKey, -2);
+    if (remainingShields > 0 && completedDays.has(twoDaysAgo)) {
+      remainingShields--;
+      shieldUsedRecently = true;
+      cursor = twoDaysAgo;
+    } else {
+      return { streakDays: 0, shieldAvailable: earnedShields, shieldUsedRecently: false };
+    }
+  }
+
   let streak = 0;
-  const cursor = new Date();
-  const todayKey = cursor.toISOString().slice(0, 10);
-  if (!completedDays.has(todayKey)) {
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  let guard = 0;
+  while (guard < 400) {
+    guard++;
+    if (completedDays.has(cursor)) {
+      streak++;
+      cursor = shiftDateString(cursor, -1);
+      continue;
+    }
+    // Check if an earned shield can bridge a single missed day inside an ongoing streak
+    const prevDay = shiftDateString(cursor, -1);
+    if (remainingShields > 0 && completedDays.has(prevDay)) {
+      remainingShields--;
+      shieldUsedRecently = true;
+      cursor = prevDay;
+      continue;
+    }
+    break;
   }
-  while (completedDays.has(cursor.toISOString().slice(0, 10))) {
-    streak++;
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
-  }
-  return streak;
+
+  return {
+    streakDays: streak,
+    shieldAvailable: remainingShields,
+    shieldUsedRecently,
+  };
+}
+
+export function computeSessionStreak(
+  sessions: readonly Pick<SessionRecord, 'status' | 'isSandbox' | 'completedAt'>[]
+): number {
+  return computeStreakWithShield(sessions).streakDays;
 }
 
 export async function buildQuestionSnapshots(
@@ -448,11 +514,28 @@ export async function finalizeSessionRecord(input: {
     throw new SessionValidationError(allValidationErrors.join(' '));
   }
 
-  const [configData, skillStates, questionMemory, pastAttempts, evidenceMap] = await Promise.all([
+  const touchedSkillIds = Array.from(
+    new Set(
+      pairs.flatMap((p) =>
+        p.question.formatType === 'WRIT_TYPED_TASK' ? [] : p.question.parts.map((pt) => pt.skillId)
+      )
+    )
+  );
+  const [configData, skillStates, questionMemory, recentBySkill, evidenceMap] = await Promise.all([
     repo.getActiveConfig(),
     repo.getSkillStates(ownerId),
     repo.getQuestionMemory(ownerId),
-    repo.listPartAttempts(500, ownerId, false),
+    repo.listRecentAttemptsForSkills
+      ? repo.listRecentAttemptsForSkills(ownerId, touchedSkillIds, 20)
+      : repo.listPartAttempts(200, ownerId, false).then((rows) => {
+          const map = new Map<string, boolean[]>();
+          for (const a of rows) {
+            const list = map.get(a.skillId);
+            if (list) list.push(a.isCorrect);
+            else map.set(a.skillId, [a.isCorrect]);
+          }
+          return map;
+        }),
     repo.getQuestionEvidence(ownerId),
   ]);
 
@@ -461,6 +544,12 @@ export async function finalizeSessionRecord(input: {
     5,
     Math.round((effectiveCheckpoint.elapsedSec || 60) / Math.max(1, totalPartsCount))
   );
+  const recordedQuestionTimes = effectiveCheckpoint.questionTimeSecById || {};
+
+  let repairsCleared = 0;
+  let newRepairs = 0;
+  let timeTrapCount = 0;
+  let rushedMissCount = 0;
 
   const newAttempts: PartAttemptRecord[] = [];
   const updatedSkillsMap = new Map<string, SkillState>();
@@ -551,6 +640,21 @@ export async function finalizeSessionRecord(input: {
     const prevMem =
       updatedMemoryMap.get(question.questionFamilyId) || questionMemory[question.questionFamilyId];
     const isSpacedReview = Boolean(prevMem && Date.parse(prevMem.nextDueAt) <= Date.now());
+    const rawQTime = recordedQuestionTimes[question.questionId];
+    const hasRealQTime = typeof rawQTime === 'number' && Number.isFinite(rawQTime) && rawQTime > 0;
+    const partCount = Math.max(1, question.parts.length);
+    const questionPartTimeSec = hasRealQTime
+      ? Math.max(1, Math.min(Math.max(effectiveCheckpoint.elapsedSec || 3600, 3600), Math.round(rawQTime / partCount)))
+      : perPartTimeSec;
+
+    if (hasRealQTime && !allPartsCorrect) {
+      const targetSum = question.parts.reduce((s, p) => s + (p.targetTimeSec || 60), 0);
+      if (rawQTime >= Math.max(90, targetSum * 1.8)) {
+        timeTrapCount++;
+      } else if (rawQTime <= 15 && qResults.some((r) => r.selectedAnswer !== null)) {
+        rushedMissCount++;
+      }
+    }
 
     for (let i = 0; i < question.parts.length; i++) {
       const part = question.parts[i];
@@ -572,11 +676,12 @@ export async function finalizeSessionRecord(input: {
         difficultyAtAttempt: part.difficultyCalibrated ?? part.difficultyInitial,
         selectedAnswer: resItem?.selectedAnswer ?? null,
         isCorrect,
-        timeSpentSec: perPartTimeSec,
+        timeSpentSec: questionPartTimeSec,
         isSpacedReview,
         isSandbox: Boolean(session.isSandbox),
         isLegacy: false,
         assisted,
+        ...(part.trapTags && part.trapTags.length > 0 ? { trapTags: part.trapTags } : {}),
         createdAt: completedAtIso,
       });
 
@@ -590,15 +695,14 @@ export async function finalizeSessionRecord(input: {
           prevSkillState: prevSkill,
           skillId: part.skillId,
           isCorrect,
-          timeSpentSec: perPartTimeSec,
+          timeSpentSec: questionPartTimeSec,
           targetTimeSec: part.targetTimeSec,
           config: configData.config,
           nowIso: completedAtIso,
         });
-        const recentForSkill = [
-          isCorrect,
-          ...pastAttempts.filter((a) => a.skillId === part.skillId).map((a) => a.isCorrect),
-        ];
+        const priorForSkill = recentBySkill.get(part.skillId) || [];
+        const recentForSkill = [isCorrect, ...priorForSkill];
+        recentBySkill.set(part.skillId, recentForSkill);
         nextSkillState.plateauStatus = detectPlateauStatus({
           recentIsCorrectDesc: recentForSkill,
           ewmaAccuracy: nextSkillState.ewmaAccuracy,
@@ -627,6 +731,11 @@ export async function finalizeSessionRecord(input: {
           submittedAtIso: completedAtIso,
           policy: configData.config.masteryPolicy,
         });
+        if (prevEv?.status === 'needs_repair' && nextEv.status !== 'needs_repair') {
+          repairsCleared++;
+        } else if (prevEv?.status !== 'needs_repair' && nextEv.status === 'needs_repair') {
+          newRepairs++;
+        }
         updatedEvidenceMap.set(evKey, nextEv);
       }
 
@@ -659,6 +768,13 @@ export async function finalizeSessionRecord(input: {
     evidenceUpdates: savedEvidence,
     writingSubmission: savedWritingSubmission,
     reviewResults,
+    ...(Object.keys(recordedQuestionTimes).length > 0 ? { questionTimeSecById: recordedQuestionTimes } : {}),
+    sessionImpact: {
+      repairsCleared,
+      newRepairs,
+      timeTrapCount,
+      rushedMissCount,
+    },
     writingReview,
   };
 
@@ -698,6 +814,33 @@ export async function finalizeSessionRecord(input: {
       }
     } catch (err) {
       console.error('Failed to persist benchmark report on finalize:', err);
+    }
+  }
+
+  // Keep today's cached daily difficulty calibration fresh immediately after practice finishes
+  if (!session.isSandbox && savedSkillStates.length > 0 && finalized.session.mode !== 'benchmark_exam') {
+    try {
+      const todayKey = getSydneyDateString(completedAtIso);
+      const existingPlan = await repo.getDailyFocusPlan(ownerId, todayKey);
+      if (existingPlan) {
+        const mergedSkills: Record<string, SkillState> = { ...skillStates };
+        for (const st of savedSkillStates) mergedSkills[st.skillId] = st;
+        const recentAttempts = await repo.listPartAttempts(60, ownerId, false);
+        const sectionDifficulty = computeSectionDifficultyCalibration({
+          skillStates: mergedSkills,
+          recentAttempts,
+        });
+        await repo.saveDailyFocusPlan(ownerId, {
+          ...existingPlan,
+          sectionDifficulty,
+          algorithmAdjustments: {
+            ...(existingPlan.algorithmAdjustments || {}),
+            zpdDifficultyOffset: deriveOverallZpdOffset(sectionDifficulty),
+          },
+        });
+      }
+    } catch {
+      // Non-critical cache refresh; never fail session submission
     }
   }
 

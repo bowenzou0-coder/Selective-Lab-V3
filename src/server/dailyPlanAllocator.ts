@@ -7,14 +7,20 @@ import {
   type AutoCalibrateConfig,
   type DailyFocusPlan,
   type LearningConfig,
+  type PartAttemptRecord,
   type QuestionMasteryEvidence,
   type QuestionMemoryState,
   type SectionCode,
   type SkillState,
 } from '../shared/contracts.ts';
 import { findEvidenceForQuestion } from '../shared/bankStatus.ts';
+import {
+  computeSectionDifficultyCalibration,
+  deriveOverallZpdOffset,
+} from '../shared/difficultyCalibration.ts';
 import { clampAlgorithmAdjustments, type SelectionQuestion } from '../shared/engine.ts';
 import { SKILLS_TAXONOMY, VALID_SKILL_IDS } from '../shared/skills.ts';
+import { getSydneyDateString } from '../shared/sydneyDate.ts';
 
 
 const WEIGHT_MIN = 0.85;
@@ -220,13 +226,19 @@ export function buildDeterministicDailyFocusPlan(input: {
   evidenceMap: Record<string, QuestionMasteryEvidence>;
   questionMemory: Record<string, QuestionMemoryState>;
   questions: SelectionQuestion[];
+  recentAttempts?: readonly PartAttemptRecord[];
   config?: LearningConfig;
   nowIso?: string;
 }): DailyFocusPlan {
   const nowIso = input.nowIso ?? new Date().toISOString();
-  const planDate = nowIso.slice(0, 10);
+  const planDate = getSydneyDateString(nowIso);
   const ranked = computeRankedSkillCandidates(input);
   const availableBySection = countAvailableBySection(input.questions);
+  const sectionDifficulty = computeSectionDifficultyCalibration({
+    skillStates: input.skillStates,
+    recentAttempts: input.recentAttempts,
+  });
+  const zpdOffset = deriveOverallZpdOffset(sectionDifficulty);
 
   const chosen: FocusPlanSummaryRow[] = [];
   const chosenIds = new Set<string>();
@@ -266,6 +278,23 @@ export function buildDeterministicDailyFocusPlan(input: {
   if (totalDue > 0) {
     rationaleParts.push(`${totalDue} spaced confirmation review${totalDue === 1 ? '' : 's'} due`);
   }
+  const secLabel: Record<'READ' | 'MATH' | 'THINK', string> = {
+    READ: 'Reading',
+    MATH: 'Maths',
+    THINK: 'Thinking',
+  };
+  const steppingUp = (['READ', 'MATH', 'THINK'] as const).filter(
+    (s) => sectionDifficulty[s].tier === 'progressive_overload' || sectionDifficulty[s].tier === 'selective_peak'
+  );
+  const rebuilding = (['READ', 'MATH', 'THINK'] as const).filter(
+    (s) => sectionDifficulty[s].tier === 'confidence_rebuild'
+  );
+  if (steppingUp.length > 0) {
+    rationaleParts.push(`stepping up difficulty in ${steppingUp.map((s) => secLabel[s]).join(' & ')}`);
+  }
+  if (rebuilding.length > 0) {
+    rationaleParts.push(`easing into foundations for ${rebuilding.map((s) => secLabel[s]).join(' & ')}`);
+  }
   const rationale =
     rationaleParts.length > 0
       ? `${rationaleParts.join(', ')}.`
@@ -290,10 +319,16 @@ export function buildDeterministicDailyFocusPlan(input: {
         secUrgency[sec] = Math.min(4, Math.max(0.5, avgUrg * 1.4));
       }
     }
-    const volScore =
+    // Systematic study volume: keep daily volume meaningful (midpoint..max) when progressing well,
+    // and steady (near min..midpoint) when confidence-rebuilding so habits stay sustainable.
+    const anyRebuilding = rebuilding.length > 0;
+    const baseVol =
       totalRepairs === 0 && totalDue === 0
-        ? 2
-        : Math.min(4, Math.max(1, 1.8 + (totalRepairs + totalDue) * 0.2));
+        ? steppingUp.length > 0
+          ? 2.8
+          : 2.2
+        : Math.min(4, Math.max(1.5, 2.0 + (totalRepairs + totalDue) * 0.18));
+    const volScore = anyRebuilding ? Math.min(2.2, baseVol) : baseVol;
     const allocated = allocateAutoCalibratedDailyPlan({
       volumeScore: volScore,
       sectionScores: secUrgency,
@@ -313,7 +348,8 @@ export function buildDeterministicDailyFocusPlan(input: {
     source: 'deterministic',
     focusSkillIds,
     skillWeights,
-    algorithmAdjustments: clampAlgorithmAdjustments(),
+    algorithmAdjustments: clampAlgorithmAdjustments({ zpdDifficultyOffset: zpdOffset }),
+    sectionDifficulty,
     recommendedSection,
     dailyQuestionLimitBySection,
     dailyGoalMinutes,

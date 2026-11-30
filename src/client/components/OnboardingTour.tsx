@@ -5,27 +5,24 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
+  Compass,
   LayoutGrid,
-  Loader2,
-  Play,
   Settings,
+  Sliders,
   Sparkles,
   X,
 } from 'lucide-react';
 import { useI18n, type MessageKey } from '../i18n';
 import { computeTourPlacement, padTargetRect, type TourRect } from './onboarding/tourPlacement';
 import { useFocusTrap } from './ui/focusTrap';
-import {
-  IsometricBookStarIllustration,
-  IsometricCompassTimerIllustration,
-} from './StudioIllustrations';
+import { IsometricBookStarIllustration } from './StudioIllustrations';
 
 export interface OnboardingTourProps {
   open: boolean;
   currentPath: string;
   onNavigate: (path: string) => void;
   onDismiss: () => void;
-  onStartCalibration: () => Promise<void>;
+  onEnterSampleExam: () => void;
 }
 
 interface TourStepSpec {
@@ -57,6 +54,24 @@ const TOUR_STEPS: TourStepSpec[] = [
     icon: LayoutGrid,
   },
   {
+    id: 'drills',
+    targetSelector: '[data-tour="section-drills"]',
+    route: '/',
+    titleKey: 'tour.drillsTitle',
+    bodyKey: 'tour.drillsBody',
+    accentBg: 'bg-[#ECE8E1]',
+    icon: Sliders,
+  },
+  {
+    id: 'mocks',
+    targetSelector: '#mock-simulator',
+    route: '/',
+    titleKey: 'tour.mocksTitle',
+    bodyKey: 'tour.mocksBody',
+    accentBg: 'bg-[#E5F0EA]',
+    icon: Compass,
+  },
+  {
     id: 'benchmarks',
     targetSelector: '[data-tour="nav-benchmarks"]',
     route: '/benchmarks',
@@ -83,14 +98,6 @@ const TOUR_STEPS: TourStepSpec[] = [
     accentBg: 'bg-[#E5F0EA]',
     icon: Settings,
   },
-  {
-    id: 'finish',
-    route: '/',
-    titleKey: 'tour.finishTitle',
-    bodyKey: 'tour.finishBody',
-    accentBg: 'bg-[#E5F0EA]',
-    icon: Play,
-  },
 ];
 
 type TargetRect = TourRect;
@@ -112,26 +119,29 @@ export function OnboardingTour({
   currentPath,
   onNavigate,
   onDismiss,
-  onStartCalibration,
+  onEnterSampleExam,
 }: OnboardingTourProps) {
   const { t } = useI18n();
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
+  const [measuredCardHeight, setMeasuredCardHeight] = useState<number | undefined>(undefined);
   const [viewport, setViewport] = useState(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1280,
     h: typeof window !== 'undefined' ? window.innerHeight : 800,
   }));
-  const [launchingCalibration, setLaunchingCalibration] = useState(false);
-  const [calibrationError, setCalibrationError] = useState('');
+  const cardBodyRef = useRef<HTMLDivElement>(null);
 
   // Reset step to 0 whenever the tour opens freshly
   useEffect(() => {
     if (open) {
       setStepIndex(0);
-      setCalibrationError('');
-      setLaunchingCalibration(false);
     }
   }, [open]);
+
+  // Reset measured card height on step or viewport width change so each step starts clean
+  useLayoutEffect(() => {
+    setMeasuredCardHeight(undefined);
+  }, [stepIndex, viewport.w, open]);
 
   const step = TOUR_STEPS[stepIndex] ?? TOUR_STEPS[0];
 
@@ -153,6 +163,19 @@ export function OnboardingTour({
 
   useLayoutEffect(() => {
     if (!open) return;
+    // Scroll mid-page sections (drills / mock simulator) into view before spotlighting.
+    if (step.targetSelector && !step.targetSelector.includes('nav-')) {
+      const el = document.querySelector(step.targetSelector);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (r.top < 40 || r.bottom > window.innerHeight - 40) {
+          el.scrollIntoView({
+            behavior: 'auto',
+            block: r.height > window.innerHeight * 0.45 ? 'start' : 'center',
+          });
+        }
+      }
+    }
     measureTarget();
     const rafId = window.requestAnimationFrame(measureTarget);
     const timerId = window.setTimeout(measureTarget, 140);
@@ -164,15 +187,19 @@ export function OnboardingTour({
       window.removeEventListener('resize', measureTarget);
       window.removeEventListener('scroll', measureTarget, true);
     };
-  }, [open, measureTarget]);
+  }, [open, measureTarget, step.targetSelector]);
+
+  const isLastStudioStep = stepIndex === TOUR_STEPS.length - 1;
 
   const handleNext = useCallback(() => {
-    setCalibrationError('');
+    if (stepIndex >= TOUR_STEPS.length - 1) {
+      onEnterSampleExam();
+      return;
+    }
     setStepIndex((prev) => Math.min(TOUR_STEPS.length - 1, prev + 1));
-  }, []);
+  }, [stepIndex, onEnterSampleExam]);
 
   const handleBack = useCallback(() => {
-    setCalibrationError('');
     setStepIndex((prev) => Math.max(0, prev - 1));
   }, []);
 
@@ -180,7 +207,7 @@ export function OnboardingTour({
   const cardRef = useRef<HTMLDivElement>(null);
   useFocusTrap(cardRef, open, {
     onEscape: () => {
-      if (!launchingCalibration) onDismiss();
+      onDismiss();
     },
     initialFocus: () => cardRef.current?.querySelector<HTMLElement>('[data-tour-primary]'),
   });
@@ -193,11 +220,10 @@ export function OnboardingTour({
     card.querySelector<HTMLElement>('[data-tour-primary]')?.focus({ preventScroll: true });
   }, [open, stepIndex]);
 
-  // Left/Right step through the tour.
+  // Left/Right step through the studio overview.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (launchingCalibration) return;
       if (e.key === 'ArrowRight' && stepIndex < TOUR_STEPS.length - 1) {
         e.preventDefault();
         handleNext();
@@ -208,25 +234,24 @@ export function OnboardingTour({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, stepIndex, launchingCalibration, handleNext, handleBack]);
+  }, [open, stepIndex, handleNext, handleBack]);
 
-  const handleTriggerCalibration = async () => {
-    setLaunchingCalibration(true);
-    setCalibrationError('');
-    try {
-      await onStartCalibration();
-    } catch {
-      setCalibrationError(t('tour.calibrationError'));
-      setLaunchingCalibration(false);
+  // Measure natural card height so placement always fits the entire card with zero internal scroll.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const bodyEl = cardBodyRef.current;
+    if (!bodyEl) return;
+    const naturalHeight = Math.ceil(bodyEl.scrollHeight);
+    if (naturalHeight > 0) {
+      setMeasuredCardHeight((prev) => (prev === undefined || naturalHeight > prev ? naturalHeight : prev));
     }
-  };
+  }, [open, stepIndex, targetRect, viewport.w, viewport.h]);
 
   if (!open || typeof document === 'undefined') return null;
 
   const isWelcome = step.id === 'welcome';
-  const isFinish = step.id === 'finish';
-  const isCentered = isWelcome || isFinish || !targetRect;
-  const placement = computeTourPlacement(targetRect, viewport, isCentered);
+  const isCentered = isWelcome || !targetRect;
+  const placement = computeTourPlacement(targetRect, viewport, isCentered, measuredCardHeight);
   const cardStyle: React.CSSProperties = placement.style;
   const caretSide = placement.caretSide;
   const caretOffsetPx = placement.caretOffset;
@@ -311,6 +336,13 @@ export function OnboardingTour({
             className="absolute -left-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-b border-[#E5DFD5]"
           />
         )}
+        {caretSide === 'right' && (
+          <span
+            aria-hidden="true"
+            style={{ top: caretOffsetPx }}
+            className="absolute -right-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-t border-[#E5DFD5]"
+          />
+        )}
         {caretSide === 'bottom' && (
           <span
             aria-hidden="true"
@@ -327,8 +359,10 @@ export function OnboardingTour({
         )}
 
         <div
-          style={{ maxHeight: placement.maxBodyHeight }}
-          className="p-5 sm:p-6 space-y-5 overflow-y-auto overscroll-contain rounded-[20px] tour-card-enter"
+          ref={cardBodyRef}
+          className={`${
+            placement.compactWide ? 'p-4 sm:p-5 space-y-3.5' : 'p-5 sm:p-6 space-y-5'
+          } rounded-[20px] tour-card-enter`}
         >
           {/* Top Bar: Animated Segmented Progress + Skip Button */}
           <div className="flex items-center justify-between gap-3">
@@ -340,7 +374,6 @@ export function OnboardingTour({
                   <button
                     key={s.id}
                     type="button"
-                    disabled={launchingCalibration}
                     onClick={() => setStepIndex(idx)}
                     aria-label={t('tour.stepOf', { current: idx + 1, total: TOUR_STEPS.length })}
                     aria-current={active ? 'step' : undefined}
@@ -360,18 +393,16 @@ export function OnboardingTour({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                disabled={launchingCalibration}
                 onClick={onDismiss}
-                className="px-2.5 py-1 rounded-[8px] text-xs font-sans-display font-medium text-[#615E57] hover:text-[#113C36] hover:bg-[#FAF8F5] transition-tactile cursor-pointer disabled:opacity-40"
+                className="px-2.5 py-1 rounded-[8px] text-xs font-sans-display font-medium text-[#615E57] hover:text-[#113C36] hover:bg-[#FAF8F5] transition-tactile cursor-pointer"
               >
                 {t('tour.skip')}
               </button>
               <button
                 type="button"
-                disabled={launchingCalibration}
                 onClick={onDismiss}
                 aria-label={t('tour.skip')}
-                className="p-1 rounded-[8px] text-[#615E57] hover:text-[#113C36] hover:bg-[#FAF8F5] transition-tactile cursor-pointer disabled:opacity-40"
+                className="p-1 rounded-[8px] text-[#615E57] hover:text-[#113C36] hover:bg-[#FAF8F5] transition-tactile cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -380,17 +411,13 @@ export function OnboardingTour({
 
           {/* Step Content (keyed for crisp animated crossfade) */}
           <div key={step.id} className="space-y-4 tour-step-content">
-            {(isWelcome || isFinish) ? (
+            {isWelcome ? (
               <div className={`rounded-[14px] ${step.accentBg} border border-[#E5DFD5]/80 px-5 py-4 flex items-center justify-between gap-4`}>
                 <span className="text-xs font-sans-display font-semibold text-[#113C36]/80">
                   {t('tour.stepOf', { current: stepIndex + 1, total: TOUR_STEPS.length })}
                 </span>
                 <div className="tour-illustration-float">
-                  {isWelcome ? (
-                    <IsometricBookStarIllustration className="w-[88px] h-[72px]" />
-                  ) : (
-                    <IsometricCompassTimerIllustration className="w-[84px] h-[68px]" />
-                  )}
+                  <IsometricBookStarIllustration className="w-[88px] h-[72px]" />
                 </div>
               </div>
             ) : (
@@ -415,15 +442,6 @@ export function OnboardingTour({
                 {t(step.bodyKey)}
               </p>
             </div>
-
-            {calibrationError && (
-              <div
-                role="alert"
-                className="px-3.5 py-2.5 rounded-[10px] bg-[#FDECEB] text-[#B83A28] text-xs font-medium"
-              >
-                {calibrationError}
-              </div>
-            )}
           </div>
 
           {/* Action Footer */}
@@ -447,35 +465,6 @@ export function OnboardingTour({
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </>
-            ) : isFinish ? (
-              <>
-                <button
-                  type="button"
-                  disabled={launchingCalibration}
-                  onClick={onDismiss}
-                  className="px-4 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer disabled:opacity-50"
-                >
-                  {t('tour.finishSkipBtn')}
-                </button>
-                <button
-                  type="button"
-                  data-tour-primary
-                  disabled={launchingCalibration}
-                  onClick={handleTriggerCalibration}
-                  className="px-5 py-2.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer disabled:opacity-60"
-                >
-                  {launchingCalibration ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                  )}
-                  <span>
-                    {launchingCalibration
-                      ? t('tour.startingCalibration')
-                      : t('tour.startCalibrationBtn')}
-                  </span>
-                </button>
-              </>
             ) : (
               <>
                 <button
@@ -492,7 +481,7 @@ export function OnboardingTour({
                   onClick={handleNext}
                   className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
                 >
-                  <span>{t('tour.next')}</span>
+                  <span>{isLastStudioStep ? t('tour.enterSampleExam') : t('tour.next')}</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </>

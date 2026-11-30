@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { BankMasterySummary, SectionCode } from '../../../shared/contracts';
 import { useI18n } from '../../i18n';
@@ -15,6 +16,7 @@ interface RepairDrillCardProps {
 export function RepairDrillCard({ summary, onLaunched }: RepairDrillCardProps) {
   const { t, sectionShortLabel } = useI18n();
   const { launch, launching, error } = useRepairDrillLaunch(onLaunched);
+  const [coachMode, setCoachMode] = useState(true);
   const count = summary.needsRepairCount;
   const hasRepairs = count > 0;
   const lead = !hasRepairs
@@ -61,19 +63,32 @@ export function RepairDrillCard({ summary, onLaunched }: RepairDrillCardProps) {
         )}
       </div>
 
-      <button
-        type="button"
-        disabled={!hasRepairs || launching}
-        onClick={() => void launch({ mode: 'repair_drill' })}
-        className={`shrink-0 w-full sm:w-auto justify-center sm:self-start md:self-center inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] text-sm font-sans-display font-semibold whitespace-nowrap transition-[background-color,transform,translate,scale] duration-150 ease-out ${
-          hasRepairs
-            ? 'bg-[#113C36] hover:bg-[#0B2B26] text-white cursor-pointer active:scale-[0.98] disabled:opacity-70 disabled:cursor-default'
-            : 'bg-[#F3EFE8] text-[#615E57] cursor-default'
-        }`}
-      >
-        <RotateCcw className="w-4 h-4 shrink-0" aria-hidden />
-        <span>{launching ? t('repair.starting') : t('repair.startBtn')}</span>
-      </button>
+      <div className="shrink-0 flex flex-col sm:items-end gap-2">
+        <button
+          type="button"
+          disabled={!hasRepairs || launching}
+          onClick={() => void launch({ mode: 'repair_drill', coachMode })}
+          className={`w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] text-sm font-sans-display font-semibold whitespace-nowrap transition-[background-color,transform,translate,scale] duration-150 ease-out ${
+            hasRepairs
+              ? 'bg-[#113C36] hover:bg-[#0B2B26] text-white cursor-pointer active:scale-[0.98] disabled:opacity-70 disabled:cursor-default'
+              : 'bg-[#F3EFE8] text-[#615E57] cursor-default'
+          }`}
+        >
+          <RotateCcw className="w-4 h-4 shrink-0" aria-hidden />
+          <span>{launching ? t('repair.starting') : t('repair.startBtn')}</span>
+        </button>
+        {hasRepairs && (
+          <label className="inline-flex items-center gap-1.5 text-xs text-[#4A5955] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={coachMode}
+              onChange={(e) => setCoachMode(e.target.checked)}
+              className="accent-[#113C36]"
+            />
+            <span>{t('coach.toggleLabel')}</span>
+          </label>
+        )}
+      </div>
     </section>
   );
 }

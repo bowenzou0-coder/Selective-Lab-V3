@@ -398,6 +398,36 @@ export interface AlgorithmAdjustments {
   zpdDifficultyOffset?: number;
 }
 
+export type DifficultyCalibrationTier =
+  | 'confidence_rebuild'
+  | 'consolidate'
+  | 'balanced'
+  | 'progressive_overload'
+  | 'selective_peak';
+
+export interface SectionDifficultyCalibration {
+  section: Extract<SectionCode, 'READ' | 'MATH' | 'THINK'>;
+  tier: DifficultyCalibrationTier;
+  /** Target fraction of lower-band (d <= 4.35) items [0.15..0.85]. */
+  lowBandShare: number;
+  /** Target difficulty on the 1..5 question scale. */
+  targetDifficulty: number;
+  /** Place easier items first in the section so students build momentum. */
+  warmUpRamp: boolean;
+  /** Suggested Easy/Medium/Hard drill preset matching this calibrated level. */
+  recommendedPreset: DifficultyPreset;
+  recentAccuracy: number | null;
+  recentSampleSize: number;
+  avgTimeRatio: number;
+}
+
+export interface RecurringTrapStat {
+  tag: string;
+  section: SectionCode;
+  missCount: number;
+  recentQuestionIds: string[];
+}
+
 export interface DailyFocusPlan {
   planDate: string;
   studentId: string;
@@ -407,6 +437,7 @@ export interface DailyFocusPlan {
   focusSkillIds: string[];
   skillWeights: Record<string, number>;
   algorithmAdjustments?: AlgorithmAdjustments;
+  sectionDifficulty?: Record<'READ' | 'MATH' | 'THINK', SectionDifficultyCalibration>;
   recommendedSection?: Extract<SectionCode, 'READ' | 'MATH' | 'THINK'>;
   dailyQuestionLimitBySection?: Record<SectionCode, number>;
   dailyGoalMinutes?: number;
@@ -605,6 +636,7 @@ export interface PartAttemptRecord {
   isSandbox?: boolean;
   isLegacy?: boolean;
   assisted?: boolean;
+  trapTags?: string[];
   createdAt: string;
 }
 
@@ -617,6 +649,10 @@ export interface SessionCheckpoint {
   passageHighlightsByStimulusId?: Record<string, string[]>;
   writingDraft?: { planNotes: string; responseText: string };
   writingDraftsByQuestionId?: Record<string, { planNotes: string; responseText: string }>;
+  /** Active dwell seconds recorded per questionId (for post-submission time-trap diagnostics). */
+  questionTimeSecById?: Record<string, number>;
+  /** Question IDs already locked & checked in Coach Mode (cannot be edited once revealed). */
+  coachCheckedQuestionIds?: string[];
 }
 
 export interface BenchmarkReportSectionSnapshot {
@@ -714,6 +750,15 @@ export interface SessionSubmissionPayload {
     evaluations: WritingEvaluationRecord[];
   };
   reviewResults: Record<string, MarkingResult[]>;
+  /** Per-question active dwell time (seconds) captured during the session. */
+  questionTimeSecById?: Record<string, number>;
+  /** Summary of concrete gains from this session for the post-submission momentum strip. */
+  sessionImpact?: {
+    repairsCleared: number;
+    newRepairs: number;
+    timeTrapCount: number;
+    rushedMissCount: number;
+  };
   writingReview: {
     submissionId: string;
     questionId: string;
@@ -765,6 +810,8 @@ export interface SessionRecord {
   mockBatch?: MockTestBatch;
   batchId?: string;
   difficultyPreset?: DifficultyPreset;
+  /** Instant feedback after locking each answer (allowed on section_drill & repair_drill only). */
+  coachMode?: boolean;
   timeMultiplier?: number;
   status: 'in_progress' | 'submitted' | 'abandoned';
   plannedQuestionIds: string[];

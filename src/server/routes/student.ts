@@ -4,7 +4,8 @@ import { getOrCreateDailyFocusPlan } from '../geminiPlanner.ts';
 import { resolveEffectiveLearningConfig, type SessionRecord } from '../../shared/contracts.ts';
 import type { AppContext } from '../context.ts';
 import { toSessionSummary } from '../../shared/sessionSummary.ts';
-import { computeSessionStreak, isSessionPastGrace, resolveOrExpireSession } from '../sessionLifecycle.ts';
+import { getSydneyDateString } from '../../shared/sydneyDate.ts';
+import { computeStreakWithShield, isSessionPastGrace, resolveOrExpireSession } from '../sessionLifecycle.ts';
 
 const RECENT_SESSIONS_LIMIT = 8;
 
@@ -15,7 +16,7 @@ export function registerStudentRoutes(app: Express, ctx: AppContext): void {
     try {
       await ctx.ensureSeeded();
       const studentId = req.auth!.studentId;
-      const todayPrefix = new Date().toISOString().slice(0, 10);
+      const todayPrefix = getSydneyDateString();
       const summaryView = req.query.view === 'summary';
       // Older clients request full recent sessions. The studio can reuse the streak query.
       const [configData, learnerPrefs, summaries, recentRaw, activeRaw, initialTodayCounts] = await Promise.all([
@@ -62,15 +63,18 @@ export function registerStudentRoutes(app: Express, ctx: AppContext): void {
           skillStates: () => repo.getSkillStates(studentId),
           evidenceMap: () => repo.getQuestionEvidence(studentId),
           questionMemory: () => repo.getQuestionMemory(studentId),
+          recentAttempts: () => repo.listPartAttempts(80, studentId, false),
           // Slim selection rows + learner maps load only when today's plan is not cached yet.
           questions: () => repo.listSelectionQuestions({ qcStatus: 'active', poolType: 'practice' }),
           config: effectiveConfig,
+          // Never stall dashboard initial paint on a multi-second Gemini Decisions network call.
+          preferFastDeterministic: true,
         }),
       ]);
 
       const todayMinutes = Math.round(
         sessionSummaries
-          .filter((s) => s.startedAt.startsWith(todayPrefix))
+          .filter((s) => getSydneyDateString(s.startedAt) === todayPrefix)
           .reduce((acc, s) => acc + s.elapsedSec, 0) / 60
       );
 
@@ -85,10 +89,13 @@ export function registerStudentRoutes(app: Express, ctx: AppContext): void {
           ? dailyFocusPlan.dailyGoalMinutes
           : effectiveConfig.sessionDefaults.dailyGoalMinutes;
       const onboardingCompleted = Boolean(learnerPrefs?.onboardingCompletedAtIso);
+      const streak = computeStreakWithShield(sessionSummaries);
 
       res.json({
         studentId,
-        streakDays: computeSessionStreak(sessionSummaries),
+        streakDays: streak.streakDays,
+        streakShieldAvailable: streak.shieldAvailable,
+        streakShieldUsedRecently: streak.shieldUsedRecently,
         dailyGoalMinutes: effectiveDailyGoalMinutes,
         sectionDrillQuestionCount: effectiveConfig.sessionDefaults.sectionDrillQuestionCount ?? 10,
         sectionDrillTimeMinutes: effectiveConfig.sessionDefaults.sectionDrillTimeMinutes ?? 8,

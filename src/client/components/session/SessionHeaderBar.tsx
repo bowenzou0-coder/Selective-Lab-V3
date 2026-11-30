@@ -86,7 +86,7 @@ export function SessionHeaderBar({
   }, []);
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-30 border-b border-[#E5DFD5] bg-[#F3EFE8]">
+    <header ref={headerRef} data-tour="exam-header" className="sticky top-0 z-30 border-b border-[#E5DFD5] bg-[#F3EFE8]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 min-h-[48px] py-1.5 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-2.5">
         {/* Left: Plain title + soft emerald Saved pill */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -174,7 +174,7 @@ export function SessionHeaderBar({
         </div>
 
         {/* Center: Prominent AnthropicMono Countdown Clock (click to hide) */}
-        <div className="flex items-center justify-center">
+        <div data-tour="exam-timer" className="flex items-center justify-center">
           <ExamTimer clock={clock} hidden={timerHidden} onToggleHidden={onToggleTimerHidden} />
         </div>
 
@@ -186,6 +186,7 @@ export function SessionHeaderBar({
 
           <button
             type="button"
+            data-tour="exam-flag"
             onClick={onToggleFlag}
             aria-pressed={isFlagged}
             aria-keyshortcuts="F"
@@ -201,6 +202,7 @@ export function SessionHeaderBar({
 
           <button
             type="button"
+            data-tour="exam-nav-btn"
             onClick={onToggleNav}
             aria-expanded={navOpen}
             aria-controls={SESSION_NAVIGATOR_ID}
@@ -247,6 +249,7 @@ export function SessionHeaderBar({
 
           <button
             type="button"
+            data-tour="exam-finish"
             disabled={submitting}
             onClick={onFinish}
             className="px-3.5 py-1.5 rounded-[8px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 transition-tactile"

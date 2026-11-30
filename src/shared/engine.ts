@@ -11,6 +11,7 @@ import type {
   QuestionMasteryEvidence,
   QuestionMemoryState,
   SectionCode,
+  SectionDifficultyCalibration,
   SessionMode,
   SkillState,
   StimulusGroup,
@@ -399,6 +400,13 @@ export interface PracticeSelectionInput<T extends SelectionQuestion = QuestionIt
   mode: SessionMode;
   sectionFilter?: SectionCode;
   difficulty?: DifficultyPreset;
+  /** Per-section difficulty calibration (lowBandShare, targetDifficulty, warmUpRamp) for daily adaptive sets. */
+  sectionDifficulty?: Partial<
+    Record<
+      'READ' | 'MATH' | 'THINK',
+      Pick<SectionDifficultyCalibration, 'lowBandShare' | 'targetDifficulty' | 'warmUpRamp'>
+    >
+  >;
   questions: T[];
   skillStates: Record<string, SkillState>;
   questionMemory: Record<string, QuestionMemoryState>;
@@ -423,14 +431,26 @@ export interface PracticeCandidateInfo<T extends SelectionQuestion = QuestionIte
   avgDifficulty: number;
 }
 
-function pickBlendedWithDiversity<
+function applyWarmUpOrder<T extends { avgDifficulty: number }>(items: T[], seed: number): T[] {
+  if (items.length <= 2) return items;
+  // Pull up to 2–3 most accessible items to the front so the student builds momentum before harder stretch items.
+  const warmCount = Math.min(items.length >= 6 ? 3 : 2, items.length - 1);
+  const byDiff = [...items].sort((a, b) => a.avgDifficulty - b.avgDifficulty);
+  const warmSet = new Set(byDiff.slice(0, warmCount));
+  const warm = byDiff.slice(0, warmCount);
+  const rest = shuffleSeeded(items.filter((it) => !warmSet.has(it)), seed ^ 0x9e3779b9);
+  return [...warm, ...rest];
+}
+
+function pickBlendedWithShare<
   Q extends SelectionQuestion,
   T extends { q: Q; priority: number; avgDifficulty: number },
->(candidates: T[], limit: number, difficulty: DifficultyPreset, seed: number): T[] {
+>(candidates: T[], limit: number, lowShare: number, seed: number, warmUpRamp = false): T[] {
   if (limit <= 0 || candidates.length === 0) return [];
+  const clampedShare = Math.min(1, Math.max(0, lowShare));
   const lowBand = candidates.filter((c) => c.avgDifficulty <= DIFFICULTY_BLEND_LOW_CEILING);
   const highBand = candidates.filter((c) => c.avgDifficulty > DIFFICULTY_BLEND_LOW_CEILING);
-  const lowTarget = Math.round(limit * DIFFICULTY_LOW_SHARE[difficulty]);
+  const lowTarget = Math.round(limit * clampedShare);
   const highTarget = Math.max(0, limit - lowTarget);
 
   const lowPicked = pickWithDiversity(lowBand, lowTarget);
@@ -446,12 +466,20 @@ function pickBlendedWithDiversity<
     chosen.push(...pickWithDiversity(remaining, limit - chosen.length));
   }
 
-  return shuffleSeeded(chosen, seed ^ 0x9e3779b9);
+  return warmUpRamp ? applyWarmUpOrder(chosen, seed) : shuffleSeeded(chosen, seed ^ 0x9e3779b9);
 }
 
-function shuffleReadingPassageBlocks<Q extends SelectionQuestion, T extends { q: Q }>(
+function pickBlendedWithDiversity<
+  Q extends SelectionQuestion,
+  T extends { q: Q; priority: number; avgDifficulty: number },
+>(candidates: T[], limit: number, difficulty: DifficultyPreset, seed: number): T[] {
+  return pickBlendedWithShare(candidates, limit, DIFFICULTY_LOW_SHARE[difficulty], seed, false);
+}
+
+function shuffleReadingPassageBlocks<Q extends SelectionQuestion, T extends { q: Q; avgDifficulty?: number }>(
   items: T[],
-  seed: number
+  seed: number,
+  warmUpRamp = false
 ): T[] {
   const blocks: T[][] = [];
   for (const item of items) {
@@ -462,14 +490,31 @@ function shuffleReadingPassageBlocks<Q extends SelectionQuestion, T extends { q:
       blocks.push([item]);
     }
   }
+  if (warmUpRamp && blocks.length >= 2) {
+    // Put the most accessible passage first, shuffle the rest.
+    const blockMean = (b: T[]) =>
+      b.reduce((s, it) => s + (it.avgDifficulty ?? 4.2), 0) / Math.max(1, b.length);
+    let easiestIdx = 0;
+    let easiestDiff = Infinity;
+    for (let i = 0; i < blocks.length; i++) {
+      const m = blockMean(blocks[i]);
+      if (m < easiestDiff) {
+        easiestDiff = m;
+        easiestIdx = i;
+      }
+    }
+    const [first] = blocks.splice(easiestIdx, 1);
+    return [first, ...shuffleSeeded(blocks, seed ^ 0x85ebca6b)].flat();
+  }
   return shuffleSeeded(blocks, seed ^ 0x85ebca6b).flat();
 }
 
-function pickReadingBlendedCohesive<
+function pickReadingBlendedWithShare<
   Q extends SelectionQuestion,
   T extends { q: Q; priority: number; avgDifficulty: number },
->(candidates: T[], limit: number, difficulty: DifficultyPreset, seed: number): T[] {
+>(candidates: T[], limit: number, lowShare: number, seed: number, warmUpRamp = false): T[] {
   if (limit <= 0 || candidates.length === 0) return [];
+  const clampedShare = Math.min(1, Math.max(0, lowShare));
 
   // Classify each passage group (stimulusId) by its mean difficulty so passages stay whole.
   const stimDiffSums = new Map<string, { sum: number; count: number }>();
@@ -490,7 +535,7 @@ function pickReadingBlendedCohesive<
 
   const lowBand = candidates.filter(isLowGroup);
   const highBand = candidates.filter((c) => !isLowGroup(c));
-  const lowTarget = Math.round(limit * DIFFICULTY_LOW_SHARE[difficulty]);
+  const lowTarget = Math.round(limit * clampedShare);
   const highTarget = Math.max(0, limit - lowTarget);
 
   const lowPicked = lowTarget > 0 ? pickReadingCohesive(lowBand, lowTarget) : [];
@@ -506,7 +551,14 @@ function pickReadingBlendedCohesive<
     chosen.push(...pickReadingCohesive(remaining, limit - chosen.length));
   }
 
-  return shuffleReadingPassageBlocks(chosen, seed);
+  return shuffleReadingPassageBlocks(chosen, seed, warmUpRamp);
+}
+
+function pickReadingBlendedCohesive<
+  Q extends SelectionQuestion,
+  T extends { q: Q; priority: number; avgDifficulty: number },
+>(candidates: T[], limit: number, difficulty: DifficultyPreset, seed: number): T[] {
+  return pickReadingBlendedWithShare(candidates, limit, DIFFICULTY_LOW_SHARE[difficulty], seed, false);
 }
 
 function scorePracticeCandidates<T extends SelectionQuestion = QuestionItem>(input: PracticeSelectionInput<T>): {
@@ -601,8 +653,18 @@ function scorePracticeCandidates<T extends SelectionQuestion = QuestionItem>(inp
           }, 0) / Math.max(1, q.parts.length)
         : 1.0;
       const avgDifficulty = questionAvgDifficulty(q);
-      const targetDiff = 1.5 + meanSkillMastery * 3.0 + adj.zpdDifficultyOffset;
-      const zpdPenalty = difficulty ? 0 : Math.abs(avgDifficulty - targetDiff) * 0.25;
+      const secCal =
+        q.section === 'READ' || q.section === 'MATH' || q.section === 'THINK'
+          ? input.sectionDifficulty?.[q.section]
+          : undefined;
+      // Calibrated target difficulty aligns with the bank's real [3.4..4.95] distribution when
+      // sectionDifficulty is provided, falling back to an improved mastery curve otherwise.
+      const targetDiff = secCal
+        ? secCal.targetDifficulty + adj.zpdDifficultyOffset * 0.25
+        : 3.4 + meanSkillMastery * 1.45 + adj.zpdDifficultyOffset;
+      const zpdPenalty = difficulty
+        ? 0
+        : Math.min(1.8, Math.abs(avgDifficulty - targetDiff) * (secCal ? 0.85 : 0.45));
 
       let priority = 0;
       if (isDue) priority += effectiveSpacedWeight;
@@ -774,6 +836,10 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
   const { scored, sectionLimit, effectiveCaps } = scorePracticeCandidates(input);
 
   if (sectionLimit !== undefined) {
+    const secCal =
+      input.sectionFilter === 'READ' || input.sectionFilter === 'MATH' || input.sectionFilter === 'THINK'
+        ? input.sectionDifficulty?.[input.sectionFilter]
+        : undefined;
     if (input.difficulty && input.sectionFilter !== 'WRIT') {
       if (input.sectionFilter === 'READ') {
         return pickReadingBlendedCohesive<T, PracticeCandidateInfo<T>>(
@@ -790,6 +856,24 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
         input.seed
       ).map((item) => item.q);
     }
+    if (secCal && input.sectionFilter !== 'WRIT') {
+      if (input.sectionFilter === 'READ') {
+        return pickReadingBlendedWithShare<T, PracticeCandidateInfo<T>>(
+          scored,
+          sectionLimit,
+          secCal.lowBandShare,
+          input.seed,
+          secCal.warmUpRamp
+        ).map((item) => item.q);
+      }
+      return pickBlendedWithShare<T, PracticeCandidateInfo<T>>(
+        scored,
+        sectionLimit,
+        secCal.lowBandShare,
+        input.seed,
+        secCal.warmUpRamp
+      ).map((item) => item.q);
+    }
     if (input.sectionFilter === 'READ') {
       return pickReadingCohesive<T, PracticeCandidateInfo<T>>(scored, sectionLimit).map((item) => item.q);
     }
@@ -802,6 +886,10 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
     const cap = Math.max(0, Number(caps[sec] ?? 0));
     if (cap <= 0) continue;
     const secScored = scored.filter((x) => x.q.section === sec);
+    const secCal =
+      sec === 'READ' || sec === 'MATH' || sec === 'THINK'
+        ? input.sectionDifficulty?.[sec]
+        : undefined;
     if (input.difficulty && sec !== 'WRIT') {
       if (sec === 'READ') {
         picked.push(
@@ -819,6 +907,28 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
             cap,
             input.difficulty,
             input.seed
+          ).map((item) => item.q)
+        );
+      }
+    } else if (secCal && sec !== 'WRIT') {
+      if (sec === 'READ') {
+        picked.push(
+          ...pickReadingBlendedWithShare<T, PracticeCandidateInfo<T>>(
+            secScored,
+            cap,
+            secCal.lowBandShare,
+            input.seed,
+            secCal.warmUpRamp
+          ).map((item) => item.q)
+        );
+      } else {
+        picked.push(
+          ...pickBlendedWithShare<T, PracticeCandidateInfo<T>>(
+            secScored,
+            cap,
+            secCal.lowBandShare,
+            input.seed,
+            secCal.warmUpRamp
           ).map((item) => item.q)
         );
       }
