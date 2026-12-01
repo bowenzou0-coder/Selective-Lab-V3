@@ -6,6 +6,7 @@ import {
   type AuthenticatedRequest,
 } from '../auth.ts';
 import {
+  DAILY_PLAN_LIMITS,
   DEFAULT_AUTO_CALIBRATE,
   DEFAULT_LEARNING_CONFIG,
   resolveEffectiveLearningConfig,
@@ -57,8 +58,16 @@ export function sanitizeDailyPlanPatch(
 
   if (body.autoCalibrate && typeof body.autoCalibrate === 'object') {
     const rawAuto = body.autoCalibrate as Record<string, unknown>;
-    const minQ = clampInt(rawAuto.minDailyQuestions, 3, 30, baseAuto.minDailyQuestions);
-    const maxQ = Math.max(minQ, clampInt(rawAuto.maxDailyQuestions, minQ, 40, baseAuto.maxDailyQuestions));
+    const minQ = clampInt(
+      rawAuto.minDailyQuestions,
+      DAILY_PLAN_LIMITS.minDailyQuestionsMin,
+      DAILY_PLAN_LIMITS.minDailyQuestionsMax,
+      baseAuto.minDailyQuestions
+    );
+    const maxQ = Math.max(
+      minQ,
+      clampInt(rawAuto.maxDailyQuestions, minQ, DAILY_PLAN_LIMITS.maxDailyQuestionsMax, baseAuto.maxDailyQuestions)
+    );
     patch.autoCalibrate = {
       enabled: typeof rawAuto.enabled === 'boolean' ? rawAuto.enabled : baseAuto.enabled,
       minDailyQuestions: minQ,
@@ -71,10 +80,10 @@ export function sanitizeDailyPlanPatch(
   if (body.dailyQuestionLimitBySection && typeof body.dailyQuestionLimitBySection === 'object') {
     const rawLimits = body.dailyQuestionLimitBySection as Record<string, unknown>;
     const nextLimits: Record<SectionCode, number> = {
-      READ: clampInt(rawLimits.READ, 0, 30, baseLimits.READ),
-      MATH: clampInt(rawLimits.MATH, 0, 30, baseLimits.MATH),
-      THINK: clampInt(rawLimits.THINK, 0, 30, baseLimits.THINK),
-      WRIT: clampInt(rawLimits.WRIT, 0, 2, baseLimits.WRIT),
+      READ: clampInt(rawLimits.READ, 0, DAILY_PLAN_LIMITS.manualSectionMax, baseLimits.READ),
+      MATH: clampInt(rawLimits.MATH, 0, DAILY_PLAN_LIMITS.manualSectionMax, baseLimits.MATH),
+      THINK: clampInt(rawLimits.THINK, 0, DAILY_PLAN_LIMITS.manualSectionMax, baseLimits.THINK),
+      WRIT: clampInt(rawLimits.WRIT, 0, DAILY_PLAN_LIMITS.manualWritingMax, baseLimits.WRIT),
     };
     patch.dailyQuestionLimitBySection = nextLimits;
   }
@@ -82,8 +91,8 @@ export function sanitizeDailyPlanPatch(
   if (body.dailyGoalMinutes !== undefined) {
     patch.dailyGoalMinutes = clampInt(
       body.dailyGoalMinutes,
-      5,
-      120,
+      DAILY_PLAN_LIMITS.dailyGoalMinutesMin,
+      DAILY_PLAN_LIMITS.dailyGoalMinutesMax,
       baseEffective.sessionDefaults.dailyGoalMinutes
     );
   }

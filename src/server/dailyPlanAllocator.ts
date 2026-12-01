@@ -3,6 +3,7 @@
  * fallback focus plan. No Gemini calls or repository access live here (see geminiPlanner.ts).
  */
 import {
+  DAILY_PLAN_LIMITS,
   DEFAULT_AUTO_CALIBRATE,
   type AutoCalibrateConfig,
   type DailyFocusPlan,
@@ -140,8 +141,14 @@ export function allocateAutoCalibratedDailyPlan(input: {
     ...DEFAULT_AUTO_CALIBRATE,
     ...(input.autoConfig || {}),
   };
-  const minQ = Math.max(3, Math.min(30, Math.round(cfg.minDailyQuestions || 20)));
-  const maxQ = Math.max(minQ, Math.min(40, Math.round(cfg.maxDailyQuestions || 40)));
+  const minQ = Math.max(
+    DAILY_PLAN_LIMITS.minDailyQuestionsMin,
+    Math.min(DAILY_PLAN_LIMITS.minDailyQuestionsMax, Math.round(cfg.minDailyQuestions || 20))
+  );
+  const maxQ = Math.max(
+    minQ,
+    Math.min(DAILY_PLAN_LIMITS.maxDailyQuestionsMax, Math.round(cfg.maxDailyQuestions || 40))
+  );
   const clampedVol = Math.min(4, Math.max(0, Number.isFinite(input.volumeScore) ? input.volumeScore : 2));
   const rawTotal = Math.round(minQ + (clampedVol / 4) * (maxQ - minQ));
 
@@ -183,7 +190,8 @@ export function allocateAutoCalibratedDailyPlan(input: {
     // Distribute remaining slots by highest fractional remainder
     const byFrac = [...exactShares].sort((a, b) => b.frac - a.frac);
     let safety = 0;
-    while (assigned < targetObjTotal && safety < 50) {
+    const maxSafetyIterations = Math.max(50, targetObjTotal + 10);
+    while (assigned < targetObjTotal && safety < maxSafetyIterations) {
       safety++;
       let progressed = false;
       for (const row of byFrac) {
@@ -205,7 +213,10 @@ export function allocateAutoCalibratedDailyPlan(input: {
   // Target ~1 minute per objective question (+30 minutes when a Writing sprint is scheduled)
   const objCount = allocation.READ + allocation.MATH + allocation.THINK;
   const rawMinutes = objCount * 1.0 + writingCount * 30;
-  const dailyGoalMinutes = Math.max(5, Math.min(90, Math.round(rawMinutes)));
+  const dailyGoalMinutes = Math.max(
+    DAILY_PLAN_LIMITS.dailyGoalMinutesMin,
+    Math.min(DAILY_PLAN_LIMITS.dailyGoalMinutesMax, Math.round(rawMinutes))
+  );
 
   return { dailyQuestionLimitBySection: allocation, dailyGoalMinutes };
 }

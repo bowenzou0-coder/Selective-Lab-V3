@@ -29,6 +29,7 @@ import { useI18n } from '../i18n';
 import { useUndoableState, useUndoRedoShortcuts } from '../undoHistory';
 import { SegmentedControl } from './ui/SegmentedControl';
 import {
+  DAILY_PLAN_LIMITS,
   DEFAULT_AUTO_CALIBRATE,
   DEFAULT_LEARNING_CONFIG,
   type DailyFocusPlan,
@@ -443,8 +444,8 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                   stepper
                   label={t('cfg.minDailyQ')}
                   value={form.autoCalibrate.minDailyQuestions}
-                  min={3}
-                  max={30}
+                  min={DAILY_PLAN_LIMITS.minDailyQuestionsMin}
+                  max={DAILY_PLAN_LIMITS.minDailyQuestionsMax}
                   disabled={isLocked}
                   onCommit={(v) => updateAuto({ minDailyQuestions: v })}
                 />
@@ -462,7 +463,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                   label={t('cfg.maxDailyQ')}
                   value={form.autoCalibrate.maxDailyQuestions}
                   min={form.autoCalibrate.minDailyQuestions}
-                  max={40}
+                  max={DAILY_PLAN_LIMITS.maxDailyQuestionsMax}
                   disabled={isLocked}
                   onCommit={(v) => updateAuto({ maxDailyQuestions: v })}
                 />
@@ -558,7 +559,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                     label={t('cfg.sectionPerDay', { section: sectionShortLabel(sec) })}
                     value={form.dailyQuestionLimitBySection[sec]}
                     min={0}
-                    max={sec === 'WRIT' ? 2 : 30}
+                    max={sec === 'WRIT' ? DAILY_PLAN_LIMITS.manualWritingMax : DAILY_PLAN_LIMITS.manualSectionMax}
                     disabled={isLocked}
                     onCommit={(v) => updateLimit(sec, v)}
                   />
@@ -575,8 +576,8 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                   stepper
                   label={t('cfg.dailyGoalMin')}
                   value={form.dailyGoalMinutes}
-                  min={5}
-                  max={120}
+                  min={DAILY_PLAN_LIMITS.dailyGoalMinutesMin}
+                  max={DAILY_PLAN_LIMITS.dailyGoalMinutesMax}
                   disabled={isLocked}
                   onCommit={(v) => setForm((prev) => ({ ...prev, dailyGoalMinutes: v }))}
                 />

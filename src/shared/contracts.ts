@@ -233,6 +233,16 @@ export interface LearnerPreferences {
   updatedAtIso?: string;
 }
 
+export const DAILY_PLAN_LIMITS = {
+  minDailyQuestionsMin: 3,
+  minDailyQuestionsMax: 120,
+  maxDailyQuestionsMax: 120,
+  manualSectionMax: 60,
+  manualWritingMax: 2,
+  dailyGoalMinutesMin: 5,
+  dailyGoalMinutesMax: 180,
+} as const;
+
 export const DEFAULT_AUTO_CALIBRATE: AutoCalibrateConfig = {
   enabled: true,
   minDailyQuestions: 20,

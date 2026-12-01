@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import type { UndoableActionEntry } from './AutoCalibrateConfigPanel';
 import {
+  DAILY_PLAN_LIMITS,
   DEFAULT_AUTO_CALIBRATE,
   DEFAULT_LEARNING_CONFIG,
   type BenchmarkLockStatus,
@@ -332,8 +333,8 @@ export function LearnerOverrideCard({
                     stepper
                     label={t('cfg.minDailyQ')}
                     value={learnerForm.autoCalibrate.minDailyQuestions}
-                    min={3}
-                    max={30}
+                    min={DAILY_PLAN_LIMITS.minDailyQuestionsMin}
+                    max={DAILY_PLAN_LIMITS.minDailyQuestionsMax}
                     onCommit={(v) => updateLearnerAuto({ minDailyQuestions: v })}
                   />
                 </div>
@@ -348,7 +349,7 @@ export function LearnerOverrideCard({
                     label={t('cfg.maxDailyQ')}
                     value={learnerForm.autoCalibrate.maxDailyQuestions}
                     min={learnerForm.autoCalibrate.minDailyQuestions}
-                    max={40}
+                    max={DAILY_PLAN_LIMITS.maxDailyQuestionsMax}
                     onCommit={(v) => updateLearnerAuto({ maxDailyQuestions: v })}
                   />
                 </div>
@@ -443,7 +444,7 @@ export function LearnerOverrideCard({
                       label={t('cfg.sectionPerDay', { section: sectionShortLabel(sec) })}
                       value={learnerForm.dailyQuestionLimitBySection[sec]}
                       min={0}
-                      max={sec === 'WRIT' ? 2 : 30}
+                      max={sec === 'WRIT' ? DAILY_PLAN_LIMITS.manualWritingMax : DAILY_PLAN_LIMITS.manualSectionMax}
                       onCommit={(v) => updateLearnerLimit(sec, v)}
                     />
                   </div>
@@ -458,8 +459,8 @@ export function LearnerOverrideCard({
                     stepper
                     label={t('cfg.dailyGoalMin')}
                     value={learnerForm.dailyGoalMinutes}
-                    min={5}
-                    max={120}
+                    min={DAILY_PLAN_LIMITS.dailyGoalMinutesMin}
+                    max={DAILY_PLAN_LIMITS.dailyGoalMinutesMax}
                     onCommit={(v) => setLearnerForm((p) => ({ ...p, dailyGoalMinutes: v }))}
                   />
                 </div>

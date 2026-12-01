@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Collapsible, DisclosureChevron } from '../ui/Collapsible';
 import {
+  DAILY_PLAN_LIMITS,
   DEFAULT_AUTO_CALIBRATE,
   DEFAULT_BENCHMARK_POLICY,
   DEFAULT_POOL_POLICY,
@@ -127,8 +128,8 @@ export function PlatformDefaultsSection({
                 stepper
                 label={t('cfg.minDailyQ')}
                 value={autoCal.minDailyQuestions}
-                min={3}
-                max={30}
+                min={DAILY_PLAN_LIMITS.minDailyQuestionsMin}
+                max={DAILY_PLAN_LIMITS.minDailyQuestionsMax}
                 onCommit={(v) => updateGlobalAuto({ minDailyQuestions: v })}
               />
             </div>
@@ -143,7 +144,7 @@ export function PlatformDefaultsSection({
                 label={t('cfg.maxDailyQ')}
                 value={autoCal.maxDailyQuestions}
                 min={autoCal.minDailyQuestions}
-                max={40}
+                max={DAILY_PLAN_LIMITS.maxDailyQuestionsMax}
                 onCommit={(v) => updateGlobalAuto({ maxDailyQuestions: v })}
               />
             </div>
@@ -180,7 +181,7 @@ export function PlatformDefaultsSection({
                     label={t('cfg.sectionPerDay', { section: sectionShortLabel(sec) })}
                     value={config.sessionDefaults.dailyQuestionLimitBySection[sec]}
                     min={0}
-                    max={sec === 'WRIT' ? 2 : 30}
+                    max={sec === 'WRIT' ? DAILY_PLAN_LIMITS.manualWritingMax : DAILY_PLAN_LIMITS.manualSectionMax}
                     onCommit={(v) => updateGlobalDailyLimit(sec, v)}
                   />
                 </div>
@@ -195,8 +196,8 @@ export function PlatformDefaultsSection({
                   stepper
                   label={t('cfg.dailyGoalMin')}
                   value={config.sessionDefaults.dailyGoalMinutes}
-                  min={5}
-                  max={120}
+                  min={DAILY_PLAN_LIMITS.dailyGoalMinutesMin}
+                  max={DAILY_PLAN_LIMITS.dailyGoalMinutesMax}
                   onCommit={(v) =>
                     setConfig((prev) => ({
                       ...prev,

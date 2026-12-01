@@ -853,6 +853,27 @@ test('Auto-Calibrate with gemini-decision-1 dynamically adjusts total question v
   assert.ok(skewedDay.dailyQuestionLimitBySection.THINK >= 7);
   assert.ok(skewedDay.dailyQuestionLimitBySection.MATH <= 20);
 
+  // Extended 1-2 hour daily calibration sessions (up to 120 objective questions + optional writing)
+  const twoHourDay = allocateAutoCalibratedDailyPlan({
+    volumeScore: 4, // max load = 120 questions
+    sectionScores: { READ: 2, MATH: 2, THINK: 2 },
+    includeWriting: false,
+    availableBySection: { READ: 80, MATH: 80, THINK: 80, WRIT: 5 },
+    autoConfig: { enabled: true, minDailyQuestions: 60, maxDailyQuestions: 120, includeWriting: false },
+  });
+  assert.deepEqual(twoHourDay.dailyQuestionLimitBySection, { READ: 40, MATH: 40, THINK: 40, WRIT: 0 });
+  assert.equal(twoHourDay.dailyGoalMinutes, 120);
+
+  const twoHourWithWriting = allocateAutoCalibratedDailyPlan({
+    volumeScore: 4,
+    sectionScores: { READ: 2, MATH: 2, THINK: 2 },
+    includeWriting: true,
+    availableBySection: { READ: 80, MATH: 80, THINK: 80, WRIT: 5 },
+    autoConfig: { enabled: true, minDailyQuestions: 60, maxDailyQuestions: 120, includeWriting: true },
+  });
+  assert.deepEqual(twoHourWithWriting.dailyQuestionLimitBySection, { READ: 40, MATH: 40, THINK: 40, WRIT: 1 });
+  assert.equal(twoHourWithWriting.dailyGoalMinutes, 150);
+
   // Full generateGeminiFocusOverride with autoCalibrate enabled
   const questions = [
     makeQuestion('r1', 'READ', 'READ.FIC.CHARACTER_INFERENCE'),
