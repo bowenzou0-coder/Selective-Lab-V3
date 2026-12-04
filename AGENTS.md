@@ -2,8 +2,14 @@
 
 ## Rules
 - Only Google (Gemini), Anthropic (Claude) and OpenAI (GPT/Codex) models may edit application code (`src/`, `api/`, `server.ts`, `scripts/`, configs). Other models: read-only, or question JSON drafts unless the user approves.
-- Keep `batches/` out of git. Keep EN/ZH parity (`src/client/i18n/en.ts` + `zh.ts`) and the design system in `FRONTEND_DESIGN.md`.
+- Keep `batches/` out of git and keep EN/ZH parity (`src/client/i18n/en.ts` + `zh.ts`).
 - Start with [`docs/CODEBASE_MAP.md`](docs/CODEBASE_MAP.md) to find files. Verify with `npm run lint && npm test && npm run build`.
+
+## Frontend
+
+- Start UI design and implementation with the `frontend` skill. In Codex, invoke `$frontend` or read `~/.codex/skills/frontend/SKILL.md`. Use `gemini-frontend-design` only if `frontend` is unavailable.
+- From the `frontend` skill folder, run `python3 scripts/find.py --product "Selective Lab" --full` to pull the project's past design feedback.
+- Apply [`FRONTEND_DESIGN.md`](FRONTEND_DESIGN.md) for Selective Lab's visual identity, tokens, and interactions. The project's design system takes precedence over the skill's generic defaults.
 
 ## Questions: generate or paste
 Use `docs/selective-lab-question-skill/SKILL.md` for both authoring and pasted questions (plain text or Claude.ai JSON). It holds the locked NSW format, counts, scope and quality gate; do not web-search NSW/NESA to re-verify them.
