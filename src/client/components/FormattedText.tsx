@@ -58,8 +58,10 @@ function InlineSpans({ text }: { text: string }) {
 }
 
 const VARIANT_CONTAINER_CLASS: Record<FormattedTextVariant, string> = {
-  prompt: 'space-y-3 font-sans-display text-[18px] leading-7 md:text-[20px] md:leading-[30px] font-medium text-ink',
-  boxedRules: 'space-y-2 text-[15px] text-ink leading-relaxed',
+  // Question stem: the Text cut at regular weight reads calmer than Display in long word problems.
+  prompt: 'space-y-3 font-sans-text text-[17px] leading-[28px] md:text-[18px] md:leading-[30px] font-normal text-ink',
+  // Stimulus (rules, scenario): softer ink and tighter size so it never competes with the stem.
+  boxedRules: 'space-y-2 font-sans-text text-[16px] leading-[26px] text-ink-soft',
   explanation: 'space-y-2 text-[14px] leading-[22px] text-ink-soft',
   prose: 'reading-prose space-y-3 text-ink',
 };
@@ -138,7 +140,7 @@ export const FormattedText = memo(function FormattedText({
                   {lIdx > 0 && '\n'}
                   {speakerParts ? (
                     <>
-                      <span className="font-sans-display font-semibold text-ink">
+                      <span className="font-medium text-ink">
                         {speakerParts.speaker}
                       </span>{' '}
                       <InlineSpans text={speakerParts.rest} />

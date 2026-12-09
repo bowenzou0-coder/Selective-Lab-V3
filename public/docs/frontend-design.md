@@ -92,8 +92,8 @@ Always pair the design constitution above with Selective Lab's established studi
 - **Typography** (`/public/fonts/*.woff2`, `button, input, select, textarea { font-family: inherit; }`):
   - `AnthropicSerifDisplay` 400: page h1 via `ui/PageHeader.tsx` (34/40, 28/34 on phones; `PAGE_MAIN_CLASS` sets the shared 24–28px top padding), big stat figures (40/44), score fraction (30/36), passage titles (30/38), wordmark.
   - `AnthropicSerifText`: reading passages and essays (19/31 prose, `max-w-[65ch]`).
-  - `AnthropicSansDisplay`: h2 24/30, h3 20/26, question stems 500 20/30, buttons and labels.
-  - `AnthropicSansText`: body 16/24, controls 14/20, meta 13/18.
+  - `AnthropicSansDisplay`: h2 24/30, h3 20/26, buttons, labels and short answer options.
+  - `AnthropicSansText`: body 16/24, controls 14/20, meta 13/18. Exam question stems 400 18/30 (17/28 on phones) in ink; Reading's pinned stem 500. Stimulus boxes (rules, scenarios) 16/26 in `text-ink-soft` on canvas so they never compete with the stem. No Display semibold on paragraphs.
   - `AnthropicMono`: exam countdown (tabular) and Admin IDs/JSON only.
 - **Shape and size**: radii 8 (small controls), 10–12 (buttons, options, inputs), 20 (cards). Every target is at least 44px (`h-11`); dense pills keep a 30px visual inside a 44px hit area. Answer options are at least 52px with a 28px letter disc; selection is an ink outline plus a filled ink disc that keeps the letter.
 - **Shell**: retractable sidebar 228px open / 68px rail (`--sidebar-open`, `--sidebar-rail`), toggled by the panel button or ⌘B / Ctrl+B and remembered in `localStorage` (`selective-lab:sidebar`); rail is the default below 1200px and shows tooltips. Content max 1240px with 16/32/40px gutters.

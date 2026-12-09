@@ -476,7 +476,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                 embedded ? '' : 'min-[860px]:sticky min-[860px]:-top-6 xl:-top-8 min-[860px]:z-10'
               } -mx-4 px-4 min-[860px]:-mx-6 min-[860px]:px-6 xl:-mx-8 xl:px-8 pb-4 mb-5 bg-white border-b border-line`}
             >
-              <FormattedText text={activePart.promptText} variant="prompt" />
+              <FormattedText text={activePart.promptText} variant="prompt" className="!font-medium" />
             </div>
           )}
 
