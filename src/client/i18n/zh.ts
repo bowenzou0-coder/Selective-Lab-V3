@@ -314,7 +314,6 @@ export const MESSAGES_ZH: Record<MessageKey, string> = {
   'read.placeInGap': '填入第 {num} 空',
   'read.multiMatchOverview': '多篇匹配答案总览（绿色=正确答案，橙/红=所选答案）：',
   'read.multiMatchInstructions': '将每句陈述匹配到选段 A、B、C 或 D（各选段可重复选用）。',
-  'read.pickedShort': '所选',
 
   // Writing Editor
   'writ.defaultTitle': '英文写作任务',

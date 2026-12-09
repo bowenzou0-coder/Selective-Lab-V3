@@ -310,7 +310,6 @@ export const MESSAGES_EN = {
   'read.placeInGap': 'Place in Gap {num}',
   'read.multiMatchOverview': 'Multiple matching answers (green = key, orange/red = student selection):',
   'read.multiMatchInstructions': 'Match each statement to Extract A, B, C, or D (extracts may be used more than once).',
-  'read.pickedShort': 'Picked',
 
   // Writing Editor
   'writ.defaultTitle': 'Writing task',

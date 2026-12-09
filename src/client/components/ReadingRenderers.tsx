@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, Check, Highlighter, RotateCcw, X } from 'lucide-react';
+import { BookOpen, Check, Highlighter, RotateCcw } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { SegmentedControl } from './ui/SegmentedControl';
 import type {
@@ -9,8 +9,6 @@ import type {
   StimulusGroup,
   StudentQuestionView,
 } from '../../shared/contracts';
-import { getVisualOptionTileHeightClass, shouldUseVisualOptionGrid } from '../optionLayout';
-import { FormattedText } from './FormattedText';
 import { VisualRenderer } from './VisualRenderer';
 
 type WorkspaceQuestion = StudentQuestionView | (QuestionItem & { stimulus?: StimulusGroup });
@@ -533,9 +531,7 @@ interface ReadingRightAnswerPaneProps {
   question: WorkspaceQuestion;
   stimulus?: StimulusGroup;
   answersByPartId: Record<string, string | null>;
-  eliminatedByPartId: Record<string, string[]>;
   onSelectAnswer: (partId: string, key: string | null) => void;
-  onToggleEliminate: (partId: string, key: string) => void;
   activeGapIndex: number;
   onSelectGapIndex: (idx: number) => void;
   readOnly?: boolean;
@@ -547,9 +543,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
   question,
   stimulus: stimulusProp,
   answersByPartId,
-  eliminatedByPartId,
   onSelectAnswer,
-  onToggleEliminate,
   activeGapIndex,
   onSelectGapIndex,
   readOnly = false,
@@ -568,7 +562,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
   if (question.formatType === 'READ_VOCAB_CLOZE') {
     return (
       <div className="space-y-4">
-        <div className="text-xs font-medium text-[var(--text-secondary)]">
+        <div className="text-[13px] leading-5 text-ink-soft">
           {readOnly
             ? isZh
               ? '按题空编号查看词汇完形填空作答：'
@@ -696,7 +690,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
 
     return (
       <div className="space-y-4">
-        <div className="text-xs text-[var(--text-secondary)]">
+        <div className="text-[13px] leading-5 text-ink-soft">
           {readOnly ? t('read.gappedOverview') : t('read.gappedInstructions')}
         </div>
 
@@ -783,7 +777,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
     const keys = question.sharedPoolConfig?.poolKeys || ['A', 'B', 'C', 'D'];
     return (
       <div className="space-y-3">
-        <div className="text-xs text-[var(--text-secondary)]">
+        <div className="text-[13px] leading-5 text-ink-soft">
           {readOnly ? t('read.multiMatchOverview') : t('read.multiMatchInstructions')}
         </div>
         {question.parts.map((part, idx) => {
@@ -849,179 +843,6 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
     );
   }
 
-  // Standard Reading MCQ (Fiction & Poetry)
-  const part = question.parts[0];
-  if (!part) return null;
-  const picked = answersByPartId[part.partId] || null;
-  const eliminated = new Set(eliminatedByPartId[part.partId] || []);
-  const correctKey = getKeyForPart(part.partId);
-
-  return (
-    <div className="space-y-4">
-      <FormattedText
-        text={part.promptText}
-        variant="prompt"
-        className="!font-sans-display !font-semibold !leading-snug"
-      />
-      {shouldUseVisualOptionGrid(part.options) ? (
-        <div className="grid grid-cols-2 gap-3" data-testid="reading-visual-options-grid">
-          {part.options.map((opt) => {
-            const isSelected = picked === opt.key;
-            const isCorrect = correctKey === opt.key;
-            const isWrongSelected = readOnly && isSelected && correctKey && !isCorrect;
-            const isElim = !readOnly && eliminated.has(opt.key);
-            const tileHeightClass = getVisualOptionTileHeightClass(part.options.length);
-            return (
-              <div key={opt.key} className="relative flex flex-col">
-                <button
-                  type="button"
-                  disabled={readOnly}
-                  onClick={() => !readOnly && onSelectAnswer(part.partId, isSelected ? null : opt.key)}
-                  aria-label={`Option ${opt.key}${opt.text ? `: ${opt.text}` : ''}`}
-                  className={`w-full h-full text-left p-3 rounded-[12px] border transition-colors flex flex-col gap-2 ${
-                    readOnly ? 'cursor-default' : 'cursor-pointer'
-                  } ${
-                    readOnly && isCorrect
-                      ? 'border-mastered-text bg-mastered-bg'
-                      : isWrongSelected
-                        ? 'border-repair-text bg-repair-bg'
-                        : isSelected
-                          ? 'border-ink bg-white shadow-[inset_0_0_0_1px_var(--text-primary)]'
-                          : isElim
-                            ? 'border-line bg-canvas'
-                            : 'border-line-strong bg-white hover:bg-canvas'
-                  }`}
-                >
-                  <div className={`flex items-center justify-between gap-1.5 min-w-0 ${!readOnly ? 'pr-9' : ''}`}>
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-7 h-7 rounded-full border text-[13px] font-sans-display font-semibold flex items-center justify-center shrink-0 ${
-                          readOnly && isCorrect
-                            ? 'border-mastered-text bg-mastered-text text-white'
-                            : isWrongSelected
-                              ? 'border-repair-text bg-repair-text text-white'
-                              : isSelected
-                                ? 'border-ink bg-ink text-white'
-                                : 'border-line-strong text-ink-soft'
-                        }`}
-                      >
-                        {opt.key}
-                      </span>
-                      {opt.text && (
-                        <span className={`text-[14px] font-medium text-ink truncate ${isElim ? 'line-through text-ink-muted' : ''}`}>
-                          {opt.text}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {opt.visual && (
-                    <div className={`w-full ${tileHeightClass} rounded-[8px] border border-line bg-white p-2 flex items-center justify-center overflow-hidden ${isElim ? 'grayscale opacity-50' : ''}`}>
-                      <VisualRenderer visual={opt.visual} compact variant="optionTile" />
-                    </div>
-                  )}
-                </button>
-                {!readOnly && (
-                  <button
-                    type="button"
-                    aria-label={`Eliminate option ${opt.key}`}
-                    title={t('ws.crossOutOption')}
-                    onClick={() => onToggleEliminate(part.partId, opt.key)}
-                    aria-pressed={isElim}
-                    className={`absolute top-2 right-2 z-10 w-8 h-8 rounded-[8px] border flex items-center justify-center cursor-pointer transition-tactile before:absolute before:-inset-1.5 before:content-[''] ${
-                      isElim
-                        ? 'border-ink bg-ink text-white'
-                        : 'border-line-strong bg-white text-ink-muted hover:text-ink hover:bg-canvas'
-                    }`}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {part.options.map((opt) => {
-            const isSelected = picked === opt.key;
-            const isCorrect = correctKey === opt.key;
-            const isWrongSelected = readOnly && isSelected && correctKey && !isCorrect;
-            const isElim = !readOnly && eliminated.has(opt.key);
-            return (
-              <div key={opt.key} className="flex items-stretch gap-2">
-                <button
-                  type="button"
-                  disabled={readOnly}
-                  onClick={() => !readOnly && onSelectAnswer(part.partId, isSelected ? null : opt.key)}
-                  className={`flex-1 min-w-0 min-h-[52px] text-left px-4 py-3 rounded-[12px] border transition-colors flex items-center gap-3 ${
-                    readOnly ? 'cursor-default' : 'cursor-pointer'
-                  } ${
-                    readOnly && isCorrect
-                      ? 'border-mastered-text bg-mastered-bg'
-                      : isWrongSelected
-                        ? 'border-repair-text bg-repair-bg'
-                        : isSelected
-                          ? 'border-ink bg-white shadow-[inset_0_0_0_1px_var(--text-primary)]'
-                          : isElim
-                            ? 'border-line bg-canvas'
-                            : 'border-line-strong bg-white hover:bg-canvas'
-                  }`}
-                >
-                  <span
-                    className={`w-7 h-7 rounded-full border text-[13px] font-sans-display font-semibold flex items-center justify-center shrink-0 ${
-                      readOnly && isCorrect
-                        ? 'border-mastered-text bg-mastered-text text-white'
-                        : isWrongSelected
-                          ? 'border-repair-text bg-repair-text text-white'
-                          : isSelected
-                            ? 'border-ink bg-ink text-white'
-                            : 'border-line-strong text-ink-soft'
-                    }`}
-                  >
-                    {opt.key}
-                  </span>
-                  <div className="flex-1 min-w-0 space-y-2">
-                    {opt.text && (
-                      <span className={`block text-[15px] leading-6 font-medium text-ink whitespace-pre-line ${isElim ? 'line-through text-ink-muted' : ''}`}>
-                        {opt.text}
-                      </span>
-                    )}
-                    {opt.visual && <VisualRenderer visual={opt.visual} compact />}
-                  </div>
-                  {readOnly && isCorrect && (
-                    <span className="inline-flex items-center gap-1 text-[13px] font-sans-display font-semibold text-mastered-text shrink-0">
-                      <Check aria-hidden="true" className="w-4 h-4" />
-                      {t('ws.correct')}
-                    </span>
-                  )}
-                  {isWrongSelected && (
-                    <span className="inline-flex items-center gap-1 text-[13px] font-sans-display font-semibold text-repair-text shrink-0">
-                      <X aria-hidden="true" className="w-4 h-4" />
-                      {t('read.pickedShort')}
-                    </span>
-                  )}
-                </button>
-                {!readOnly && (
-                  <button
-                    type="button"
-                    aria-label={`Eliminate option ${opt.key}`}
-                    title={t('ws.crossOutOption')}
-                    onClick={() => onToggleEliminate(part.partId, opt.key)}
-                    aria-pressed={isElim}
-                    className={`w-11 shrink-0 inline-flex items-center justify-center rounded-[12px] border cursor-pointer transition-tactile ${
-                      isElim
-                        ? 'border-ink bg-ink text-white'
-                        : 'border-line-strong bg-white text-ink-muted hover:text-ink hover:bg-canvas'
-                    }`}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+  // Single-part Reading MCQs share the QuestionWorkspace option list.
+  return null;
 });

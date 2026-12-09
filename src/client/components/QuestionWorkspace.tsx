@@ -132,6 +132,13 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
   const stim = stimulusProp || question.stimulus;
   const isReading = question.section === 'READ';
   const isWriting = question.formatType === 'WRIT_TYPED_TASK';
+  // Every single-part MCQ (Reading, Maths, Thinking) reads on the left and answers on the right,
+  // so option A sits at the same height on every question.
+  const isMultiPartReading =
+    question.formatType === 'READ_VOCAB_CLOZE' ||
+    question.formatType === 'READ_GAPPED_TEXT' ||
+    question.formatType === 'READ_MULTIPLE_MATCH';
+  const isSingleMcq = !isWriting && !isMultiPartReading;
   // Admin preview with the answer hidden lets the item be tried locally (no progress writes).
   const tryMode = mode === 'adminPreview' && !revealAnswer && !isWriting;
   const readOnly = (mode !== 'exam' && !tryMode) || frozen;
@@ -384,7 +391,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
     );
   };
 
-  const singlePartReview = !isReading && !isWriting && activePart ? reviewByPartId[activePart.partId] : undefined;
+  const singlePartReview = isSingleMcq && activePart ? reviewByPartId[activePart.partId] : undefined;
   const singlePartCorrectKey =
     singlePartReview?.correctAnswerKey ||
     (showAnswerKey ? (activePart as { correctAnswerKey?: string } | undefined)?.correctAnswerKey : undefined);
@@ -452,7 +459,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
           className={`min-w-0 ${mobileTab === 'stimulus' ? 'block' : 'hidden min-[860px]:block'} ${
             embedded
               ? '@[760px]:col-span-6 p-4 sm:p-5 border-b @[760px]:border-b-0 @[760px]:border-r'
-              : `${isReading ? 'min-[860px]:col-span-6 xl:col-span-7' : 'min-[860px]:col-span-6'} px-4 py-5 min-[860px]:px-6 min-[860px]:py-6 xl:px-8 xl:py-8 border-b min-[860px]:border-b-0 min-[860px]:border-r min-[860px]:h-full min-[860px]:overflow-y-auto min-[860px]:overscroll-contain`
+              : `min-[860px]:col-span-6 px-4 py-5 min-[860px]:px-6 min-[860px]:py-6 xl:px-8 xl:py-8 border-b min-[860px]:border-b-0 min-[860px]:border-r min-[860px]:h-full min-[860px]:overflow-y-auto min-[860px]:overscroll-contain`
           } border-line bg-white`}
         >
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] leading-[18px] text-ink-muted mb-4">
@@ -462,6 +469,16 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
             <span>{formatLabel(question.formatType)}</span>
             {passageLabel && <span className="tabular-nums">{passageLabel}</span>}
           </div>
+
+          {isReading && isSingleMcq && activePart && (
+            <div
+              className={`${
+                embedded ? '' : 'min-[860px]:sticky min-[860px]:-top-6 xl:-top-8 min-[860px]:z-10'
+              } -mx-4 px-4 min-[860px]:-mx-6 min-[860px]:px-6 xl:-mx-8 xl:px-8 pb-4 mb-5 bg-white border-b border-line`}
+            >
+              <FormattedText text={activePart.promptText} variant="prompt" />
+            </div>
+          )}
 
           {isReading && (
             <ReadingStimulusPane
@@ -506,18 +523,16 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
           className={`min-w-0 ${mobileTab === 'answer' ? 'flex' : 'hidden min-[860px]:flex'} ${
             embedded
               ? '@[760px]:col-span-6 p-4 sm:p-5'
-              : `${isReading ? 'min-[860px]:col-span-6 xl:col-span-5' : 'min-[860px]:col-span-6'} px-4 py-5 min-[860px]:px-6 min-[860px]:py-6 xl:px-8 xl:py-8 min-[860px]:h-full min-[860px]:overflow-y-auto min-[860px]:overscroll-contain`
+              : `min-[860px]:col-span-6 px-4 py-5 min-[860px]:px-6 min-[860px]:py-6 xl:px-8 xl:py-8 min-[860px]:h-full min-[860px]:overflow-y-auto min-[860px]:overscroll-contain`
           } bg-canvas flex-col justify-between gap-4`}
         >
           <div className="space-y-4">
-            {isReading && (
+            {isMultiPartReading && (
               <ReadingRightAnswerPane
                 question={question}
                 stimulus={stim}
                 answersByPartId={answersByPartId}
-                eliminatedByPartId={eliminatedByPartId}
                 onSelectAnswer={onSelectAnswer}
-                onToggleEliminate={onToggleEliminate}
                 activeGapIndex={activeGapIndex}
                 onSelectGapIndex={setActiveGapIndex}
                 readOnly={readOnly}
@@ -551,10 +566,14 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
               </div>
             )}
 
-            {!isReading && !isWriting && activePart && (
+            {isSingleMcq && activePart && (
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] text-ink-soft">
-                  <span>
+                {/* Below 860px only one pane shows at a time, so repeat the stem above the options. */}
+                <div className="min-[860px]:hidden">
+                  <FormattedText text={activePart.promptText} variant="prompt" />
+                </div>
+                <div className="flex min-h-5 items-center justify-between gap-x-3 text-[13px] leading-5 text-ink-soft">
+                  <span className="whitespace-nowrap">
                     {readOnly
                       ? t('ws.answerOptionsRange', {
                           first: activePart.options[0]?.key || 'A',
@@ -566,7 +585,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                         })}
                   </span>
                   {mode === 'exam' && !readOnly && (
-                    <span className="text-ink-muted">
+                    <span className="hidden sm:block min-w-0 truncate text-ink-muted">
                       {t('ws.shortcutsHint', {
                         first: activePart.options[0]?.key || 'A',
                         last: activePart.options[Math.min(activePart.options.length, MAX_SHORTCUT_OPTIONS) - 1]?.key || 'D',
