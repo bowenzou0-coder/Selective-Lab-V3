@@ -106,7 +106,7 @@ export const BankFilterBar = memo(function BankFilterBar({
   return (
     <section className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-[1_1_240px]">
+        <div className="relative min-w-[180px] flex-[1_1_180px]">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input
             type="search"
