@@ -9,7 +9,7 @@ test('Admin searches learners, pins one, deletes another and locks the studentâ€
   const scope = page.getByRole('region', { name: 'Learner in view' });
   await scope.getByRole('searchbox').fill('google_qa-focus');
   await scope.getByRole('button', { name: /Focus Learner.*qa-focus/ }).click();
-  await page.getByRole('button', { name: 'Learners', exact: true }).click();
+  await page.getByRole('tab', { name: 'Learners', exact: true }).click();
   const focus = page.getByRole('row').filter({ hasText: 'Focus Learner' });
   await focus.getByRole('button', { name: 'Set primary' }).click();
   await expect(focus.getByRole('button', { name: 'Primary' })).toHaveAttribute('aria-pressed', 'true');
@@ -20,7 +20,7 @@ test('Admin searches learners, pins one, deletes another and locks the studentâ€
   await dialog.getByRole('button', { name: 'Delete account' }).click();
   await expect(remove).toHaveCount(0);
   await expect(focus).toBeVisible();
-  await page.getByRole('button', { name: 'Daily & Adaptive' }).click();
+  await page.getByRole('tab', { name: 'Daily & Adaptive' }).click();
   const field = page.locator('#ov-min-q');
   await field.fill('17');
   await page.getByRole('checkbox', { name: /Lock settings/ }).check();

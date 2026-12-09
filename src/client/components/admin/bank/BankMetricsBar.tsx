@@ -70,17 +70,17 @@ export const BankMetricsBar = memo(function BankMetricsBar({
   return (
     <section
       aria-label={t('bank.poolHealthTitle')}
-      className="rounded-[20px] border border-line bg-white px-5 py-5 sm:px-6"
+      className="rounded-[20px] border border-line bg-white px-5 py-4 sm:px-6"
     >
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <div className="flex items-baseline gap-2.5">
-            <span className="font-serif-display text-[40px] font-normal leading-[44px] tracking-[-0.01em] tabular-nums text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 shrink-0">
+          <div className="flex items-baseline gap-2">
+            <span className="font-serif-display text-[30px] font-normal leading-[36px] tracking-[-0.01em] tabular-nums text-ink">
               {poolHealth.liveCount}
             </span>
             <span className="text-[15px] text-ink-soft">{t('bank.cardInPool')}</span>
           </div>
-          <p className={`mt-1 text-[13px] tabular-nums ${lowStock ? 'font-medium text-ink-soft' : 'text-ink-muted'}`}>
+          <p className={`text-[13px] tabular-nums ${lowStock ? 'font-medium text-ink-soft' : 'text-ink-muted'}`}>
             {catalogMode
               ? t('bank.catalogInventoryBadge', { count: poolHealth.liveCount })
               : t('bank.unseenRunwayBadge', {
@@ -94,6 +94,23 @@ export const BankMetricsBar = memo(function BankMetricsBar({
             )}
           </p>
         </div>
+
+        <UsageMeter
+          className="min-w-[240px] flex-[1_1_320px]"
+          height={10}
+          ariaLabel={t('bank.poolHealthTitle')}
+          segments={segments}
+          total={poolHealth.liveCount}
+          remainder={
+            catalogMode
+              ? undefined
+              : {
+                  label: t('completion.unseen'),
+                  display: String(poolHealth.unseenLiveCount),
+                  value: poolHealth.unseenLiveCount,
+                }
+          }
+        />
 
         <div className="flex flex-wrap items-center gap-2">
         {canArchiveMastered && masteredCount > 0 && (
@@ -168,22 +185,6 @@ export const BankMetricsBar = memo(function BankMetricsBar({
         </div>
       </div>
 
-      <UsageMeter
-        className="mt-5"
-        height={12}
-        ariaLabel={t('bank.poolHealthTitle')}
-        segments={segments}
-        total={poolHealth.liveCount}
-        remainder={
-          catalogMode
-            ? undefined
-            : {
-                label: t('completion.unseen'),
-                display: String(poolHealth.unseenLiveCount),
-                value: poolHealth.unseenLiveCount,
-              }
-        }
-      />
       {(poolHealth.pausedCount > 0 || poolHealth.archivedCount > 0) && (
         <p className="mt-2 text-[13px] tabular-nums text-ink-muted">
           {t('bank.cardPaused')} {poolHealth.pausedCount}

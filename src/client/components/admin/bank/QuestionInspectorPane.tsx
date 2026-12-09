@@ -213,9 +213,9 @@ export const QuestionInspectorPane = memo(function QuestionInspectorPane({
     <section
       ref={ref}
       aria-label={question.questionId}
-      className="min-w-0 scroll-mt-4 space-y-5 rounded-[20px] border border-line bg-white p-5 sm:p-6"
+      className="min-w-0 scroll-mt-4 space-y-4 rounded-[20px] border border-line bg-white p-5"
     >
-      <header className="space-y-2">
+      <header className="space-y-1">
         <div className="flex min-w-0 items-start gap-2">
           <h3 className="min-w-0 flex-1 break-all pt-2.5 font-mono-code text-[13px] font-semibold leading-[18px] text-ink">
             {question.questionId}
@@ -255,33 +255,34 @@ export const QuestionInspectorPane = memo(function QuestionInspectorPane({
         </div>
       </header>
 
-      <TabList
-        baseId={baseId}
-        variant="underline"
-        wrap
-        ariaLabel={t('bank.inspectorTabsAria')}
-        value={tab}
-        onValueChange={setTab}
-        items={[
-          { id: 'preview', label: t('bank.tabPreview') },
-          { id: 'answers', label: t('bank.tabAnswerKey') },
-          { id: 'history', label: t('bank.tabHistory') },
-        ]}
-      />
-
-      <TabPanel baseId={baseId} id="preview" active={tab === 'preview'} className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[13px] text-ink-muted">{revealAnswer ? '' : t('bank.previewNote')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line">
+        <TabList
+          baseId={baseId}
+          variant="underline"
+          wrap
+          ariaLabel={t('bank.inspectorTabsAria')}
+          value={tab}
+          onValueChange={setTab}
+          items={[
+            { id: 'preview', label: t('bank.tabPreview') },
+            { id: 'answers', label: t('bank.tabAnswerKey') },
+            { id: 'history', label: t('bank.tabHistory') },
+          ]}
+        />
+        {tab === 'preview' && (
           <button
             type="button"
             aria-pressed={revealAnswer}
             onClick={() => setRevealAnswer((v) => !v)}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line-strong bg-white px-4 font-sans-display text-[14px] font-semibold text-ink transition-tactile hover:bg-canvas"
+            className="mb-1 inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line-strong bg-white px-3.5 font-sans-display text-[13px] font-semibold text-ink transition-tactile hover:bg-canvas"
           >
             {revealAnswer ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             <span>{revealAnswer ? t('bank.hideAnswer') : t('bank.showAnswer')}</span>
           </button>
-        </div>
+        )}
+      </div>
+
+      <TabPanel baseId={baseId} id="preview" active={tab === 'preview'}>
         <QuestionWorkspace
           mode="adminPreview"
           question={question}

@@ -106,7 +106,7 @@ export const BankFilterBar = memo(function BankFilterBar({
   return (
     <section className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative min-w-[220px] flex-[1_1_240px]">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input
             type="search"
@@ -116,6 +116,34 @@ export const BankFilterBar = memo(function BankFilterBar({
             placeholder={t('bank.searchPlaceholder')}
             className="h-11 w-full rounded-[10px] border border-line-strong bg-white pl-10 pr-3 text-[15px] text-ink transition-colors placeholder:text-ink-muted focus:border-ink focus:outline-none"
           />
+        </div>
+
+        <div
+          role="group"
+          aria-label={t('bank.sectionFilterAria')}
+          className="flex flex-wrap items-center gap-1"
+        >
+          {SECTION_VALUES.map((sec) => {
+            const active = filters.section === sec;
+            const count = sectionCounts?.[sec];
+            return (
+              <button
+                key={sec || 'all'}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange('section', sec)}
+                className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[10px] border px-3 text-[14px] font-medium transition-tactile ${
+                  active
+                    ? 'border-ink bg-white text-ink shadow-[inset_0_0_0_1px_var(--text-primary)]'
+                    : 'border-transparent text-ink-soft hover:bg-white hover:text-ink'
+                }`}
+              >
+                {sec && <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${SECTION_TONE[sec].fill}`} />}
+                <span>{sec ? sectionShortLabel(sec) : t('bank.allSections')}</span>
+                {typeof count === 'number' && <span className="tabular-nums text-ink-muted">{count}</span>}
+              </button>
+            );
+          })}
         </div>
 
         <Popover
@@ -258,34 +286,6 @@ export const BankFilterBar = memo(function BankFilterBar({
           <Play className="h-3.5 w-3.5 shrink-0" />
           <span>{t('bank.simulate')}</span>
         </button>
-      </div>
-
-      <div
-        role="group"
-        aria-label={t('bank.sectionFilterAria')}
-        className="-mx-1 flex flex-wrap items-center gap-1 px-1"
-      >
-        {SECTION_VALUES.map((sec) => {
-          const active = filters.section === sec;
-          const count = sectionCounts?.[sec];
-          return (
-            <button
-              key={sec || 'all'}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onChange('section', sec)}
-              className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[10px] border px-3 text-[14px] font-medium transition-tactile ${
-                active
-                  ? 'border-ink bg-white text-ink shadow-[inset_0_0_0_1px_var(--text-primary)]'
-                  : 'border-transparent text-ink-soft hover:bg-white hover:text-ink'
-              }`}
-            >
-              {sec && <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${SECTION_TONE[sec].fill}`} />}
-              <span>{sec ? sectionShortLabel(sec) : t('bank.allSections')}</span>
-              {typeof count === 'number' && <span className="tabular-nums text-ink-muted">{count}</span>}
-            </button>
-          );
-        })}
       </div>
 
       {anyActive && (

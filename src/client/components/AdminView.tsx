@@ -1,15 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Database,
-  FolderKanban,
   Library,
   Search,
   ShieldCheck,
-  Sliders,
   Star,
   UserRound,
-  Users,
   X,
 } from 'lucide-react';
 import {
@@ -28,7 +24,8 @@ import { buildBankQuestionHref, readAdminDeepLink, type StudioTab } from './admi
 import { QuestionBankStudio } from './admin/QuestionBankStudio';
 import { StatusBanner } from './ui/StatusBanner';
 import { Toast } from './ui/Toast';
-import { useSlidingIndicator } from './ui/useSlidingIndicator';
+import { PAGE_MAIN_CLASS, PageHeader } from './ui/PageHeader';
+import { TabList, TabPanel, useTabsBaseId } from './ui/Tabs';
 
 // Secondary tabs load on first open; the bank (default tab) ships with the admin chunk.
 const LearnersPanel = lazy(() =>
@@ -65,13 +62,12 @@ function parseInitialTab(): StudioTab {
 const STUDIO_TABS: {
   id: StudioTab;
   labelKey: 'admin.tabBank' | 'admin.tabLearners' | 'admin.tabAdaptive' | 'admin.tabBatches' | 'admin.tabData';
-  icon: typeof Library;
 }[] = [
-  { id: 'bank', labelKey: 'admin.tabBank', icon: Library },
-  { id: 'learners', labelKey: 'admin.tabLearners', icon: Users },
-  { id: 'adaptive', labelKey: 'admin.tabAdaptive', icon: Sliders },
-  { id: 'batches', labelKey: 'admin.tabBatches', icon: FolderKanban },
-  { id: 'data', labelKey: 'admin.tabData', icon: Database },
+  { id: 'bank', labelKey: 'admin.tabBank' },
+  { id: 'learners', labelKey: 'admin.tabLearners' },
+  { id: 'adaptive', labelKey: 'admin.tabAdaptive' },
+  { id: 'batches', labelKey: 'admin.tabBatches' },
+  { id: 'data', labelKey: 'admin.tabData' },
 ];
 
 /**
@@ -84,19 +80,15 @@ function LearnerScopeBar({
   selectedLearnerId,
   currentUserId,
   pinningPrimary,
-  activeTab,
   onSelectLearner,
   onSetPrimary,
-  onOpenLearnersTab,
 }: {
   learnersData: AdminLearnersResponse;
   selectedLearnerId: string;
   currentUserId?: string | null;
   pinningPrimary: boolean;
-  activeTab: StudioTab;
   onSelectLearner: (id: string) => void;
   onSetPrimary: (id: string | null) => void;
-  onOpenLearnersTab: () => void;
 }) {
   const { t } = useI18n();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -161,12 +153,10 @@ function LearnerScopeBar({
   return (
     <section
       aria-label={t('admin.learnerScopeTitle')}
-      className="rounded-[16px] border border-line bg-white px-4 py-2.5 space-y-2.5"
+      className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex min-w-0 flex-[1_1_22rem] flex-wrap items-center gap-2">
           <span className="text-[13px] font-sans-display font-semibold text-ink-soft whitespace-nowrap">
-            {t('admin.viewingProgressFor')}:
+            {t('admin.viewingProgressFor')}
           </span>
 
           {quickButtons.map((l) => {
@@ -321,62 +311,28 @@ function LearnerScopeBar({
           </div>
 
           {isCatalogMode && (
-            <span className="inline-flex h-10 items-center gap-1.5 px-3.5 rounded-full border border-ink bg-white text-ink text-[13px] font-sans-display font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--text-primary)]">
+            <span className="inline-flex h-11 items-center gap-1.5 px-3.5 rounded-full border border-ink bg-white text-ink text-[13px] font-sans-display font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--text-primary)]">
               <Library className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{t('admin.noLearnerCatalogPill')}</span>
             </span>
           )}
-        </div>
 
-        <button
-          type="button"
-          onClick={onOpenLearnersTab}
-          className={`inline-flex min-h-11 items-center gap-1.5 px-3.5 rounded-[10px] border text-[13px] font-sans-display font-semibold cursor-pointer transition-tactile whitespace-nowrap shrink-0 ${
-            activeTab === 'learners'
-              ? 'border-ink bg-white text-ink'
-              : 'border-line-strong bg-white text-ink hover:bg-canvas'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>{t('admin.compareAllBtn', { count: learners.length })}</span>
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-muted">
-        <span>
-          {isCatalogMode
-            ? t('admin.scopeCatalogHint')
-            : selectedLearner.role === 'admin'
-              ? t('admin.scopeAdminHint', {
-                  name: getLearnerDisplayName(selectedLearner),
-                  sessions: selectedLearner.sessionsCount,
-                  attempts: selectedLearner.attemptsCount,
-                })
-              : t('admin.scopeStudentHint', {
-                  name: getLearnerDisplayName(selectedLearner),
-                  pct: selectedLearner.unseenLivePercent,
-                  done: selectedLearner.doneLiveCount,
-                  sessions: selectedLearner.sessionsCount,
-                  days: selectedLearner.estimatedRunwayDays,
-                })}
-        </span>
-
-        {selectedLearner && (
-          <button
-            type="button"
-            disabled={pinningPrimary}
-            onClick={() => onSetPrimary(isPrimarySelected ? null : selectedLearner.uid)}
-            className={`inline-flex min-h-11 items-center gap-1.5 px-3 rounded-[8px] border text-[13px] font-sans-display font-semibold cursor-pointer transition-tactile disabled:opacity-50 whitespace-nowrap ${
-              isPrimarySelected
-                ? 'border-ink bg-white text-ink'
-                : 'border-line-strong bg-white text-ink-soft hover:text-ink'
-            }`}
-          >
-            <Star className={`w-3 h-3 shrink-0 ${isPrimarySelected ? 'fill-current' : ''}`} aria-hidden="true" />
-            <span>{isPrimarySelected ? t('learners.primaryPinnedBtn') : t('learners.pinPrimaryBtn')}</span>
-          </button>
-        )}
-      </div>
+          {selectedLearner && (
+            <button
+              type="button"
+              disabled={pinningPrimary}
+              aria-pressed={isPrimarySelected}
+              onClick={() => onSetPrimary(isPrimarySelected ? null : selectedLearner.uid)}
+              className={`inline-flex min-h-11 items-center gap-1.5 px-3 rounded-[10px] border text-[13px] font-sans-display font-semibold cursor-pointer transition-tactile disabled:opacity-50 whitespace-nowrap ${
+                isPrimarySelected
+                  ? 'border-ink bg-white text-ink'
+                  : 'border-line-strong bg-white text-ink-soft hover:text-ink'
+              }`}
+            >
+              <Star className={`w-3 h-3 shrink-0 ${isPrimarySelected ? 'fill-current' : ''}`} aria-hidden="true" />
+              <span>{isPrimarySelected ? t('learners.primaryPinnedBtn') : t('learners.pinPrimaryBtn')}</span>
+            </button>
+          )}
     </section>
   );
 }
@@ -384,8 +340,7 @@ function LearnerScopeBar({
 export function AdminView({ onOpenSession, currentUserId }: AdminViewProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<StudioTab>(parseInitialTab);
-  const tabsRef = useRef<HTMLElement>(null);
-  const tabIndicator = useSlidingIndicator(tabsRef, tab);
+  const tabsBaseId = useTabsBaseId();
   const [status, setStatus] = useState<AdminStatusResponse | null>(null);
   const [learnersData, setLearnersData] = useState<AdminLearnersResponse | null>(null);
   const [learnersLoaded, setLearnersLoaded] = useState(false);
@@ -524,27 +479,47 @@ export function AdminView({ onOpenSession, currentUserId }: AdminViewProps) {
   }, []);
 
   return (
-    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-6 max-w-[1240px] mx-auto">
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1 min-w-0">
-          <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
-            {t('admin.title')}
-          </h1>
-          <p className="text-[16px] leading-6 text-ink-soft">
-            {t('admin.subtitle')}
-          </p>
-        </div>
+    <main className={`${PAGE_MAIN_CLASS} space-y-4`}>
+      <PageHeader title={t('admin.title')}>
+        {learnersData && (
+          <LearnerScopeBar
+            learnersData={learnersData}
+            selectedLearnerId={selectedLearnerId}
+            currentUserId={currentUserId}
+            pinningPrimary={pinningPrimary}
+            onSelectLearner={setSelectedLearnerId}
+            onSetPrimary={(id) => void handleSetPrimary(id)}
+          />
+        )}
+      </PageHeader>
 
+      {/* Shared notice toast (auto-dismisses) and persistent error banner */}
+      <Toast message={notice} onDismiss={() => setNotice('')} dismissLabel={t('admin.dismissNotice')} />
+      {error && (
+        <StatusBanner onDismiss={() => setError('')} dismissLabel={t('admin.dismissError')}>
+          {error}
+        </StatusBanner>
+      )}
+
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 border-b border-line">
+        <TabList
+          baseId={tabsBaseId}
+          variant="underline"
+          wrap
+          ariaLabel={t('admin.sectionsAria')}
+          value={tab}
+          onValueChange={setTab}
+          items={STUDIO_TABS.map((item) => ({ id: item.id, label: t(item.labelKey) }))}
+        />
         {status && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] sm:justify-end">
-            <span className="text-ink-soft font-medium tabular-nums whitespace-nowrap">
+          <div className="flex flex-wrap items-center gap-x-4 text-[13px] pb-px">
+            <span className="inline-flex min-h-11 items-center text-ink-muted tabular-nums whitespace-nowrap">
               {t('admin.inBank', { count: status.totalQuestions })}
             </span>
             {(status.holdoutQuestionCount > 0 || !status.holdoutIsolationOk) && (
               <span
-                className={`font-medium inline-flex items-center gap-1 whitespace-nowrap ${
-                  status.holdoutIsolationOk ? 'text-ink-soft' : 'text-repair-text'
+                className={`inline-flex min-h-11 items-center gap-1 whitespace-nowrap ${
+                  status.holdoutIsolationOk ? 'text-ink-muted' : 'font-medium text-repair-text'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -568,67 +543,9 @@ export function AdminView({ onOpenSession, currentUserId }: AdminViewProps) {
             )}
           </div>
         )}
-      </header>
+      </div>
 
-      {/* Always-visible 1-click Learner Scope Bar */}
-      {learnersData && (
-        <LearnerScopeBar
-          learnersData={learnersData}
-          selectedLearnerId={selectedLearnerId}
-          currentUserId={currentUserId}
-          pinningPrimary={pinningPrimary}
-          activeTab={tab}
-          onSelectLearner={setSelectedLearnerId}
-          onSetPrimary={(id) => void handleSetPrimary(id)}
-          onOpenLearnersTab={() => setTab('learners')}
-        />
-      )}
-
-      {/* Shared notice toast (auto-dismisses) and persistent error banner */}
-      <Toast message={notice} onDismiss={() => setNotice('')} dismissLabel={t('admin.dismissNotice')} />
-      {error && (
-        <StatusBanner onDismiss={() => setError('')} dismissLabel={t('admin.dismissError')}>
-          {error}
-        </StatusBanner>
-      )}
-
-      {/* Studio sections: one scrollable row with a sliding white pill */}
-      <nav
-        ref={tabsRef}
-        aria-label={t('admin.sectionsAria')}
-        className="relative isolate flex w-fit max-w-full flex-wrap items-center gap-1 rounded-[12px] border border-line bg-shell p-1"
-      >
-        <span
-          aria-hidden="true"
-          className="sliding-indicator pointer-events-none absolute left-0 top-0 -z-10 rounded-[9px] bg-white shadow-[0_0_0_1px_var(--border-hairline),0_1px_2px_rgba(31,30,29,0.06)]"
-          style={tabIndicator.style}
-        />
-        {STUDIO_TABS.map((tabItem) => {
-          const Icon = tabItem.icon;
-          const active = tab === tabItem.id;
-          return (
-            <button
-              key={tabItem.id}
-              type="button"
-              onClick={(e) => {
-                setTab(tabItem.id);
-                e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-              }}
-              aria-current={active ? 'page' : undefined}
-              data-indicator-active={active ? 'true' : undefined}
-              className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[9px] px-4 font-sans-display text-[14px] font-semibold transition-[color,background-color,scale] duration-150 ${
-                active
-                  ? `text-ink ${tabIndicator.visible ? '' : 'bg-white shadow-[0_0_0_1px_var(--border-hairline),0_1px_2px_rgba(31,30,29,0.06)]'}`
-                  : 'text-ink-soft hover:text-ink'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{t(tabItem.labelKey)}</span>
-            </button>
-          );
-        })}
-      </nav>
-
+      <TabPanel baseId={tabsBaseId} id={tab} active className="space-y-4">
       {/* Active Tab Panel */}
       {tab === 'bank' && (
         <QuestionBankStudio
@@ -691,6 +608,7 @@ export function AdminView({ onOpenSession, currentUserId }: AdminViewProps) {
         />
       )}
       </Suspense>
+      </TabPanel>
     </main>
   );
 }
