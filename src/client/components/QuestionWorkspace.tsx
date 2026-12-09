@@ -64,6 +64,10 @@ interface QuestionWorkspaceProps {
   passageLabel?: string;
   /** Exam clock, used by the Writing editor's pacing note. */
   writingClock?: SessionClock;
+  /** Admin preview only: false hides the answer key so the item can be tried cold. */
+  revealAnswer?: boolean;
+  /** Stacked layout only: switch to this pane whenever the value changes (guided tour steps). */
+  mobilePane?: 'stimulus' | 'answer';
 }
 
 const EMPTY_ANSWERS: Record<string, string | null> = {};
@@ -98,6 +102,8 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
   showReviewBlock = true,
   passageLabel,
   writingClock,
+  revealAnswer = true,
+  mobilePane,
 }: QuestionWorkspaceProps) {
   const { t, sectionLabel, formatLabel, skillName } = useI18n();
   const [internalGapIdx, setInternalGapIdx] = useState(0);
@@ -117,14 +123,19 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
     setZoomedOption(null);
   }, [question.questionId]);
 
+  useEffect(() => {
+    if (mobilePane) setMobileTab(mobilePane);
+  }, [mobilePane, question.questionId]);
+
   const activeGapIndex = controlledGapIdx ?? internalGapIdx;
   const setActiveGapIndex = onSelectGapIndex ?? setInternalGapIdx;
   const stim = stimulusProp || question.stimulus;
-  const readOnly = mode !== 'exam' || frozen;
-  const showAnswerKey = mode === 'review' || mode === 'adminPreview';
-
   const isReading = question.section === 'READ';
   const isWriting = question.formatType === 'WRIT_TYPED_TASK';
+  // Admin preview with the answer hidden lets the item be tried locally (no progress writes).
+  const tryMode = mode === 'adminPreview' && !revealAnswer && !isWriting;
+  const readOnly = (mode !== 'exam' && !tryMode) || frozen;
+  const showAnswerKey = mode === 'review' || (mode === 'adminPreview' && revealAnswer);
   const activePart = question.parts[0];
 
   const reviewByPartId = useMemo(() => {
@@ -159,9 +170,9 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
     return (
       <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
         {(primaryExplanation || fullParts.length > 1) && (
-          <div className="p-4 rounded-[var(--radius-md)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] space-y-2.5">
+          <div className="p-4 rounded-[12px] bg-white border border-line space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-[var(--text-primary)]">
+              <div className="font-sans-display text-[15px] font-semibold text-ink">
                 {t('ws.workedExplanation')}
                 {fullParts.length > 1
                   ? t('ws.partOfTotal', { current: safePartIdx + 1, total: fullParts.length })
@@ -169,12 +180,12 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
               </div>
               {mode === 'review' && primaryRes && (
                 <span
-                  className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1 text-[13px] font-semibold ${
                     primaryRes.isCorrect
-                      ? 'text-[var(--status-success)]'
+                      ? 'text-mastered-text'
                       : primaryRes.selectedAnswer === null
-                        ? 'text-[var(--status-warn)]'
-                        : 'text-[var(--status-error)]'
+                        ? 'text-ink-soft'
+                        : 'text-repair-text'
                   }`}
                 >
                   {primaryRes.isCorrect ? (
@@ -211,10 +222,10 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                     role="tab"
                     aria-selected={pIdx === safePartIdx}
                     onClick={() => setActiveGapIndex(pIdx)}
-                    className={`px-2.5 py-1 rounded-[var(--radius-sm)] border text-[11px] font-semibold cursor-pointer transition-tactile ${
+                    className={`h-9 px-3 rounded-[8px] border text-[13px] font-semibold cursor-pointer transition-tactile ${
                       pIdx === safePartIdx
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                        : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        ? 'border-ink bg-ink text-white'
+                        : 'border-line-strong bg-white text-ink-soft hover:text-ink hover:bg-canvas'
                     }`}
                   >
                     {t('ws.partLabel', { num: pIdx + 1 })}
@@ -228,7 +239,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
             )}
 
             {mode === 'review' && primaryRes?.distractorRationale && (
-              <p className="text-xs text-[var(--status-warn)] bg-[var(--status-warn-bg)]/60 px-2.5 py-1.5 rounded-[var(--radius-sm)] whitespace-pre-line">
+              <p className="text-[14px] leading-[22px] text-ink bg-repair-bg px-3 py-2.5 rounded-[10px] whitespace-pre-line">
                 <strong>{t('ws.whyDistractor', { key: primaryRes.selectedAnswer || '' })}</strong>{' '}
                 {primaryRes.distractorRationale}
               </p>
@@ -247,13 +258,13 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                         type="button"
                         data-tour={evIdx === 0 ? 'review-evidence-btn' : undefined}
                         onClick={() => handleCitationClick(ev)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-medium cursor-pointer transition-tactile ${
+                        className={`inline-flex h-9 items-center gap-1.5 px-3 rounded-[8px] border text-[13px] font-medium cursor-pointer transition-tactile ${
                           isActive
-                            ? 'border-sky-600 bg-sky-100 text-sky-900'
-                            : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                            ? 'border-ink bg-stone text-ink'
+                            : 'border-line-strong bg-white hover:bg-canvas text-ink'
                         }`}
                       >
-                        <BookOpen className="w-3 h-3 text-sky-700" />
+                        <BookOpen className="w-3 h-3 text-ink-soft" />
                         <span>{t('ws.evidenceBadge', { id: ev.refId })}</span>
                       </button>
                     );
@@ -264,7 +275,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
         )}
 
         {/* Expandable full breakdown (all parts + all distractor rationales + skills) */}
-        <div className="border border-[var(--border-hairline)] rounded-[var(--radius-md)] bg-[var(--bg-elevated)]">
+        <div className="border border-line rounded-[12px] bg-white">
           <button
             type="button"
             id={`${breakdownId}-trigger`}
@@ -273,7 +284,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
             aria-controls={`${breakdownId}-panel`}
             data-press="off"
             data-focus-ring="inset"
-            className="w-full px-4 py-2.5 flex items-center justify-between gap-3 rounded-[var(--radius-md)] text-left text-xs font-semibold text-[var(--text-secondary)] transition-tactile duration-150 hover:text-[var(--text-primary)] active:bg-[var(--bg-canvas)] cursor-pointer"
+            className="w-full min-h-11 px-4 py-2.5 flex items-center justify-between gap-3 rounded-[12px] text-left text-[14px] font-semibold text-ink-soft transition-tactile duration-150 hover:text-ink active:bg-canvas cursor-pointer"
           >
             <span>
               {fullParts.length > 1
@@ -287,7 +298,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
             open={expandedBreakdown}
             id={`${breakdownId}-panel`}
             labelledBy={`${breakdownId}-trigger`}
-            innerClassName="px-4 pb-4 space-y-3 border-t border-[var(--border-hairline)] pt-3"
+            innerClassName="px-4 pb-4 space-y-3 border-t border-line pt-3"
           >
               {fullParts.map((part, pIdx) => {
                 const res = reviewByPartId[part.partId];
@@ -299,7 +310,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                 return (
                   <div
                     key={part.partId}
-                    className="p-3 rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] space-y-1.5 text-xs"
+                    className="p-3.5 rounded-[10px] bg-canvas border border-line space-y-2 text-[14px] leading-[22px]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-[var(--text-primary)]">
@@ -314,10 +325,10 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                       <div
                         className={`font-semibold ${
                           res.isCorrect
-                            ? 'text-[var(--status-success)]'
+                            ? 'text-mastered-text'
                             : res.selectedAnswer === null
-                              ? 'text-[var(--status-warn)]'
-                              : 'text-[var(--status-error)]'
+                              ? 'text-ink-soft'
+                              : 'text-repair-text'
                         }`}
                       >
                         {res.isCorrect
@@ -354,11 +365,11 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                             onClick={() => handleCitationClick(ev)}
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-medium cursor-pointer ${
                               activeEvidenceRef?.refId === ev.refId
-                                ? 'border-sky-600 bg-sky-100 text-sky-900'
+                                ? 'border-ink bg-stone text-ink'
                                 : 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                             }`}
                           >
-                            <BookOpen className="w-3 h-3 text-sky-700" />
+                            <BookOpen className="w-3 h-3 text-ink-soft" />
                             <span>{t('ws.evidenceBadge', { id: ev.refId })}</span>
                           </button>
                         ))}
@@ -382,20 +393,20 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
     <div
       className={
         embedded
-          ? 'flex flex-col border border-[#E5DFD5] rounded-[12px] overflow-hidden bg-[#FAF8F5]'
+          ? '@container flex flex-col border border-line rounded-[12px] overflow-hidden bg-canvas'
           : 'flex-1 min-h-0 flex flex-col'
       }
     >
-      {/* Stacked-layout pane switcher (< lg): sticks just below the exam rail, sliding pill */}
+      {/* Stacked-layout pane switcher (< 860px): sticks just below the exam rail, sliding pill */}
       <div
         role="group"
         aria-label={t('ws.paneSwitcherAria')}
-        className="lg:hidden sticky top-[var(--exam-rail-h,0px)] z-20 border-b border-[#E5DFD5] bg-[#F3EFE8] px-3 py-2"
+        className="min-[860px]:hidden sticky top-[var(--exam-rail-h,0px)] z-20 border-b border-line bg-canvas px-4 py-2"
       >
         <div ref={paneTrackRef} className="relative isolate flex gap-2">
           <span
             aria-hidden="true"
-            className="sliding-indicator pointer-events-none absolute left-0 top-0 -z-10 rounded-[8px] border border-[#E5DFD5] bg-white"
+            className="sliding-indicator pointer-events-none absolute left-0 top-0 -z-10 rounded-[8px] border border-line bg-white"
             style={paneIndicator.style}
           />
           {(
@@ -413,13 +424,13 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                 aria-controls={`${paneIdBase}-${pane}`}
                 data-indicator-active={active ? 'true' : undefined}
                 onClick={() => setMobileTab(pane)}
-                className={`flex-1 min-w-0 py-1.5 px-3 rounded-[8px] border text-xs font-sans-display font-semibold cursor-pointer transition-tactile ${
+                className={`flex-1 min-w-0 min-h-11 px-3 py-1.5 rounded-[8px] border text-[14px] leading-[18px] font-sans-display font-semibold cursor-pointer transition-tactile ${
                   active
-                    ? `text-[#113C36] ${paneIndicator.visible ? 'border-transparent' : 'bg-white border-[#E5DFD5]'}`
-                    : 'border-transparent text-[#4A5955] hover:text-[#113C36]'
+                    ? `text-ink ${paneIndicator.visible ? 'border-transparent' : 'bg-white border-line'}`
+                    : 'border-transparent text-ink-soft hover:text-ink'
                 }`}
               >
-                <span className="block truncate">{label}</span>
+                <span className="block break-words">{label}</span>
               </button>
             );
           })}
@@ -429,8 +440,8 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
       <div
         className={`${
           embedded
-            ? 'grid grid-cols-1 xl:grid-cols-12'
-            : 'flex-1 min-h-0 max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12'
+            ? 'grid grid-cols-1 @[760px]:grid-cols-12'
+            : 'flex-1 min-h-0 w-full grid grid-cols-1 min-[860px]:grid-cols-12 overflow-hidden'
         } items-stretch`}
       >
         {/* LEFT PANE: #FFFFFF Open-Book Reading / Stimulus Sheet */}
@@ -438,24 +449,18 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
           id={`${paneIdBase}-stimulus`}
           data-tour="exam-passage"
           aria-label={t('ws.passageAndVisual')}
-          className={`min-w-0 ${mobileTab === 'stimulus' ? 'block' : 'hidden lg:block'} ${
+          className={`min-w-0 ${mobileTab === 'stimulus' ? 'block' : 'hidden min-[860px]:block'} ${
             embedded
-              ? 'xl:col-span-6 p-4 sm:p-5 border-b xl:border-b-0 xl:border-r'
-              : `${isReading ? 'lg:col-span-7' : 'lg:col-span-6'} px-4 py-5 sm:p-6 lg:p-9 border-b lg:border-b-0 lg:border-r lg:h-full lg:overflow-y-auto lg:overscroll-contain`
-          } border-[#E5DFD5] bg-white`}
+              ? '@[760px]:col-span-6 p-4 sm:p-5 border-b @[760px]:border-b-0 @[760px]:border-r'
+              : `${isReading ? 'min-[860px]:col-span-6 xl:col-span-7' : 'min-[860px]:col-span-6'} px-4 py-5 min-[860px]:px-6 min-[860px]:py-6 xl:px-8 xl:py-8 border-b min-[860px]:border-b-0 min-[860px]:border-r min-[860px]:h-full min-[860px]:overflow-y-auto min-[860px]:overscroll-contain`
+          } border-line bg-white`}
         >
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#615E57] mb-4">
-            <span className="font-sans-display font-semibold text-[#113C36]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] leading-[18px] text-ink-muted mb-4">
+            <span className="font-sans-display font-semibold text-ink">
               {sectionLabel(question.section)}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-[#F3EFE8] text-[#4A5955] font-medium">
-              {formatLabel(question.formatType)}
-            </span>
-            {passageLabel && (
-              <span className="px-2 py-0.5 rounded-full border border-[#C5DDD1] bg-[#E5F0EA] text-[#113C36] font-medium tabular-nums">
-                {passageLabel}
-              </span>
-            )}
+            <span>{formatLabel(question.formatType)}</span>
+            {passageLabel && <span className="tabular-nums">{passageLabel}</span>}
           </div>
 
           {isReading && (
@@ -479,9 +484,9 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
           )}
 
           {!isReading && !isWriting && (
-            <div className="space-y-5 max-w-[65ch]">
+            <div className="space-y-4 max-w-[65ch]">
               {question.stemPrefix && (
-                <div className="bg-[#FAF8F5] p-4 rounded-[12px] border border-[#E5DFD5]">
+                <div className="bg-canvas px-3.5 py-3 rounded-[12px] border border-line">
                   <FormattedText text={question.stemPrefix} variant="boxedRules" />
                 </div>
               )}
@@ -493,18 +498,18 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
           )}
         </section>
 
-        {/* RIGHT PANE: #FAF8F5 Answer Pane */}
+        {/* RIGHT PANE: #FAF9F7 Answer Pane */}
         <section
           id={`${paneIdBase}-answer`}
           data-tour="exam-answer-panel"
           aria-label={t('ws.questionAndAnswer')}
-          className={`min-w-0 ${mobileTab === 'answer' ? 'flex' : 'hidden lg:flex'} ${
+          className={`min-w-0 ${mobileTab === 'answer' ? 'flex' : 'hidden min-[860px]:flex'} ${
             embedded
-              ? 'xl:col-span-6 p-4 sm:p-5'
-              : `${isReading ? 'lg:col-span-5' : 'lg:col-span-6'} px-4 py-5 sm:p-6 lg:p-8 lg:h-full lg:overflow-y-auto lg:overscroll-contain`
-          } bg-[#FAF8F5] flex-col justify-between gap-6`}
+              ? '@[760px]:col-span-6 p-4 sm:p-5'
+              : `${isReading ? 'min-[860px]:col-span-6 xl:col-span-5' : 'min-[860px]:col-span-6'} px-4 py-5 min-[860px]:px-6 min-[860px]:py-6 xl:px-8 xl:py-8 min-[860px]:h-full min-[860px]:overflow-y-auto min-[860px]:overscroll-contain`
+          } bg-canvas flex-col justify-between gap-4`}
         >
-          <div className="space-y-5">
+          <div className="space-y-4">
             {isReading && (
               <ReadingRightAnswerPane
                 question={question}
@@ -533,8 +538,8 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
             )}
 
             {isWriting && readOnly && (
-              <div className="p-4 rounded-[12px] border border-[#E5DFD5] bg-white space-y-2 text-xs text-[#4A5955]">
-                <div className="font-sans-display font-semibold text-[#113C36]">{t('ws.writingSpecsTitle')}</div>
+              <div className="p-4 rounded-[12px] border border-line bg-white space-y-2 text-xs text-ink-soft">
+                <div className="font-sans-display font-semibold text-ink">{t('ws.writingSpecsTitle')}</div>
                 <div>{t('ws.genreLabel', { genre: question.writingSpec?.genre || 'Essay' })}</div>
                 <div>{t('ws.audienceLabel', { audience: question.writingSpec?.audience || 'General' })}</div>
                 <div>
@@ -547,8 +552,8 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
             )}
 
             {!isReading && !isWriting && activePart && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2 text-xs text-[#4A5955]">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] text-ink-soft">
                   <span>
                     {readOnly
                       ? t('ws.answerOptionsRange', {
@@ -560,8 +565,8 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                           last: activePart.options[activePart.options.length - 1]?.key || 'D',
                         })}
                   </span>
-                  {!readOnly && (
-                    <span className="text-[#615E57]">
+                  {mode === 'exam' && !readOnly && (
+                    <span className="text-ink-muted">
                       {t('ws.shortcutsHint', {
                         first: activePart.options[0]?.key || 'A',
                         last: activePart.options[Math.min(activePart.options.length, MAX_SHORTCUT_OPTIONS) - 1]?.key || 'D',
@@ -593,45 +598,39 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                               !readOnly && onSelectAnswer(activePart.partId, picked ? null : opt.key)
                             }
                             aria-label={`Option ${opt.key}${opt.text ? `: ${opt.text}` : ''}`}
-                            className={`w-full h-full text-left p-2.5 sm:p-3 rounded-[12px] border transition-colors flex flex-col gap-2 ${
+                            className={`w-full h-full text-left p-3 rounded-[12px] border transition-colors flex flex-col gap-2 ${
                               readOnly ? 'cursor-default' : 'cursor-pointer'
                             } ${
                               readOnly && isCorrect
-                                ? 'border-[#1D6346] bg-[#E5F3EC]'
+                                ? 'border-mastered-text bg-mastered-bg'
                                 : isWrongSelected
-                                  ? 'border-[#B42318] bg-[#FDECEB]'
+                                  ? 'border-repair-text bg-repair-bg'
                                   : picked
-                                    ? 'border-[#113C36] bg-[#E5F0EA] ring-1 ring-[#113C36]/20'
+                                    ? 'border-ink bg-white shadow-[inset_0_0_0_1px_var(--text-primary)]'
                                     : elim
-                                      ? 'border-[#E5DFD5] bg-[#F3EFE8] opacity-55'
-                                      : 'border-[#E5DFD5] bg-white hover:border-[#CFC6B9]'
+                                      ? 'border-line bg-canvas'
+                                      : 'border-line-strong bg-white hover:bg-canvas'
                             }`}
                           >
-                            <div className={`flex items-center justify-between gap-1.5 min-w-0 ${!readOnly ? 'pr-7' : ''}`}>
+                            <div className={`flex items-center justify-between gap-1.5 min-w-0 ${!readOnly ? 'pr-9' : ''}`}>
                               <div className="flex items-center gap-2 min-w-0">
                                 <span
-                                  className={`w-6 h-6 rounded-full border text-xs font-sans-display font-semibold flex items-center justify-center shrink-0 ${
+                                  className={`w-7 h-7 rounded-full border text-[13px] font-sans-display font-semibold flex items-center justify-center shrink-0 ${
                                     readOnly && isCorrect
-                                      ? 'border-[#1D6346] bg-[#1D6346] text-white'
+                                      ? 'border-mastered-text bg-mastered-text text-white'
                                       : isWrongSelected
-                                        ? 'border-[#B42318] bg-[#B42318] text-white'
+                                        ? 'border-repair-text bg-repair-text text-white'
                                         : picked
-                                          ? 'border-[#113C36] bg-[#113C36] text-white'
-                                          : 'border-[#CFC6B9] text-[#4A5955]'
+                                          ? 'border-ink bg-ink text-white'
+                                          : 'border-line-strong text-ink-soft'
                                   }`}
                                 >
-                                  {readOnly && isCorrect ? (
-                                    <Check className="w-3.5 h-3.5" />
-                                  ) : picked && !readOnly ? (
-                                    <Check className="w-3.5 h-3.5" />
-                                  ) : (
-                                    opt.key
-                                  )}
+                                  {opt.key}
                                 </span>
                                 {opt.text && (
                                   <span
-                                    className={`text-xs font-medium text-[#113C36] truncate ${
-                                      elim ? 'line-through text-[#615E57]' : ''
+                                    className={`text-[14px] font-medium text-ink truncate ${
+                                      elim ? 'line-through text-ink-muted' : ''
                                     }`}
                                   >
                                     <MathText text={opt.text} />
@@ -639,12 +638,14 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                                 )}
                               </div>
                               {readOnly && isCorrect && (
-                                <span className="text-[10px] font-sans-display font-semibold text-[#1D6346] shrink-0">
+                                <span className="inline-flex items-center gap-1 text-[12px] font-sans-display font-semibold text-mastered-text shrink-0">
+                                  <Check aria-hidden="true" className="w-3.5 h-3.5" />
                                   {t('ws.correct')}
                                 </span>
                               )}
                               {isWrongSelected && (
-                                <span className="text-[10px] font-sans-display font-semibold text-[#B42318] shrink-0">
+                                <span className="inline-flex items-center gap-1 text-[12px] font-sans-display font-semibold text-repair-text shrink-0">
+                                  <X aria-hidden="true" className="w-3.5 h-3.5" />
                                   {t('ws.yourPick')}
                                 </span>
                               )}
@@ -652,8 +653,8 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
 
                             {opt.visual && (
                               <div
-                                className={`w-full ${tileHeightClass} rounded-[8px] border border-[#EAE4DA] bg-white p-2 flex items-center justify-center overflow-hidden ${
-                                  elim ? 'grayscale opacity-65' : ''
+                                className={`w-full ${tileHeightClass} rounded-[8px] border border-line bg-white p-2 flex items-center justify-center overflow-hidden ${
+                                  elim ? 'grayscale opacity-50' : ''
                                 }`}
                               >
                                 <VisualRenderer visual={opt.visual} compact variant="optionTile" />
@@ -669,13 +670,13 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                               aria-pressed={elim}
                               title={t('ws.crossOutOption')}
                               onClick={() => onToggleEliminate(activePart.partId, opt.key)}
-                              className={`absolute top-2 right-2 z-10 w-6 h-6 rounded-[7px] border flex items-center justify-center cursor-pointer transition-tactile ${
+                              className={`absolute top-2 right-2 z-10 w-8 h-8 rounded-[8px] border flex items-center justify-center cursor-pointer transition-tactile before:absolute before:-inset-1.5 before:content-[''] ${
                                 elim
-                                  ? 'border-[#CFC6B9] bg-[#EAE4DA] text-[#113C36]'
-                                  : 'border-[#E5DFD5] bg-white/95 text-[#615E57] hover:text-[#113C36]'
+                                  ? 'border-ink bg-ink text-white'
+                                  : 'border-line-strong bg-white text-ink-muted hover:text-ink hover:bg-canvas'
                               }`}
                             >
-                              <X className="w-3 h-3" />
+                              <X className="w-3.5 h-3.5" />
                             </button>
                           )}
 
@@ -687,9 +688,9 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                                 aria-label={t('ws.zoomOption', { key: opt.key })}
                                 title={t('ws.zoomOption', { key: opt.key })}
                                 onClick={() => setZoomedOption({ key: opt.key, visual: opt.visual! })}
-                                className="absolute bottom-3.5 right-3.5 z-10 w-6 h-6 rounded-[7px] border border-[#E5DFD5] bg-white/90 hover:bg-white text-[#615E57] hover:text-[#113C36] flex items-center justify-center cursor-pointer transition-tactile"
+                                className="absolute bottom-3.5 right-3.5 z-10 w-8 h-8 rounded-[8px] border border-line-strong bg-white hover:bg-canvas text-ink-muted hover:text-ink flex items-center justify-center cursor-pointer transition-tactile before:absolute before:-inset-1.5 before:content-['']"
                               >
-                                <Maximize2 className="w-3 h-3" />
+                                <Maximize2 className="w-3.5 h-3.5" />
                               </button>
                             )}
                         </div>
@@ -697,7 +698,7 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                     })}
                   </div>
                 ) : (
-                  <div data-tour="exam-options" className="space-y-2.5">
+                  <div data-tour="exam-options" className="space-y-3">
                     {activePart.options.map((opt, optIdx) => {
                       const picked = answersByPartId[activePart.partId] === opt.key;
                       const elim = !readOnly && (eliminatedByPartId[activePart.partId] || []).includes(opt.key);
@@ -712,44 +713,38 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                             onClick={() =>
                               !readOnly && onSelectAnswer(activePart.partId, picked ? null : opt.key)
                             }
-                            className={`flex-1 text-left p-4 rounded-[12px] border transition-colors flex items-center gap-3.5 ${
+                            className={`flex-1 min-w-0 min-h-[52px] text-left px-4 py-3 rounded-[12px] border transition-colors flex items-center gap-3 ${
                               readOnly ? 'cursor-default' : 'cursor-pointer'
                             } ${
                               readOnly && isCorrect
-                                ? 'border-[#1D6346] bg-[#E5F3EC]'
+                                ? 'border-mastered-text bg-mastered-bg'
                                 : isWrongSelected
-                                  ? 'border-[#B42318] bg-[#FDECEB]'
+                                  ? 'border-repair-text bg-repair-bg'
                                   : picked
-                                    ? 'border-[#113C36] bg-[#E5F0EA]'
+                                    ? 'border-ink bg-white shadow-[inset_0_0_0_1px_var(--text-primary)]'
                                     : elim
-                                      ? 'border-[#E5DFD5] bg-[#F3EFE8] opacity-55'
-                                      : 'border-[#E5DFD5] bg-white hover:border-[#CFC6B9]'
+                                      ? 'border-line bg-canvas'
+                                      : 'border-line-strong bg-white hover:bg-canvas'
                             }`}
                           >
                             <span
-                              className={`w-7 h-7 rounded-full border text-xs font-sans-display font-semibold flex items-center justify-center shrink-0 ${
+                              className={`w-7 h-7 rounded-full border text-[13px] font-sans-display font-semibold flex items-center justify-center shrink-0 ${
                                 readOnly && isCorrect
-                                  ? 'border-[#1D6346] bg-[#1D6346] text-white'
+                                  ? 'border-mastered-text bg-mastered-text text-white'
                                   : isWrongSelected
-                                    ? 'border-[#B42318] bg-[#B42318] text-white'
+                                    ? 'border-repair-text bg-repair-text text-white'
                                     : picked
-                                      ? 'border-[#113C36] bg-[#113C36] text-white'
-                                      : 'border-[#CFC6B9] text-[#4A5955]'
+                                      ? 'border-ink bg-ink text-white'
+                                      : 'border-line-strong text-ink-soft'
                               }`}
                             >
-                              {readOnly && isCorrect ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : picked && !readOnly ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : (
-                                opt.key
-                              )}
+                              {opt.key}
                             </span>
                             <div className="flex-1 min-w-0 space-y-2">
                               {opt.text && (
                                 <div
-                                  className={`text-[14px] font-medium text-[#113C36] whitespace-pre-line ${
-                                    elim ? 'line-through text-[#615E57]' : ''
+                                  className={`text-[15px] leading-6 font-medium text-ink whitespace-pre-line ${
+                                    elim ? 'line-through text-ink-muted' : ''
                                   }`}
                                 >
                                   <MathText text={opt.text} />
@@ -758,12 +753,14 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                               {opt.visual && <VisualRenderer visual={opt.visual} compact />}
                             </div>
                             {readOnly && isCorrect && (
-                              <span className="text-[11px] font-sans-display font-semibold text-[#1D6346] shrink-0">
+                              <span className="inline-flex items-center gap-1 text-[13px] font-sans-display font-semibold text-mastered-text shrink-0">
+                                <Check aria-hidden="true" className="w-4 h-4" />
                                 {t('ws.correct')}
                               </span>
                             )}
                             {isWrongSelected && (
-                              <span className="text-[11px] font-sans-display font-semibold text-[#B42318] shrink-0">
+                              <span className="inline-flex items-center gap-1 text-[13px] font-sans-display font-semibold text-repair-text shrink-0">
+                                <X aria-hidden="true" className="w-4 h-4" />
                                 {t('ws.yourPick')}
                               </span>
                             )}
@@ -776,13 +773,13 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
                               aria-pressed={elim}
                               title={t('ws.crossOutOption')}
                               onClick={() => onToggleEliminate(activePart.partId, opt.key)}
-                              className={`px-2.5 rounded-[12px] border cursor-pointer transition-tactile ${
+                              className={`w-11 shrink-0 inline-flex items-center justify-center rounded-[12px] border cursor-pointer transition-tactile ${
                                 elim
-                                  ? 'border-[#CFC6B9] bg-[#EAE4DA] text-[#113C36]'
-                                  : 'border-[#E5DFD5] bg-white text-[#615E57] hover:text-[#113C36]'
+                                  ? 'border-ink bg-ink text-white'
+                                  : 'border-line-strong bg-white text-ink-muted hover:text-ink hover:bg-canvas'
                               }`}
                             >
-                              <X className="w-3.5 h-3.5" />
+                              <X className="w-4 h-4" />
                             </button>
                           )}
                         </div>
@@ -796,16 +793,23 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
             {showReviewBlock && renderReviewAndMetadataBlock()}
           </div>
 
-          {footerNav}
+          {embedded && footerNav}
         </section>
       </div>
+
+      {/* Pinned bottom action bar outside scrolling panes so top bar + Prev/Next always stay visible on iPad */}
+      {!embedded && footerNav && (
+        <div className="shrink-0 border-t border-line bg-white px-4 sm:px-5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+          <div className="w-full min-h-11 flex items-center *:w-full">{footerNav}</div>
+        </div>
+      )}
 
       {zoomedOption &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
             role="presentation"
-            className="fixed inset-0 z-50 m-0 bg-[#113C36]/45 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 transition-opacity duration-150 starting:opacity-0"
+            className="fixed inset-0 z-50 m-0 bg-ink/45 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 transition-opacity duration-150 starting:opacity-0"
             onClick={() => setZoomedOption(null)}
           >
             <div
@@ -814,18 +818,18 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
               aria-modal="true"
               aria-labelledby="ws-option-zoom-title"
               tabIndex={-1}
-              className="max-w-3xl w-full max-h-[calc(100dvh-1.5rem)] overflow-auto bg-white rounded-[16px] border border-[#E5DFD5] p-4 sm:p-5 shadow-xl space-y-3 outline-none transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 starting:scale-[0.97]"
+              className="max-w-3xl w-full max-h-[calc(100dvh-1.5rem)] overflow-auto bg-white rounded-[16px] border border-line p-4 sm:p-5 shadow-xl space-y-3 outline-none transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 starting:scale-[0.97]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 id="ws-option-zoom-title" className="font-sans-display font-semibold text-sm text-[#113C36]">
+                <h3 id="ws-option-zoom-title" className="font-sans-display font-semibold text-sm text-ink">
                   {t('ws.optionHeading', { key: zoomedOption.key })}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setZoomedOption(null)}
                   aria-label={t('ws.closeOptionZoom')}
-                  className="p-1.5 rounded-[8px] hover:bg-[#F3EFE8] text-[#4A5955] cursor-pointer"
+                  className="p-1.5 rounded-[8px] hover:bg-shell text-ink-soft cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

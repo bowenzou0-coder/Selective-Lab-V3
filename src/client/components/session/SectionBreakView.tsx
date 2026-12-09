@@ -70,23 +70,23 @@ export function SectionBreakView({
   const nextMinutes = nextSection ? Math.round(nextSection.timeLimitSec / 60) : 40;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#113C36]">
-      <header className="sticky top-0 z-30 border-b border-[#E5DFD5] bg-[#F3EFE8]">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink">
+      <header className="sticky top-0 z-30 border-b border-line bg-shell">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 min-h-[48px] py-2 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-            <span className="font-sans-display font-semibold text-sm text-[#113C36] truncate">
+            <span className="font-sans-display font-semibold text-sm text-ink truncate">
               {sessionTitle}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E5F0EA] border border-[#C5DDD1] text-[#1D6346] text-[11px] font-sans-display font-semibold whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-select border border-line text-mastered-text text-[11px] font-sans-display font-semibold whitespace-nowrap">
               <Coffee className="w-3 h-3 shrink-0" />
               <span>{t('session.breakBadge')}</span>
             </span>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <span className="text-xs text-[#4A5955] tabular-nums whitespace-nowrap">
+            <span className="text-xs text-ink-soft tabular-nums whitespace-nowrap">
               {t('session.breakElapsedLabel')}:{' '}
-              <strong className="font-exam-clock text-sm text-[#113C36]">
+              <strong className="font-exam-clock text-sm text-ink">
                 {formatBreakDuration(breakElapsedSec)}
               </strong>
             </span>
@@ -102,14 +102,14 @@ export function SectionBreakView({
             <div
               className={`p-4 sm:p-5 rounded-[16px] border flex items-start gap-3 ${
                 prevSection.expiredAutoAdvanced
-                  ? 'bg-[#FDF0E2] border-[#A35116]/25 text-[#A35116]'
-                  : 'bg-[#E5F3EC] border-[#C5DDD1] text-[#113C36]'
+                  ? 'bg-shell border-line-strong text-ink'
+                  : 'bg-mastered-bg border-line text-ink'
               }`}
             >
               {prevSection.expiredAutoAdvanced ? (
                 <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
               ) : (
-                <CheckCircle2 className="w-5 h-5 text-[#1D6346] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-5 h-5 text-mastered-text shrink-0 mt-0.5" />
               )}
               <div className="space-y-0.5 text-sm">
                 <div className="font-sans-display font-semibold">
@@ -128,18 +128,18 @@ export function SectionBreakView({
           )}
 
           {/* Main Break Prompt Card */}
-          <section className="rounded-[18px] bg-white border border-[#E5DFD5] p-6 sm:p-8 space-y-6 shadow-[0_1px_3px_rgba(17,60,54,0.03)]">
+          <section className="rounded-[18px] bg-white border border-line p-6 sm:p-8 space-y-6 shadow-[0_1px_3px_rgba(31,30,29,0.03)]">
             <div className="space-y-2">
-              <div className="text-xs font-sans-display font-semibold text-[#1D6346]">
+              <div className="text-xs font-sans-display font-semibold text-mastered-text">
                 {t('session.sectionOfTotal', {
                   current: currentIdx + 1,
                   total: sectionState.sections.length,
                 })}
               </div>
-              <h1 className="font-serif-display font-bold text-[26px] sm:text-[30px] leading-[1.2] tracking-[-0.02em] text-[#113C36]">
+              <h1 className="font-serif-display font-normal text-[26px] sm:text-[30px] leading-[1.2] tracking-[-0.02em] text-ink">
                 {t('session.breakPromptTitle', { section: nextSectionName })}
               </h1>
-              <p className="text-[14px] text-[#4A5955] leading-relaxed max-w-[62ch]">
+              <p className="text-[14px] text-ink-soft leading-relaxed max-w-[62ch]">
                 {t('session.breakPromptBody', {
                   section: nextSectionName,
                   minutes: nextMinutes,
@@ -162,29 +162,29 @@ export function SectionBreakView({
                     key={`${sec.section}_${idx}`}
                     className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[12px] border tabular-nums ${
                       isNext
-                        ? 'bg-[#E5F0EA] border-[#C5DDD1]'
+                        ? 'bg-select border-line'
                         : isDone
-                          ? 'bg-[#FAF8F5] border-[#E5DFD5]'
-                          : 'bg-white border-[#EFEAE0]'
+                          ? 'bg-canvas border-line'
+                          : 'bg-white border-shell'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
                         className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-sans-display font-semibold shrink-0 ${
                           isDone
-                            ? 'bg-[#1D6346] text-white'
+                            ? 'bg-mastered-text text-white'
                             : isNext
-                              ? 'bg-[#113C36] text-white'
-                              : 'bg-[#F3EFE8] text-[#615E57]'
+                              ? 'bg-ink text-white'
+                              : 'bg-shell text-ink-muted'
                         }`}
                       >
                         {isDone ? '✓' : idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <div className="font-sans-display font-semibold text-sm text-[#113C36]">
+                        <div className="font-sans-display font-semibold text-sm text-ink">
                           {sectionLabel(sec.section)}
                         </div>
-                        <div className="text-xs text-[#4A5955]">
+                        <div className="text-xs text-ink-soft">
                           {t('session.breakTimelineSectionMeta', {
                             count: qCount,
                             minutes: mins,
@@ -196,22 +196,22 @@ export function SectionBreakView({
                     <div className="flex items-center gap-2 text-xs shrink-0">
                       {isDone ? (
                         <>
-                          <span className="text-[#615E57]">
+                          <span className="text-ink-muted">
                             {t('session.breakTimelineElapsed', {
                               minutes: usedMin,
                               seconds: usedSec,
                             })}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#D4E4DC] text-[#1D6346] font-sans-display font-semibold text-[11px]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-stone text-mastered-text font-sans-display font-semibold text-[11px]">
                             {t('session.breakTimelineCompleted')}
                           </span>
                         </>
                       ) : isNext ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#113C36] text-white font-sans-display font-semibold text-[11px]">
+                        <span className="px-2.5 py-0.5 rounded-full bg-ink text-white font-sans-display font-semibold text-[11px]">
                           {t('session.breakTimelineUpNext')}
                         </span>
                       ) : (
-                        <span className="text-[#615E57] text-[11px] font-medium">
+                        <span className="text-ink-muted text-[11px] font-medium">
                           {t('session.breakTimelinePending')}
                         </span>
                       )}
@@ -222,15 +222,15 @@ export function SectionBreakView({
             </ol>
 
             {error && (
-              <p role="alert" className="p-3 rounded-[10px] bg-[#FDECEB] text-[#B42318] text-xs font-medium">
+              <p role="alert" className="p-3 rounded-[10px] bg-repair-bg text-repair-text text-xs font-medium">
                 {error}
               </p>
             )}
 
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-[#E5DFD5]">
-              <div className="text-xs text-[#615E57] tabular-nums">
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-line">
+              <div className="text-xs text-ink-muted tabular-nums">
                 {t('session.breakElapsedLabel')}:{' '}
-                <span className="font-semibold text-[#113C36]">
+                <span className="font-semibold text-ink">
                   {formatBreakDuration(breakElapsedSec)}
                 </span>
               </div>
@@ -238,7 +238,7 @@ export function SectionBreakView({
                 type="button"
                 disabled={starting}
                 onClick={onStartNext}
-                className="w-full sm:w-auto px-6 py-3 rounded-[12px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold inline-flex items-center justify-center gap-2 transition-[background-color,transform,translate,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto px-6 py-3 rounded-[12px] bg-ink hover:bg-ink-hover text-white text-sm font-sans-display font-semibold inline-flex items-center justify-center gap-2 transition-[background-color,transform,translate,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>

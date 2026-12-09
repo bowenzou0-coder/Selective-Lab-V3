@@ -83,30 +83,30 @@ export function PlatformDefaultsSection({
     (config.sessionDefaults.dailyQuestionLimitBySection.WRIT || 0);
 
   return (
-    <div className="space-y-5 pt-2 border-t border-[#E5DFD5]">
+    <div className="space-y-5 pt-2 border-t border-line">
       <div className="space-y-1">
-        <h2 className="font-sans-display font-semibold text-[18px] text-[#113C36]">
+        <h2 className="font-sans-display font-semibold text-[18px] text-ink">
           {t('admin.platformDefaultsTitle')}
         </h2>
-        <p className="text-xs text-[#4A5955]">{t('admin.platformDefaultsSub')}</p>
+        <p className="text-xs text-ink-soft">{t('admin.platformDefaultsSub')}</p>
       </div>
 
       {/* Platform Default Daily Plan & Drills */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-5">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#113C36]" />
-            <h3 className="font-sans-display font-semibold text-[15px] text-[#113C36]">
+            <Sparkles className="w-4 h-4 text-ink" />
+            <h3 className="font-sans-display font-semibold text-[15px] text-ink">
               {t('cfg.title')}
             </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-[11px] font-medium text-[#4A5955]">
+            <span className="px-2.5 py-0.5 rounded-full bg-shell text-[11px] font-medium text-ink-soft">
               {t('cfg.sharedRulesBadge')}
             </span>
           </div>
           <SegmentedControl
             ariaLabel={t('cfg.title')}
-            className="bg-[#FAF8F5] border-[#CFC6B9]"
-            segmentClassName="px-3 py-1"
+            className="bg-canvas border-line-strong"
+            segmentClassName="px-3 min-h-11"
             value={autoCal.enabled ? 'auto' : 'manual'}
             onChange={(mode) => updateGlobalAuto({ enabled: mode === 'auto' })}
             options={[
@@ -119,7 +119,7 @@ export function PlatformDefaultsSection({
         {autoCal.enabled ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div className="space-y-1">
-              <label htmlFor="ac-min-q" className="block text-xs font-medium text-[#4A5955]">
+              <label htmlFor="ac-min-q" className="block text-xs font-medium text-ink-soft">
                 {t('cfg.minDailyQ')}
               </label>
               <NumericInput
@@ -134,7 +134,7 @@ export function PlatformDefaultsSection({
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="ac-max-q" className="block text-xs font-medium text-[#4A5955]">
+              <label htmlFor="ac-max-q" className="block text-xs font-medium text-ink-soft">
                 {t('cfg.maxDailyQ')}
               </label>
               <NumericInput
@@ -149,12 +149,12 @@ export function PlatformDefaultsSection({
               />
             </div>
             <div className="flex flex-col justify-end pb-1">
-              <label className="inline-flex items-center gap-2 text-xs text-[#4A5955] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoCal.includeWriting}
                   onChange={(e) => updateGlobalAuto({ includeWriting: e.target.checked })}
-                  className="accent-[#113C36]"
+                  className="accent-ink"
                 />
                 <span>{t('cfg.includeWriting')}</span>
               </label>
@@ -163,15 +163,15 @@ export function PlatformDefaultsSection({
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-[#4A5955]">{t('cfg.manualDesc')}</p>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-xs font-medium text-[#113C36] tabular-nums">
+              <p className="text-xs text-ink-soft">{t('cfg.manualDesc')}</p>
+              <span className="px-2.5 py-0.5 rounded-full bg-shell text-xs font-medium text-ink tabular-nums">
                 {t('cfg.questionsPerDay', { count: globalManualTotal })}
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               {(['READ', 'MATH', 'THINK', 'WRIT'] as SectionCode[]).map((sec) => (
                 <div key={sec} className="space-y-1">
-                  <label htmlFor={`manual-${sec}`} className="block text-xs font-medium text-[#4A5955]">
+                  <label htmlFor={`manual-${sec}`} className="block text-xs font-medium text-ink-soft">
                     {t('cfg.sectionPerDay', { section: sectionShortLabel(sec) })}
                   </label>
                   <NumericInput
@@ -187,7 +187,7 @@ export function PlatformDefaultsSection({
                 </div>
               ))}
               <div className="space-y-1">
-                <label htmlFor="manual-goal-min" className="block text-xs font-medium text-[#4A5955]">
+                <label htmlFor="manual-goal-min" className="block text-xs font-medium text-ink-soft">
                   {t('cfg.dailyGoalMin')}
                 </label>
                 <NumericInput
@@ -210,9 +210,9 @@ export function PlatformDefaultsSection({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-[#E5DFD5]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-line">
           <div className="space-y-1">
-            <label htmlFor="drill-count" className="block text-xs font-medium text-[#4A5955]">
+            <label htmlFor="drill-count" className="block text-xs font-medium text-ink-soft">
               {t('cfg.drillCountLabel')}
             </label>
             <NumericInput
@@ -232,7 +232,7 @@ export function PlatformDefaultsSection({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="drill-minutes" className="block text-xs font-medium text-[#4A5955]">
+            <label htmlFor="drill-minutes" className="block text-xs font-medium text-ink-soft">
               {t('cfg.drillMinutesLabel')}
             </label>
             <NumericInput
@@ -255,12 +255,12 @@ export function PlatformDefaultsSection({
       </section>
 
       {/* Completed Questions & Spaced Repetition Policy (Admin-Only) */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-4">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-4">
         <div className="space-y-0.5">
-          <h3 className="font-sans-display font-semibold text-[15px] text-[#113C36]">
+          <h3 className="font-sans-display font-semibold text-[15px] text-ink">
             {t('cfg.poolPolicyTitle')}
           </h3>
-          <p className="text-xs text-[#4A5955]">{t('cfg.poolPolicyDesc')}</p>
+          <p className="text-xs text-ink-soft">{t('cfg.poolPolicyDesc')}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -271,14 +271,14 @@ export function PlatformDefaultsSection({
             }
             className={`p-4 rounded-[12px] border text-left space-y-1 cursor-pointer transition-tactile ${
               !poolPolicy.autoRetireMastered
-                ? 'bg-[#E5F0EA] border-[#113C36] text-[#113C36]'
-                : 'bg-[#FAF8F5] border-[#E5DFD5] text-[#4A5955]'
+                ? 'bg-select border-ink text-ink'
+                : 'bg-canvas border-line text-ink-soft'
             }`}
           >
-            <div className="font-sans-display font-semibold text-sm text-[#113C36]">
+            <div className="font-sans-display font-semibold text-sm text-ink">
               {t('cfg.keepMasteredTitle')}
             </div>
-            <p className="text-xs text-[#4A5955]">{t('cfg.keepMasteredDesc')}</p>
+            <p className="text-xs text-ink-soft">{t('cfg.keepMasteredDesc')}</p>
           </button>
 
           <button
@@ -288,23 +288,23 @@ export function PlatformDefaultsSection({
             }
             className={`p-4 rounded-[12px] border text-left space-y-1 cursor-pointer transition-tactile ${
               poolPolicy.autoRetireMastered
-                ? 'bg-[#E5F0EA] border-[#113C36] text-[#113C36]'
-                : 'bg-[#FAF8F5] border-[#E5DFD5] text-[#4A5955]'
+                ? 'bg-select border-ink text-ink'
+                : 'bg-canvas border-line text-ink-soft'
             }`}
           >
-            <div className="font-sans-display font-semibold text-sm text-[#113C36]">
+            <div className="font-sans-display font-semibold text-sm text-ink">
               {t('cfg.retireMasteredTitle')}
             </div>
-            <p className="text-xs text-[#4A5955]">{t('cfg.retireMasteredDesc')}</p>
+            <p className="text-xs text-ink-soft">{t('cfg.retireMasteredDesc')}</p>
           </button>
         </div>
 
-        <div className="pt-4 border-t border-[#E5DFD5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5 max-w-xl">
-            <label htmlFor="cfg-bm-threshold" className="block font-sans-display font-semibold text-sm text-[#113C36]">
+            <label htmlFor="cfg-bm-threshold" className="block font-sans-display font-semibold text-sm text-ink">
               {t('cfg.benchmarkLockThresholdTitle')}
             </label>
-            <p className="text-xs text-[#4A5955]">{t('cfg.benchmarkLockThresholdDesc')}</p>
+            <p className="text-xs text-ink-soft">{t('cfg.benchmarkLockThresholdDesc')}</p>
           </div>
           <div className="w-full sm:w-44 shrink-0">
             <NumericInput
@@ -328,7 +328,7 @@ export function PlatformDefaultsSection({
       </section>
 
       {/* Collapsible Advanced Scheduling Weights & Version History (Admin-Only) */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] overflow-hidden">
+      <section className="rounded-[16px] bg-white border border-line overflow-hidden">
         <button
           type="button"
           id="cfg-advanced-trigger"
@@ -337,30 +337,30 @@ export function PlatformDefaultsSection({
           data-press="off"
           data-focus-ring="inset"
           onClick={() => setShowAdvanced((v) => !v)}
-          className={`w-full px-6 py-4 flex items-center justify-between gap-3 text-left transition-tactile duration-150 hover:bg-[#FAF8F5] active:bg-[#F3EFE8] cursor-pointer ${
+          className={`w-full px-6 py-4 flex items-center justify-between gap-3 text-left transition-tactile duration-150 hover:bg-canvas active:bg-shell cursor-pointer ${
             showAdvanced ? 'rounded-t-[16px]' : 'rounded-[16px]'
           }`}
         >
           <div className="min-w-0">
-            <div className="font-sans-display font-semibold text-sm text-[#113C36]">
+            <div className="font-sans-display font-semibold text-sm text-ink">
               {t('cfg.advancedTitle')}
             </div>
-            <div className="text-xs text-[#615E57]">
+            <div className="text-xs text-ink-muted">
               {t('cfg.advancedSub', { version: versionNumber, count: history.length })}
             </div>
           </div>
-          <DisclosureChevron open={showAdvanced} className="w-4 h-4 text-[#615E57]" />
+          <DisclosureChevron open={showAdvanced} className="w-4 h-4 text-ink-muted" />
         </button>
 
         <Collapsible
           open={showAdvanced}
           id="cfg-advanced-panel"
           labelledBy="cfg-advanced-trigger"
-          innerClassName="px-6 pb-6 pt-3 border-t border-[#E5DFD5] space-y-5"
+          innerClassName="px-6 pb-6 pt-3 border-t border-line space-y-5"
         >
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="space-y-1">
-                <label htmlFor="cfg-spaced-weight" className="block text-xs text-[#4A5955]">{t('cfg.spacedWeight')}</label>
+                <label htmlFor="cfg-spaced-weight" className="block text-xs text-ink-soft">{t('cfg.spacedWeight')}</label>
                 <NumericInput
                   id="cfg-spaced-weight"
                   showRange
@@ -379,7 +379,7 @@ export function PlatformDefaultsSection({
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="cfg-weakest-weight" className="block text-xs text-[#4A5955]">{t('cfg.weakestWeight')}</label>
+                <label htmlFor="cfg-weakest-weight" className="block text-xs text-ink-soft">{t('cfg.weakestWeight')}</label>
                 <NumericInput
                   id="cfg-weakest-weight"
                   showRange
@@ -398,7 +398,7 @@ export function PlatformDefaultsSection({
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="cfg-novelty-weight" className="block text-xs text-[#4A5955]">{t('cfg.noveltyWeight')}</label>
+                <label htmlFor="cfg-novelty-weight" className="block text-xs text-ink-soft">{t('cfg.noveltyWeight')}</label>
                 <NumericInput
                   id="cfg-novelty-weight"
                   showRange
@@ -417,7 +417,7 @@ export function PlatformDefaultsSection({
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="cfg-cooldown-hours" className="block text-xs text-[#4A5955]">{t('cfg.cooldownHours')}</label>
+                <label htmlFor="cfg-cooldown-hours" className="block text-xs text-ink-soft">{t('cfg.cooldownHours')}</label>
                 <NumericInput
                   id="cfg-cooldown-hours"
                   showRange
@@ -438,20 +438,20 @@ export function PlatformDefaultsSection({
 
             {history.length > 0 && (
               <div className="space-y-2">
-                <div className="text-xs font-sans-display font-semibold text-[#113C36]">
+                <div className="text-xs font-sans-display font-semibold text-ink">
                   {t('cfg.recentVersions')}
                 </div>
-                <div className="divide-y divide-[#E5DFD5] border border-[#E5DFD5] rounded-[12px] bg-[#FAF8F5]">
+                <div className="divide-y divide-line border border-line rounded-[12px] bg-canvas">
                   {history.slice(0, 6).map((h) => (
                     <div
                       key={h.configVersionId}
-                      className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A5955]"
+                      className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft"
                     >
                       <span className="min-w-0 break-words">
-                        <strong className="text-[#113C36]">v{h.versionNumber}</strong>{' '}
+                        <strong className="text-ink">v{h.versionNumber}</strong>{' '}
                         {h.notes ? `— ${h.notes}` : ''}
                       </span>
-                      <span className="text-[#615E57] tabular-nums shrink-0">
+                      <span className="text-ink-muted tabular-nums shrink-0">
                         {formatDate(h.createdAt, true)}
                       </span>
                     </div>
@@ -464,9 +464,9 @@ export function PlatformDefaultsSection({
 
       {/* Save Platform Defaults Bar (only appears when platform defaults have unsaved changes) */}
       {globalDirty && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-white border border-[#113C36]/25 px-5 py-3.5 shadow-[0_2px_10px_rgba(17,60,54,0.06)]">
-          <div className="inline-flex items-center gap-2 text-xs font-sans-display font-semibold text-[#113C36] shrink-0">
-            <span className="w-2 h-2 rounded-full bg-[#F29A63] shrink-0" aria-hidden="true" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-white border border-ink/25 px-5 py-3.5 shadow-[0_2px_10px_rgba(31,30,29,0.06)]">
+          <div className="inline-flex items-center gap-2 text-xs font-sans-display font-semibold text-ink shrink-0">
+            <span className="w-2 h-2 rounded-full bg-ink shrink-0" aria-hidden="true" />
             <span>{t('settings.unsavedChanges')}</span>
           </div>
           <input
@@ -474,14 +474,14 @@ export function PlatformDefaultsSection({
             value={notes}
             onChange={(e) => onChangeNotes(e.target.value)}
             placeholder={t('cfg.changeNotePlaceholder')}
-            className="flex-1 min-w-[200px] px-3 py-2 rounded-[10px] border border-[#CFC6B9] bg-[#FAF8F5] text-xs text-[#113C36]"
+            className="flex-1 min-w-[200px] px-3 py-2 rounded-[10px] border border-line-strong bg-canvas text-xs text-ink"
           />
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               disabled={savingGlobal}
               onClick={onDiscard}
-              className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+              className="px-3.5 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
             >
               {t('settings.discardChanges')}
             </button>
@@ -489,7 +489,7 @@ export function PlatformDefaultsSection({
               type="button"
               disabled={savingGlobal}
               onClick={onSave}
-              className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+              className="px-5 py-2 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{savingGlobal ? t('cfg.saving') : t('cfg.saveSettings')}</span>

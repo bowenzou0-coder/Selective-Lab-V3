@@ -10,6 +10,8 @@ import type {
 } from '../../shared/contracts.ts';
 import { gradeSubmission, toStudentQuestionView } from '../../shared/engine.ts';
 import type { AppContext } from '../context.ts';
+import { GeminiServiceError } from '../geminiClient.ts';
+import { enforcePracticeGenRateLimit } from '../rateLimit.ts';
 import { registerSessionCreateRoute } from './sessionCreate.ts';
 import {
   mergeActiveSectionCheckpoint,
@@ -870,6 +872,117 @@ export function registerSessionRoutes(app: Express, ctx: AppContext): void {
       }
       console.error('POST /api/student/sessions/:id/submit error:', err);
       res.status(500).json({ error: 'Failed to submit session.' });
+    }
+  });
+
+  /**
+   * POST /api/student/sessions/:id/practice-variants
+   * Generates up to 5 throwaway practice questions modelled on one reviewed MATH/THINK item
+   * with a single Gemini call. Nothing is written to the database or question bank.
+   */
+  app.post('/api/student/sessions/:id/practice-variants', requireStudentOrAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const studentId = req.auth!.studentId;
+      const { session: loaded, forbidden } = await resolveSessionForCaller(
+        repo,
+        req.params.id,
+        studentId
+      );
+      if (!loaded) {
+        res.status(404).json({ error: 'Session not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({ error: 'Forbidden: session belongs to another user.' });
+        return;
+      }
+
+      const session = await resolveOrExpireSession(repo, loaded);
+      if (session.status !== 'submitted') {
+        res.status(409).json({
+          error: 'Similar-question practice is only available after submitting the session.',
+        });
+        return;
+      }
+
+      const questionId = typeof req.body?.questionId === 'string' ? req.body.questionId.trim() : '';
+      if (!questionId) {
+        res.status(400).json({ error: 'questionId is required.' });
+        return;
+      }
+
+      const rawCount = req.body?.count !== undefined ? Number(req.body.count) : 5;
+      const count = Number.isFinite(rawCount) ? Math.max(3, Math.min(5, Math.round(rawCount))) : 5;
+      const avoidPrompts = Array.isArray(req.body?.avoidPrompts)
+        ? req.body.avoidPrompts
+            .filter((p: unknown): p is string => typeof p === 'string' && p.trim().length > 0)
+            .map((p: string) => p.trim().slice(0, 140))
+            .slice(0, 10)
+        : undefined;
+
+      const { pairs } = await resolveSessionQuestionPairs(repo, session);
+      const match = pairs.find((pair) => pair.question.questionId === questionId);
+      if (!match) {
+        res.status(404).json({ error: 'Question not found in this session.' });
+        return;
+      }
+
+      const {
+        generatePracticeVariantsWithGemini,
+        isQuestionEligibleForPracticeVariants,
+      } = await import('../geminiPracticeVariants.ts');
+
+      if (!isQuestionEligibleForPracticeVariants(match.question)) {
+        res.status(400).json({
+          error: 'Instant similar-question drills are supported for Mathematical Reasoning and Thinking Skills questions.',
+        });
+        return;
+      }
+
+      const dedupeKey = `${studentId}:${session.sessionId}:${questionId}:${avoidPrompts?.length ?? 0}`;
+      const existingInFlight = ctx.inFlightPracticeVariants.get(dedupeKey);
+      if (existingInFlight) {
+        const result = await existingInFlight;
+        res.json(result);
+        return;
+      }
+
+      const rateDecision = enforcePracticeGenRateLimit(
+        ctx.practiceGenMinuteLimiter,
+        ctx.practiceGenDayLimiter,
+        studentId,
+        res,
+        { deferConsume: true }
+      );
+      if (!rateDecision.allowed) return;
+
+      const task = generatePracticeVariantsWithGemini({
+        seedQuestion: match.question,
+        count,
+        avoidPrompts,
+      })
+        .then((result) => {
+          const remainingToday = rateDecision.commit();
+          return {
+            ...result,
+            remainingToday,
+          };
+        })
+        .finally(() => {
+          ctx.inFlightPracticeVariants.delete(dedupeKey);
+        });
+
+      ctx.inFlightPracticeVariants.set(dedupeKey, task);
+      const payload = await task;
+      res.json(payload);
+    } catch (err) {
+      if (err instanceof GeminiServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      console.error('POST /api/student/sessions/:id/practice-variants error:', err);
+      res.status(500).json({ error: 'Failed to generate similar practice questions.' });
     }
   });
 }

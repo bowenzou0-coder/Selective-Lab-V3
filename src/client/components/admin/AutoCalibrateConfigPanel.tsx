@@ -148,7 +148,7 @@ export function AutoCalibrateConfigPanel({
   };
 
   if (loading) {
-    return <div className="p-10 text-center text-sm text-[#615E57]">{t('cfg.loading')}</div>;
+    return <div className="p-10 text-center text-sm text-ink-muted">{t('cfg.loading')}</div>;
   }
 
   return (
@@ -164,11 +164,11 @@ export function AutoCalibrateConfigPanel({
           onClearUndo={clearUndo}
         />
       ) : (
-        <div className="rounded-[14px] bg-[#FAF8F5] border border-[#E5DFD5] px-5 py-4 space-y-1">
-          <div className="text-xs font-sans-display font-semibold text-[#113C36]">
+        <div className="rounded-[14px] bg-canvas border border-line px-5 py-4 space-y-1">
+          <div className="text-xs font-sans-display font-semibold text-ink">
             {t('cfg.perStudentPreviewTitle')}
           </div>
-          <p className="text-xs text-[#4A5955]">{t('cfg.perStudentPreviewEmpty')}</p>
+          <p className="text-xs text-ink-soft">{t('cfg.perStudentPreviewEmpty')}</p>
         </div>
       )}
 

@@ -41,6 +41,8 @@ export function Popover({
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [shiftX, setShiftX] = useState(0);
+  // Vertical fit: open upward when there is more room above, and cap the height so the panel scrolls itself.
+  const [fit, setFit] = useState<{ up: boolean; maxH: number } | null>(null);
 
   const setOpen = useCallback(
     (next: boolean) => {
@@ -55,16 +57,26 @@ export function Popover({
   useLayoutEffect(() => {
     if (!open) {
       setShiftX(0);
+      setFit(null);
       return;
     }
     const measure = () => {
       const panel = panelRef.current;
-      if (!panel) return;
+      const root = rootRef.current;
+      if (!panel || !root) return;
       const rect = panel.getBoundingClientRect();
       setShiftX((prev) => {
         const baseLeft = rect.left - prev;
         return clampShiftX(baseLeft, baseLeft + rect.width, window.innerWidth);
       });
+      const anchor = root.getBoundingClientRect();
+      // Phones reserve the fixed bottom navigation.
+      const bottomInset = window.innerWidth < 768 ? 76 : 0;
+      const below = window.innerHeight - bottomInset - anchor.bottom - 20;
+      const above = anchor.top - 20;
+      const up = panel.scrollHeight > below && above > below;
+      const maxH = Math.max(160, Math.floor(up ? above : below));
+      setFit((prev) => (prev && prev.up === up && prev.maxH === maxH ? prev : { up, maxH }));
     };
     measure();
     window.addEventListener('resize', measure);
@@ -107,9 +119,14 @@ export function Popover({
           id={panelId}
           role="dialog"
           aria-label={label}
-          style={shiftX ? { translate: `${shiftX}px 0` } : undefined}
-          className={`absolute top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-[14px] border border-[#E5DFD5] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(17,60,54,0.28)] transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 starting:scale-[0.97] ${
-            align === 'end' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'
+          style={{
+            ...(shiftX ? { translate: `${shiftX}px 0` } : null),
+            ...(fit ? { maxHeight: fit.maxH } : null),
+          }}
+          className={`absolute ${fit?.up ? 'bottom-full mb-2' : 'top-full mt-2'} z-40 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-white p-4 shadow-[0_12px_32px_-12px_rgba(31,30,29,0.28)] transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 starting:scale-[0.97] ${
+            align === 'end'
+              ? `right-0 ${fit?.up ? 'origin-bottom-right' : 'origin-top-right'}`
+              : `left-0 ${fit?.up ? 'origin-bottom-left' : 'origin-top-left'}`
           } ${panelClassName}`}
         >
           {typeof children === 'function' ? children(close) : children}

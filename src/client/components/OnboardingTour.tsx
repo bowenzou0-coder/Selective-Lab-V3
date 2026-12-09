@@ -41,7 +41,7 @@ const TOUR_STEPS: TourStepSpec[] = [
     route: '/',
     titleKey: 'tour.welcomeTitle',
     bodyKey: 'tour.welcomeBody',
-    accentBg: 'bg-[#F9CAA7]/55',
+    accentBg: 'bg-stone/55',
     icon: Sparkles,
   },
   {
@@ -50,7 +50,7 @@ const TOUR_STEPS: TourStepSpec[] = [
     route: '/',
     titleKey: 'tour.dashboardTitle',
     bodyKey: 'tour.dashboardBody',
-    accentBg: 'bg-[#F9CAA7]/50',
+    accentBg: 'bg-stone/50',
     icon: LayoutGrid,
   },
   {
@@ -59,7 +59,7 @@ const TOUR_STEPS: TourStepSpec[] = [
     route: '/',
     titleKey: 'tour.drillsTitle',
     bodyKey: 'tour.drillsBody',
-    accentBg: 'bg-[#ECE8E1]',
+    accentBg: 'bg-stone',
     icon: Sliders,
   },
   {
@@ -68,7 +68,7 @@ const TOUR_STEPS: TourStepSpec[] = [
     route: '/',
     titleKey: 'tour.mocksTitle',
     bodyKey: 'tour.mocksBody',
-    accentBg: 'bg-[#E5F0EA]',
+    accentBg: 'bg-select',
     icon: Compass,
   },
   {
@@ -77,7 +77,7 @@ const TOUR_STEPS: TourStepSpec[] = [
     route: '/benchmarks',
     titleKey: 'tour.benchmarksTitle',
     bodyKey: 'tour.benchmarksBody',
-    accentBg: 'bg-[#E5F0EA]',
+    accentBg: 'bg-select',
     icon: Award,
   },
   {
@@ -86,7 +86,7 @@ const TOUR_STEPS: TourStepSpec[] = [
     route: '/progress',
     titleKey: 'tour.progressTitle',
     bodyKey: 'tour.progressBody',
-    accentBg: 'bg-[#ECE8E1]',
+    accentBg: 'bg-stone',
     icon: BarChart3,
   },
   {
@@ -95,7 +95,7 @@ const TOUR_STEPS: TourStepSpec[] = [
     route: '/settings',
     titleKey: 'tour.settingsTitle',
     bodyKey: 'tour.settingsBody',
-    accentBg: 'bg-[#E5F0EA]',
+    accentBg: 'bg-select',
     icon: Settings,
   },
 ];
@@ -293,7 +293,7 @@ export function OnboardingTour({
           y="0"
           width="100%"
           height="100%"
-          fill="rgba(17, 60, 54, 0.44)"
+          fill="rgba(31,30,29, 0.44)"
           mask="url(#selective-lab-tour-mask)"
         />
       </svg>
@@ -302,7 +302,7 @@ export function OnboardingTour({
       {targetRect && !isCentered && (
         <div
           aria-hidden="true"
-          className="fixed pointer-events-none rounded-[13px] border-2 border-[#F9CAA7] shadow-[0_0_0_4px_rgba(249,202,167,0.22)] tour-spotlight-ring"
+          className="fixed pointer-events-none rounded-[13px] border-2 border-stone shadow-[0_0_0_4px_rgba(249,202,167,0.22)] tour-spotlight-ring"
           style={{
             top: targetRect.top,
             left: targetRect.left,
@@ -310,7 +310,7 @@ export function OnboardingTour({
             height: targetRect.height,
           }}
         >
-          <span className="absolute -inset-1 rounded-[15px] border-2 border-[#F9CAA7]/75 tour-beacon-halo" />
+          <span className="absolute -inset-1 rounded-[15px] border-2 border-stone/75 tour-beacon-halo" />
         </div>
       )}
 
@@ -323,7 +323,7 @@ export function OnboardingTour({
         aria-describedby="onboarding-tour-body"
         tabIndex={-1}
         style={cardStyle}
-        className="fixed z-10 rounded-[20px] bg-white border border-[#E5DFD5] shadow-[0_24px_60px_rgba(17,60,54,0.22)] outline-none tour-card-glide"
+        className="fixed z-10 rounded-[20px] bg-white border border-line shadow-[0_24px_60px_rgba(31,30,29,0.22)] outline-none tour-card-glide"
       >
         {/* Directional Caret Pointer */}
         <p className="sr-only" aria-live="polite" aria-atomic="true">
@@ -333,28 +333,28 @@ export function OnboardingTour({
           <span
             aria-hidden="true"
             style={{ top: caretOffsetPx }}
-            className="absolute -left-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-b border-[#E5DFD5]"
+            className="absolute -left-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-b border-line"
           />
         )}
         {caretSide === 'right' && (
           <span
             aria-hidden="true"
             style={{ top: caretOffsetPx }}
-            className="absolute -right-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-t border-[#E5DFD5]"
+            className="absolute -right-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-t border-line"
           />
         )}
         {caretSide === 'bottom' && (
           <span
             aria-hidden="true"
             style={{ left: caretOffsetPx }}
-            className="absolute -bottom-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-b border-[#E5DFD5]"
+            className="absolute -bottom-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-b border-line"
           />
         )}
         {caretSide === 'top' && (
           <span
             aria-hidden="true"
             style={{ left: caretOffsetPx }}
-            className="absolute -top-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-t border-[#E5DFD5]"
+            className="absolute -top-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-t border-line"
           />
         )}
 
@@ -380,10 +380,10 @@ export function OnboardingTour({
                     data-press="off"
                     className={`relative h-1.5 rounded-full before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] transition-[width,background-color] duration-300 ease-out cursor-pointer ${
                       active
-                        ? 'w-7 bg-[#113C36]'
+                        ? 'w-7 bg-ink'
                         : done
-                          ? 'w-3 bg-[#113C36]/45 hover:bg-[#113C36]/70'
-                          : 'w-2 bg-[#E5DFD5] hover:bg-[#CFC6B9]'
+                          ? 'w-3 bg-ink/45 hover:bg-ink/70'
+                          : 'w-2 bg-line hover:bg-line-strong'
                     }`}
                   />
                 );
@@ -394,7 +394,7 @@ export function OnboardingTour({
               <button
                 type="button"
                 onClick={onDismiss}
-                className="px-2.5 py-1 rounded-[8px] text-xs font-sans-display font-medium text-[#615E57] hover:text-[#113C36] hover:bg-[#FAF8F5] transition-tactile cursor-pointer"
+                className="px-2.5 py-1 rounded-[8px] text-xs font-sans-display font-medium text-ink-muted hover:text-ink hover:bg-canvas transition-tactile cursor-pointer"
               >
                 {t('tour.skip')}
               </button>
@@ -402,7 +402,7 @@ export function OnboardingTour({
                 type="button"
                 onClick={onDismiss}
                 aria-label={t('tour.skip')}
-                className="p-1 rounded-[8px] text-[#615E57] hover:text-[#113C36] hover:bg-[#FAF8F5] transition-tactile cursor-pointer"
+                className="p-1 rounded-[8px] text-ink-muted hover:text-ink hover:bg-canvas transition-tactile cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -412,8 +412,8 @@ export function OnboardingTour({
           {/* Step Content (keyed for crisp animated crossfade) */}
           <div key={step.id} className="space-y-4 tour-step-content">
             {isWelcome ? (
-              <div className={`rounded-[14px] ${step.accentBg} border border-[#E5DFD5]/80 px-5 py-4 flex items-center justify-between gap-4`}>
-                <span className="text-xs font-sans-display font-semibold text-[#113C36]/80">
+              <div className={`rounded-[14px] ${step.accentBg} border border-line/80 px-5 py-4 flex items-center justify-between gap-4`}>
+                <span className="text-xs font-sans-display font-semibold text-ink/80">
                   {t('tour.stepOf', { current: stepIndex + 1, total: TOUR_STEPS.length })}
                 </span>
                 <div className="tour-illustration-float">
@@ -422,10 +422,10 @@ export function OnboardingTour({
               </div>
             ) : (
               <div className="flex items-center gap-2.5">
-                <div className={`w-9 h-9 rounded-[11px] ${step.accentBg} border border-[#E5DFD5] flex items-center justify-center text-[#113C36]`}>
+                <div className={`w-9 h-9 rounded-[11px] ${step.accentBg} border border-line flex items-center justify-center text-ink`}>
                   <StepIcon className="w-4 h-4" />
                 </div>
-                <span className="text-xs font-sans-display font-medium text-[#615E57] tabular-nums">
+                <span className="text-xs font-sans-display font-medium text-ink-muted tabular-nums">
                   {t('tour.stepOf', { current: stepIndex + 1, total: TOUR_STEPS.length })}
                 </span>
               </div>
@@ -434,11 +434,11 @@ export function OnboardingTour({
             <div className="space-y-2">
               <h2
                 id="onboarding-tour-title"
-                className="font-sans-display font-semibold text-[20px] tracking-[-0.02em] text-[#113C36] leading-snug"
+                className="font-sans-display font-semibold text-[20px] tracking-[-0.02em] text-ink leading-snug"
               >
                 {t(step.titleKey)}
               </h2>
-              <p id="onboarding-tour-body" className="text-[14px] text-[#4A5955] leading-relaxed">
+              <p id="onboarding-tour-body" className="text-[14px] text-ink-soft leading-relaxed">
                 {t(step.bodyKey)}
               </p>
             </div>
@@ -451,7 +451,7 @@ export function OnboardingTour({
                 <button
                   type="button"
                   onClick={onDismiss}
-                  className="px-4 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
+                  className="px-4 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
                 >
                   {t('tour.skip')}
                 </button>
@@ -459,7 +459,7 @@ export function OnboardingTour({
                   type="button"
                   data-tour-primary
                   onClick={handleNext}
-                  className="px-5 py-2.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
+                  className="px-5 py-2.5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
                 >
                   <span>{t('tour.startTour')}</span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -470,7 +470,7 @@ export function OnboardingTour({
                 <button
                   type="button"
                   onClick={handleBack}
-                  className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] inline-flex items-center gap-1 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
+                  className="px-3.5 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft inline-flex items-center gap-1 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>{t('tour.back')}</span>
@@ -479,7 +479,7 @@ export function OnboardingTour({
                   type="button"
                   data-tour-primary
                   onClick={handleNext}
-                  className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
+                  className="px-5 py-2 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] cursor-pointer"
                 >
                   <span>{isLastStudioStep ? t('tour.enterSampleExam') : t('tour.next')}</span>
                   <ChevronRight className="w-3.5 h-3.5" />

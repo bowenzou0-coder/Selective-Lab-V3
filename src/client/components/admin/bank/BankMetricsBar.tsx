@@ -5,6 +5,8 @@ import type { PoolHealthSummary } from '../../../../shared/bankStatus';
 import type { SectionCode } from '../../../../shared/contracts';
 import { useI18n } from '../../../i18n';
 import { Popover } from '../../ui/Popover';
+import { UsageMeter, type UsageSegment } from '../../ui/UsageMeter';
+import { SECTION_TONE } from '../../../sectionTheme';
 
 interface BankMetricsBarProps {
   poolHealth: PoolHealthSummary;
@@ -19,19 +21,7 @@ interface BankMetricsBarProps {
 
 const SECTIONS: SectionCode[] = ['READ', 'MATH', 'THINK', 'WRIT'];
 
-function Metric({ label, value, sub, tone = 'text-[#113C36]' }: { label: string; value: string | number; sub?: string; tone?: string }) {
-  return (
-    <div className="min-w-0">
-      <div className="flex items-baseline gap-1.5">
-        <span className={`font-serif-display text-[20px] font-bold leading-none tabular-nums ${tone}`}>{value}</span>
-        <span className="truncate text-xs text-[#4A5955]">{label}</span>
-      </div>
-      {sub && <div className="mt-0.5 truncate text-[11px] tabular-nums text-[#615E57]">{sub}</div>}
-    </div>
-  );
-}
-
-/** One-row pool health strip; advice, glossary and the per-section table live in a popover. */
+/** Pool summary: total in pool, one learner-status meter and quiet actions; details live in a popover. */
 export const BankMetricsBar = memo(function BankMetricsBar({
   poolHealth,
   monitoredStudentId,
@@ -43,61 +33,77 @@ export const BankMetricsBar = memo(function BankMetricsBar({
 }: BankMetricsBarProps) {
   const { t, sectionShortLabel } = useI18n();
   const catalogMode = monitoredStudentId === null;
-  const urgency =
-    poolHealth.refreshUrgency === 'refresh_needed'
-      ? 'bg-[#FDECEB] text-[#B83A28]'
-      : poolHealth.refreshUrgency === 'top_up_soon'
-        ? 'bg-[#FDF0E2] text-[#A35116]'
-        : 'bg-[#E5F0EA] text-[#113C36]';
+  const lowStock = !catalogMode && poolHealth.refreshUrgency === 'refresh_needed';
+
+  const segments: UsageSegment[] = catalogMode
+    ? SECTIONS.map((sec) => ({
+        key: sec,
+        value: poolHealth.bySectionLive[sec].live,
+        swatch: SECTION_TONE[sec].fill,
+        label: sectionShortLabel(sec),
+        display: String(poolHealth.bySectionLive[sec].live),
+      }))
+    : [
+        {
+          key: 'repair',
+          value: poolHealth.needsRepairLiveCount,
+          swatch: 'bg-repair',
+          label: t('completion.needs_repair'),
+          display: String(poolHealth.needsRepairLiveCount),
+        },
+        {
+          key: 'mastered',
+          value: poolHealth.doneLiveCount,
+          swatch: 'bg-mastered',
+          label: t('completion.done'),
+          display: String(poolHealth.doneLiveCount),
+        },
+        {
+          key: 'practised',
+          value: poolHealth.inReviewLiveCount,
+          swatch: 'bg-seen',
+          label: t('completion.in_review'),
+          display: String(poolHealth.inReviewLiveCount),
+        },
+      ];
 
   return (
     <section
       aria-label={t('bank.poolHealthTitle')}
-      className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[14px] border border-[#E5DFD5] bg-[#FAF8F5] px-4 py-3"
+      className="rounded-[20px] border border-line bg-white px-5 py-5 sm:px-6"
     >
-      <Metric
-        label={t('bank.cardInPool')}
-        value={poolHealth.liveCount}
-        sub={poolHealth.holdoutCount > 0 ? t('bank.cardHoldoutSub', { count: poolHealth.holdoutCount }) : undefined}
-      />
-      {!catalogMode && (
-        <>
-          <Metric
-            label={t('bank.cardUnseen')}
-            value={poolHealth.unseenLiveCount}
-            sub={`${poolHealth.unseenLivePercent}%`}
-          />
-          <Metric
-            label={t('bank.cardDone')}
-            value={poolHealth.doneLiveCount}
-            tone="text-[#1F7A4C]"
-            sub={t('bank.cardReviewRepairSub', {
-              review: poolHealth.inReviewLiveCount,
-              repair: poolHealth.needsRepairLiveCount,
-            })}
-          />
-        </>
-      )}
-      <Metric label={t('bank.cardPaused')} value={poolHealth.pausedCount} tone="text-[#A35116]" />
-      <Metric label={t('bank.cardArchived')} value={poolHealth.archivedCount} tone="text-[#615E57]" />
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-serif-display text-[40px] font-normal leading-[44px] tracking-[-0.01em] tabular-nums text-ink">
+              {poolHealth.liveCount}
+            </span>
+            <span className="text-[15px] text-ink-soft">{t('bank.cardInPool')}</span>
+          </div>
+          <p className={`mt-1 text-[13px] tabular-nums ${lowStock ? 'font-medium text-ink-soft' : 'text-ink-muted'}`}>
+            {catalogMode
+              ? t('bank.catalogInventoryBadge', { count: poolHealth.liveCount })
+              : t('bank.unseenRunwayBadge', {
+                  pct: poolHealth.unseenLivePercent,
+                  days: poolHealth.estimatedRunwayDays,
+                })}
+            {poolHealth.holdoutCount > 0 && (
+              <span className="ml-2 text-ink-muted font-normal">
+                {t('bank.cardHoldoutSub', { count: poolHealth.holdoutCount })}
+              </span>
+            )}
+          </p>
+        </div>
 
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium tabular-nums ${urgency}`}>
-          {catalogMode
-            ? t('bank.catalogInventoryBadge', { count: poolHealth.liveCount })
-            : t('bank.unseenRunwayBadge', {
-                pct: poolHealth.unseenLivePercent,
-                days: poolHealth.estimatedRunwayDays,
-              })}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
         {canArchiveMastered && masteredCount > 0 && (
           <button
             type="button"
             disabled={archiving}
             onClick={onArchiveMastered}
-            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#CFC6B9] bg-white px-3 py-1.5 font-sans-display text-xs font-semibold text-[#113C36] transition-[background-color,color,transform,translate,scale] duration-150 hover:bg-[#113C36] hover:text-white active:scale-[0.97] disabled:opacity-50"
+            className="inline-flex h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line-strong bg-white px-4 font-sans-display text-[14px] font-semibold text-ink transition-[background-color,color,transform,translate,scale] duration-150 hover:bg-canvas active:scale-[0.97] disabled:opacity-50"
           >
-            <Archive className="h-3.5 w-3.5 shrink-0" />
+            <Archive className="h-4 w-4 shrink-0" />
             <span>{t('bank.archiveMasteredBtn', { count: masteredCount })}</span>
           </button>
         )}
@@ -109,18 +115,18 @@ export const BankMetricsBar = memo(function BankMetricsBar({
             <button
               type="button"
               {...props}
-              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#E5DFD5] bg-white px-3 py-1.5 font-sans-display text-xs font-semibold text-[#4A5955] transition-[background-color,color] duration-150 hover:bg-[#F3EFE8] hover:text-[#113C36]"
+              className="inline-flex h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line-strong bg-white px-4 font-sans-display text-[14px] font-semibold text-ink transition-[background-color,color] duration-150 hover:bg-canvas"
             >
-              <Info className="h-3.5 w-3.5 shrink-0" />
+              <Info className="h-4 w-4 shrink-0" />
               <span>{t('bank.metricsDetails')}</span>
             </button>
           )}
         >
-          <p className="text-xs leading-relaxed text-[#4A5955]">
+          <p className="text-xs leading-relaxed text-ink-soft">
             {catalogMode ? t('bank.catalogModeAdvice', { total: poolHealth.liveCount }) : poolHealth.refreshAdvice}
           </p>
           {monitoredLearner && !catalogMode && (
-            <p className="text-xs font-medium text-[#113C36]">
+            <p className="text-xs font-medium text-ink">
               {t('bank.learnerRunwayBadge', {
                 name: monitoredLearner.displayName || monitoredLearner.email || monitoredLearner.uid,
                 pct: poolHealth.unseenLivePercent,
@@ -129,18 +135,18 @@ export const BankMetricsBar = memo(function BankMetricsBar({
             </p>
           )}
           <table className="w-full text-left text-xs">
-            <caption className="pb-1.5 text-left font-sans-display font-semibold text-[#113C36]">
+            <caption className="pb-1.5 text-left font-sans-display font-semibold text-ink">
               {t('bank.bySectionTitle')}
             </caption>
-            <tbody className="divide-y divide-[#F2EDE4]">
+            <tbody className="divide-y divide-shell">
               {SECTIONS.map((sec) => {
                 const row = poolHealth.bySectionLive[sec];
                 return (
                   <tr key={sec}>
-                    <th scope="row" className="py-1.5 font-medium text-[#4A5955]">
+                    <th scope="row" className="py-1.5 font-medium text-ink-soft">
                       {sectionShortLabel(sec)}
                     </th>
-                    <td className="py-1.5 text-right tabular-nums text-[#113C36]">
+                    <td className="py-1.5 text-right tabular-nums text-ink">
                       {catalogMode ? row.live : `${row.live} / ${row.unseen} / ${row.done}`}
                     </td>
                   </tr>
@@ -148,18 +154,45 @@ export const BankMetricsBar = memo(function BankMetricsBar({
               })}
             </tbody>
           </table>
-          <div className="space-y-3 border-t border-[#E5DFD5] pt-3 text-xs leading-relaxed text-[#4A5955]">
+          <div className="space-y-3 border-t border-line pt-3 text-xs leading-relaxed text-ink-soft">
             <div>
-              <div className="font-sans-display font-semibold text-[#113C36]">{t('bank.holdoutGlossaryTitle')}</div>
+              <div className="font-sans-display font-semibold text-ink">{t('bank.holdoutGlossaryTitle')}</div>
               <p>{t('bank.holdoutGlossaryBody')}</p>
             </div>
             <div>
-              <div className="font-sans-display font-semibold text-[#113C36]">{t('bank.repairGlossaryTitle')}</div>
+              <div className="font-sans-display font-semibold text-ink">{t('bank.repairGlossaryTitle')}</div>
               <p>{t('bank.repairGlossaryBody')}</p>
             </div>
           </div>
         </Popover>
+        </div>
       </div>
+
+      <UsageMeter
+        className="mt-5"
+        height={12}
+        ariaLabel={t('bank.poolHealthTitle')}
+        segments={segments}
+        total={poolHealth.liveCount}
+        remainder={
+          catalogMode
+            ? undefined
+            : {
+                label: t('completion.unseen'),
+                display: String(poolHealth.unseenLiveCount),
+                value: poolHealth.unseenLiveCount,
+              }
+        }
+      />
+      {(poolHealth.pausedCount > 0 || poolHealth.archivedCount > 0) && (
+        <p className="mt-2 text-[13px] tabular-nums text-ink-muted">
+          {t('bank.cardPaused')} {poolHealth.pausedCount}
+          <span className="mx-2 text-line-strong" aria-hidden>
+            /
+          </span>
+          {t('bank.cardArchived')} {poolHealth.archivedCount}
+        </p>
+      )}
     </section>
   );
 });

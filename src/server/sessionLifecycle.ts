@@ -301,6 +301,24 @@ export function computeStreakWithShield(
   };
 }
 
+/**
+ * Last seven Australia/Sydney calendar days, oldest first, true when the learner finished a
+ * non-sandbox session that day. Feeds the Home streak bars from real activity.
+ */
+export function computeWeekActivity(
+  sessions: readonly Pick<SessionRecord, 'status' | 'isSandbox' | 'completedAt'>[],
+  nowIso?: string
+): boolean[] {
+  const completedDays = new Set<string>();
+  for (const s of sessions) {
+    if (s.status === 'submitted' && !s.isSandbox && s.completedAt) {
+      completedDays.add(getSydneyDateString(s.completedAt));
+    }
+  }
+  const todayKey = getSydneyDateString(nowIso ?? new Date());
+  return Array.from({ length: 7 }, (_, i) => completedDays.has(shiftDateString(todayKey, i - 6)));
+}
+
 export function computeSessionStreak(
   sessions: readonly Pick<SessionRecord, 'status' | 'isSandbox' | 'completedAt'>[]
 ): number {

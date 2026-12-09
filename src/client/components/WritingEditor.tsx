@@ -29,16 +29,16 @@ interface WritingEditorProps {
 
 const RANGE_FILL: Record<WordRangeState, string> = {
   empty: 'bg-transparent',
-  building: 'bg-[#8FB3A3]',
-  in_target: 'bg-[#1D6346]',
-  over: 'bg-[#F29A63]',
+  building: 'bg-seen',
+  in_target: 'bg-mastered-text',
+  over: 'bg-ink',
 };
 
 const RANGE_TEXT: Record<WordRangeState, string> = {
-  empty: 'text-[#615E57]',
-  building: 'text-[#4A5955]',
-  in_target: 'text-[#1D6346]',
-  over: 'text-[#A35116]',
+  empty: 'text-ink-muted',
+  building: 'text-ink-soft',
+  in_target: 'text-mastered-text',
+  over: 'text-ink',
 };
 
 /** Thin bar against the prompt's word range: the shaded band is the target, the fill is the draft. */
@@ -62,11 +62,11 @@ function WordRangeMeter({ wordCount, range }: { wordCount: number; range: WordRa
         aria-valuemax={range.max}
         aria-valuenow={Math.min(wordCount, range.max)}
         aria-valuetext={`${wordCount} ${t('writ.words')}. ${label}`}
-        className="relative h-1.5 w-full overflow-hidden rounded-full bg-[#ECE8E1]"
+        className="relative h-1.5 w-full overflow-hidden rounded-full bg-stone"
       >
         <div
           aria-hidden
-          className="absolute inset-y-0 bg-[#D4E4DC]"
+          className="absolute inset-y-0 bg-stone"
           style={{ left: `${p.minPct}%`, width: `${Math.max(0, p.maxPct - p.minPct)}%` }}
         />
         <div
@@ -76,9 +76,9 @@ function WordRangeMeter({ wordCount, range }: { wordCount: number; range: WordRa
         />
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs tabular-nums">
-        <span className="text-[#4A5955]">
-          <strong className="font-semibold text-[#113C36]">{wordCount}</strong> {t('writ.words')}{' '}
-          <span className="text-[#615E57]">{t('writ.targetRange', { min: range.min, max: range.max })}</span>
+        <span className="text-ink-soft">
+          <strong className="font-semibold text-ink">{wordCount}</strong> {t('writ.words')}{' '}
+          <span className="text-ink-muted">{t('writ.targetRange', { min: range.min, max: range.max })}</span>
         </span>
         <span className={RANGE_TEXT[p.state]}>{label}</span>
       </div>
@@ -87,9 +87,9 @@ function WordRangeMeter({ wordCount, range }: { wordCount: number; range: WordRa
 }
 
 const PACE_DOT: Record<PacingTone, string> = {
-  steady: 'bg-[#1D6346]',
-  ahead: 'bg-[#1D6346]',
-  building: 'bg-[#B9B2A6]',
+  steady: 'bg-mastered-text',
+  ahead: 'bg-mastered-text',
+  building: 'bg-seen',
 };
 
 /** Calm pacing read; re-renders every 15 s of exam time, not every tick. */
@@ -117,9 +117,9 @@ const PacingNote = memo(function PacingNote({
       pace.tone === 'ahead' ? t('writ.paceAhead') : pace.tone === 'building' ? t('writ.paceBuilding') : t('writ.paceSteady'),
     reviewing: t('writ.paceReviewing'),
   };
-  const dot = pace.phase === 'planning' ? 'bg-[#4A5955]' : pace.phase === 'reviewing' ? 'bg-[#E9A56F]' : PACE_DOT[pace.tone];
+  const dot = pace.phase === 'planning' ? 'bg-ink-soft' : pace.phase === 'reviewing' ? 'bg-line-strong' : PACE_DOT[pace.tone];
   return (
-    <span className="inline-flex items-center gap-1.5 text-[#4A5955]" aria-label={`${t('writ.paceAria')}: ${labelByPhase[pace.phase]}`}>
+    <span className="inline-flex items-center gap-1.5 text-ink-soft" aria-label={`${t('writ.paceAria')}: ${labelByPhase[pace.phase]}`}>
       <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       <span aria-hidden>{labelByPhase[pace.phase]}</span>
     </span>
@@ -141,19 +141,19 @@ export const WritingStimulusPane = memo(function WritingStimulusPane({
 
   return (
     <div className="space-y-5 max-w-[65ch]">
-      <div className="pb-3.5 border-b border-[#E5DFD5]">
-        <h2 className="font-serif-display font-bold text-[22px] tracking-[-0.015em] text-[#113C36]">
+      <div className="pb-3.5 border-b border-line">
+        <h2 className="font-serif-display font-normal text-[22px] tracking-[-0.015em] text-ink">
           {stim?.title || t('writ.defaultTitle')}
         </h2>
         {spec && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-[#4A5955] font-medium capitalize">
+            <span className="px-2.5 py-0.5 rounded-full bg-shell text-ink-soft font-medium capitalize">
               {spec.genre.replace(/_/g, ' ')}
             </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-[#4A5955]">
+            <span className="px-2.5 py-0.5 rounded-full bg-shell text-ink-soft">
               {t('writ.audience', { audience: spec.audience })}
             </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-[#4A5955]">
+            <span className="px-2.5 py-0.5 rounded-full bg-shell text-ink-soft">
               {t('writ.purpose', { purpose: spec.purpose })}
             </span>
           </div>
@@ -165,11 +165,11 @@ export const WritingStimulusPane = memo(function WritingStimulusPane({
       )}
 
       {spec?.bulletSuggestions && spec.bulletSuggestions.length > 0 && (
-        <div className="p-4 rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] space-y-2">
-          <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
+        <div className="p-4 rounded-[12px] bg-canvas border border-line space-y-2">
+          <div className="text-xs font-sans-display font-semibold text-ink-soft">
             {t('writ.ideasToConsider')}
           </div>
-          <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#113C36]">
+          <ul className="list-disc pl-5 space-y-1.5 text-sm text-ink">
             {spec.bulletSuggestions.map((b, i) => (
               <li key={i}>{b}</li>
             ))}
@@ -178,11 +178,11 @@ export const WritingStimulusPane = memo(function WritingStimulusPane({
       )}
 
       {spec?.mandatoryOpeningLine && (
-        <div className="p-4 rounded-[12px] bg-[#FDF1E7] border border-[#EAB690]/70 space-y-1.5">
-          <div className="text-xs font-sans-display font-semibold text-[#113C36]">
+        <div className="p-4 rounded-[12px] bg-shell border border-line-strong/70 space-y-1.5">
+          <div className="text-xs font-sans-display font-semibold text-ink">
             {t('writ.requiredOpeningLine')}
           </div>
-          <p className="font-serif-text text-[16px] text-[#113C36] italic leading-relaxed">
+          <p className="font-serif-text text-[16px] text-ink italic leading-relaxed">
             &ldquo;{spec.mandatoryOpeningLine}&rdquo;
           </p>
         </div>
@@ -217,15 +217,15 @@ export function WritingAnswerPane({
   return (
     <div className="space-y-4">
       {/* Collapsible Scratchpad Plan */}
-      <div className="border border-[#E5DFD5] rounded-[12px] bg-[#F3EFE8]/70">
+      <div className="border border-line rounded-[12px] bg-shell/70">
         <button
           type="button"
           onClick={() => setPlanOpen((v) => !v)}
           aria-expanded={planOpen}
-          className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-sans-display font-semibold text-[#113C36] cursor-pointer"
+          className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-sans-display font-semibold text-ink cursor-pointer"
         >
           <span>{t('writ.scratchpadTitle')}</span>
-          {planOpen ? <ChevronDown className="w-4 h-4 text-[#4A5955]" /> : <ChevronRight className="w-4 h-4 text-[#4A5955]" />}
+          {planOpen ? <ChevronDown className="w-4 h-4 text-ink-soft" /> : <ChevronRight className="w-4 h-4 text-ink-soft" />}
         </button>
         {planOpen && (
           <div className="px-4 pb-3.5">
@@ -236,17 +236,17 @@ export function WritingAnswerPane({
               value={planNotes}
               onChange={(e) => onChangePlan(e.target.value)}
               placeholder={t('writ.scratchpadPlaceholder')}
-              className="w-full p-3 rounded-[10px] border border-[#E5DFD5] bg-white text-sm text-[#113C36] focus:outline-none focus:border-[#113C36]"
+              className="w-full p-3 rounded-[10px] border border-line bg-white text-sm text-ink focus:outline-none focus:border-ink"
             />
           </div>
         )}
       </div>
 
       {/* Quiet status bar: word range, paragraphs, pacing and the required opening line */}
-      <div className="space-y-2.5 rounded-[12px] border border-[#E5DFD5] bg-white px-4 py-3">
+      <div className="space-y-2.5 rounded-[12px] border border-line bg-white px-4 py-3">
         <WordRangeMeter wordCount={metrics.wordCount} range={range} />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums text-[#4A5955]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums text-ink-soft">
             <span>
               {metrics.paragraphCount} {metrics.paragraphCount === 1 ? t('writ.paragraph') : t('writ.paragraphs')}
             </span>
@@ -263,7 +263,7 @@ export function WritingAnswerPane({
           {spec.mandatoryOpeningLine && (
             <div
               className={`inline-flex items-center gap-1.5 font-medium ${
-                metrics.matchedMandatoryStarter ? 'text-[#1D6346]' : 'text-[#A35116]'
+                metrics.matchedMandatoryStarter ? 'text-mastered-text' : 'text-ink'
               }`}
             >
               {metrics.matchedMandatoryStarter ? (
@@ -296,7 +296,7 @@ export function WritingAnswerPane({
           value={responseText}
           onChange={(e) => onChangeResponse(e.target.value)}
           placeholder={t('writ.responsePlaceholder')}
-          className="w-full p-5 rounded-[12px] border border-[#CFC6B9] bg-white font-serif-text text-[16px] leading-[1.7] text-[#113C36] focus:outline-none focus:border-[#113C36]"
+          className="w-full p-5 rounded-[12px] border border-line-strong bg-white font-serif-text text-[16px] leading-[1.7] text-ink focus:outline-none focus:border-ink"
         />
       </div>
     </div>

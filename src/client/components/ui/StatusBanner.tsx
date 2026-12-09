@@ -13,9 +13,9 @@ export interface StatusBannerProps {
 }
 
 const TONE_CLASS: Record<NonNullable<StatusBannerProps['tone']>, string> = {
-  error: 'bg-[var(--status-error-bg)] border-[#B42318]/25 text-[var(--status-error)]',
-  success: 'bg-[#E5F0EA] border-[#C5DDD1] text-[#113C36]',
-  warning: 'bg-[#FDF0E2] border-[#A35116]/25 text-[#A35116]',
+  error: 'bg-[var(--status-error-bg)] border-repair-text/25 text-[var(--status-error)]',
+  success: 'bg-select border-line text-ink',
+  warning: 'bg-shell border-line-strong text-ink',
 };
 
 /**

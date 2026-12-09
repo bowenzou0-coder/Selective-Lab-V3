@@ -13,9 +13,26 @@ export const GEMINI_DECISION_MODEL = 'gemini-decision-1';
 export const GEMINI_WRITING_MODEL = 'gemini-3.5-flash-lite';
 export const GEMINI_WRITING_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
+/** Similar-question practice: one call per set keeps us inside free-tier 5 RPM / 25 RPD limits. */
+export const GEMINI_PRACTICE_GEN_MODEL = 'gemini-4-hydrogen';
+export const GEMINI_PRACTICE_GEN_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+
 export function getGeminiWritingModel(): string {
   const configured = (process.env.GEMINI_WRITING_MODEL || '').trim();
   return configured || GEMINI_WRITING_MODEL;
+}
+
+export function getGeminiPracticeGenModel(): string {
+  const configured = (process.env.GEMINI_PRACTICE_GEN_MODEL || '').trim();
+  return configured || GEMINI_PRACTICE_GEN_MODEL;
+}
+
+export function getGeminiPracticeGenFallbackModel(): string | null {
+  const configured = (process.env.GEMINI_PRACTICE_GEN_FALLBACK_MODEL || '').trim();
+  if (configured.toLowerCase() === 'none' || configured.toLowerCase() === 'false') {
+    return null;
+  }
+  return configured || GEMINI_PRACTICE_GEN_FALLBACK_MODEL;
 }
 
 export function getGeminiWritingFallbackModel(): string | null {
@@ -108,6 +125,17 @@ export function normalizeGeminiError(err: unknown, modelId?: string): GeminiServ
     return new GeminiServiceError(
       502,
       `Configured Gemini model (${modelLabel}) returned NOT_FOUND (404). Verify model ID and @google/genai configuration.`
+    );
+  }
+  if (
+    rawMessage.includes('UNAVAILABLE') ||
+    /high demand|overloaded|temporarily unavailable/i.test(rawMessage) ||
+    statusFromErr === 503
+  ) {
+    const modelLabel = modelId || GEMINI_PRACTICE_GEN_MODEL;
+    return new GeminiServiceError(
+      503,
+      `Gemini model (${modelLabel}) is temporarily experiencing high demand. Please try again in a moment.`
     );
   }
   if ((err as { name?: string })?.name === 'AbortError' || rawMessage.toLowerCase().includes('abort')) {

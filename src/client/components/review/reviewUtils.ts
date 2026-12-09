@@ -24,11 +24,11 @@ export function scoreToBand(score: number, maxMarks = 3): WritingBandLetter {
 }
 
 export function bandBadgeClass(band: WritingBandLetter): string {
-  if (band === 'A') return 'bg-[#E5F3EC] text-[#1D6346] border-[#1D6346]/30';
-  if (band === 'B') return 'bg-[#E5F0EA] text-[#113C36] border-[#113C36]/25';
-  if (band === 'C') return 'bg-[#F3EFE8] text-[#113C36] border-[#CFC6B9]';
-  if (band === 'D') return 'bg-[#FDF0E2] text-[#A35116] border-[#A35116]/30';
-  return 'bg-[#FDECEB] text-[#B42318] border-[#B42318]/30';
+  if (band === 'A') return 'bg-mastered-bg text-mastered-text border-mastered/30';
+  if (band === 'B') return 'bg-select text-ink border-ink/25';
+  if (band === 'C') return 'bg-shell text-ink border-line-strong';
+  if (band === 'D') return 'bg-shell text-ink border-line-strong';
+  return 'bg-repair-bg text-repair-text border-repair-text/30';
 }
 
 export function scrollAttrIntoView(attrName: string, id: string): void {

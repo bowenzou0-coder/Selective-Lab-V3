@@ -74,7 +74,7 @@ function renderStudentHighlights(text: string, highlights: string[]): ReactNode 
   const segments = text.split(regex);
   return segments.map((seg, i) =>
     active.some((h) => h.toLowerCase() === seg.toLowerCase()) ? (
-      <mark key={i} className="bg-[#FDE8D7] text-[#113C36] px-0.5 rounded-sm">
+      <mark key={i} className="bg-stone text-ink px-0.5 rounded-sm">
         {seg}
       </mark>
     ) : (
@@ -110,9 +110,9 @@ function renderTextWithHighlightsAndEvidence(
       {before && renderStudentHighlights(before, highlights)}
       <mark
         data-evidence-ref={ev.refId}
-        className="bg-sky-100 text-[var(--text-primary)] px-1 py-0.5 rounded-sm border-b-2 border-sky-600 font-medium"
+        className="bg-stone text-[var(--text-primary)] px-1 py-0.5 rounded-sm border-b-2 border-ink font-medium"
       >
-        <span className="inline-block mr-1 px-1 py-0 text-[10px] font-mono font-bold bg-sky-600 text-white rounded">
+        <span className="inline-block mr-1 px-1 py-0 text-[10px] font-mono font-bold bg-ink text-white rounded">
           [{ev.refId}]
         </span>
         {cited}
@@ -379,14 +379,14 @@ export const ReadingStimulusPane = memo(function ReadingStimulusPane({
 
   return (
     <div ref={containerRef} className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[#E5DFD5]">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-line">
+        <div className="min-w-0">
           {stim.title && (
-            <h2 className="font-serif-display font-bold text-[22px] tracking-[-0.015em] text-[#113C36] leading-snug">
+            <h2 className="font-serif-display font-normal text-[26px] leading-8 xl:text-[30px] xl:leading-[38px] tracking-[-0.01em] text-ink text-balance">
               {stim.title}
             </h2>
           )}
-          <div className="text-xs text-[#615E57] capitalize mt-0.5">
+          <div className="text-[13px] text-ink-muted capitalize mt-1">
             {stim.genreOrTextType.replace(/_/g, ' ')}
           </div>
         </div>
@@ -396,16 +396,16 @@ export const ReadingStimulusPane = memo(function ReadingStimulusPane({
               type="button"
               onClick={handleHighlightSelection}
               title={t('read.highlightTitle')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer whitespace-nowrap"
+              className="inline-flex h-11 items-center gap-1.5 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[13px] font-medium text-ink-soft hover:text-ink cursor-pointer whitespace-nowrap transition-tactile"
             >
-              <Highlighter className="w-3.5 h-3.5" />
+              <Highlighter className="w-4 h-4" />
               <span>{t('read.highlight')}</span>
             </button>
             {highlights.length > 0 && (
               <button
                 type="button"
                 onClick={onClearHighlights}
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-[var(--radius-sm)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+                className="inline-flex h-11 items-center gap-1 px-2 rounded-[10px] text-[13px] text-ink-muted hover:text-ink cursor-pointer whitespace-nowrap"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>{t('read.clearCount', { count: highlights.length })}</span>
@@ -416,9 +416,9 @@ export const ReadingStimulusPane = memo(function ReadingStimulusPane({
       </div>
 
       {activeEvidenceRef && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-sm)] bg-sky-50 border border-sky-200 text-xs text-sky-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-sm)] bg-shell border border-line text-[13px] text-ink">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-3.5 h-3.5 text-sky-700 shrink-0" />
+            <BookOpen className="w-3.5 h-3.5 text-ink-soft shrink-0" />
             <span>
               {t('read.viewingCitation')} <strong>[{activeEvidenceRef.refId}]</strong>
               {activeEvidenceRef.extractLabel
@@ -429,11 +429,11 @@ export const ReadingStimulusPane = memo(function ReadingStimulusPane({
           {highlights.length > 0 && (
             <div className="flex items-center gap-3 text-[11px]">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#FDE8D7] border border-[#EAB690] inline-block" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-stone border border-line-strong inline-block" />
                 {t('read.yourHighlight')}
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-xs bg-sky-100 border border-sky-600 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-stone border border-ink inline-block" />
                 {t('read.evidenceCitation')}
               </span>
             </div>
@@ -442,11 +442,11 @@ export const ReadingStimulusPane = memo(function ReadingStimulusPane({
       )}
 
       {showFallbackQuoteBanner && activeEvidenceRef?.quote && (
-        <div className="p-3 rounded-[var(--radius-sm)] bg-sky-50 border border-sky-300 text-xs text-sky-950 space-y-1">
+        <div className="p-3 rounded-[var(--radius-sm)] bg-shell border border-line text-[13px] text-ink space-y-1">
           <div className="font-semibold">
             {t('read.evidenceQuoteLabel', { id: activeEvidenceRef.refId })}
           </div>
-          <blockquote className="italic border-l-2 border-sky-500 pl-2.5">
+          <blockquote className="italic border-l-2 border-ink pl-2.5">
             &ldquo;{activeEvidenceRef.quote}&rdquo;
           </blockquote>
         </div>
@@ -468,7 +468,7 @@ export const ReadingStimulusPane = memo(function ReadingStimulusPane({
               ariaLabel={t('read.allExtracts')}
               tone="paper"
               className="bg-[var(--bg-surface)] border-transparent"
-              segmentClassName="px-3 py-1"
+              segmentClassName="px-3 min-h-11"
               value={extractTab}
               onChange={setExtractTab}
               options={[
@@ -505,9 +505,9 @@ export const ReadingStimulusPane = memo(function ReadingStimulusPane({
                           <mark
                             key={i}
                             data-evidence-ref={activeEvidenceRef!.refId}
-                            className="bg-sky-100 text-[var(--text-primary)] px-1 py-0.5 rounded-sm border-b-2 border-sky-600 font-medium"
+                            className="bg-stone text-[var(--text-primary)] px-1 py-0.5 rounded-sm border-b-2 border-ink font-medium"
                           >
-                            <span className="inline-block mr-1 px-1 py-0 text-[10px] font-mono font-bold bg-sky-600 text-white rounded">
+                            <span className="inline-block mr-1 px-1 py-0 text-[10px] font-mono font-bold bg-ink text-white rounded">
                               [{activeEvidenceRef!.refId}]
                             </span>
                             {seg.text}
@@ -584,10 +584,10 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
           return (
             <div
               key={part.partId}
-              className={`p-4 rounded-[var(--radius-md)] border bg-[var(--bg-canvas)] space-y-2.5 transition-colors ${
+              className={`p-4 rounded-[12px] border bg-white space-y-2.5 transition-colors ${
                 isActivePart
-                  ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/20'
-                  : 'border-[var(--border-hairline)]'
+                  ? 'border-ink shadow-[inset_0_0_0_1px_var(--text-primary)]'
+                  : 'border-line'
               }`}
             >
               <div className="flex items-center justify-between">
@@ -597,7 +597,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                     e.stopPropagation();
                     onSelectGapIndex(idx);
                   }}
-                  className="text-xs font-bold text-[var(--text-primary)] tabular-nums cursor-pointer hover:text-[var(--accent-primary)]"
+                  className="min-h-8 text-[14px] font-semibold text-ink tabular-nums cursor-pointer hover:underline underline-offset-2"
                 >
                   {t('read.gapLabel', { num: idx + 1 })}
                 </button>
@@ -609,7 +609,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                       onSelectGapIndex(idx);
                       onSelectAnswer(part.partId, null);
                     }}
-                    className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="min-h-8 px-1 text-[13px] text-ink-muted hover:text-ink cursor-pointer"
                   >
                     {t('read.clear')}
                   </button>
@@ -629,7 +629,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                         onSelectGapIndex(idx);
                         if (!readOnly) onSelectAnswer(part.partId, selected ? null : opt.key);
                       }}
-                      className={`px-3 py-2 rounded-[var(--radius-sm)] border text-left text-sm flex items-center justify-between gap-2 transition-colors ${
+                      className={`min-h-11 px-3 py-2 rounded-[10px] border text-left text-[15px] flex items-center justify-between gap-2 transition-colors ${
                         readOnly ? 'cursor-pointer' : 'cursor-pointer'
                       } ${
                         readOnly && isCorrect
@@ -637,16 +637,17 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                           : isWrongSelected
                             ? 'border-[var(--status-error)] bg-[var(--status-error-bg)] font-semibold text-[var(--text-primary)]'
                             : selected
-                              ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] font-semibold text-[var(--text-primary)]'
-                              : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                              ? 'border-ink bg-white shadow-[inset_0_0_0_1px_var(--text-primary)] font-semibold text-ink'
+                              : 'border-line-strong bg-white hover:bg-canvas text-ink'
                       }`}
                     >
                       <span className="flex items-baseline gap-2 min-w-0">
-                        <span className="font-sans-display font-semibold text-xs text-[#615E57] shrink-0">{opt.key}</span>
+                        <span className="font-sans-display font-semibold text-xs text-ink-muted shrink-0">{opt.key}</span>
                         <span className="min-w-0 break-words">{opt.text}</span>
                       </span>
                       {readOnly && isCorrect && (
-                        <span className="text-[10px] font-bold text-[var(--status-success)] shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-mastered-text shrink-0">
+                          <Check aria-hidden="true" className="w-3.5 h-3.5" />
                           {t('read.keyBadge')}
                         </span>
                       )}
@@ -709,12 +710,12 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                 key={p.partId}
                 type="button"
                 onClick={() => onSelectGapIndex(idx)}
-                className={`px-3 py-1.5 rounded-[var(--radius-sm)] border text-xs font-semibold tabular-nums cursor-pointer transition-tactile ${
+                className={`min-h-11 px-3.5 rounded-[10px] border text-[14px] font-semibold tabular-nums cursor-pointer transition-tactile ${
                   isCurrent
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                    ? 'border-ink bg-ink text-white'
                     : val
-                      ? 'border-[var(--status-success)] bg-[var(--status-success-bg)] text-[var(--status-success)]'
-                      : 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                      ? 'border-seen bg-seen/35 text-ink'
+                      : 'border-line-strong bg-white text-ink hover:bg-canvas'
                 }`}
               >
                 {t('read.gapLabel', { num: idx + 1 })}
@@ -733,14 +734,14 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
             return (
               <div
                 key={ex.label}
-                className={`p-3.5 rounded-[var(--radius-md)] border transition-colors ${
+                className={`p-4 rounded-[12px] border transition-colors ${
                   readOnly && correctGapNum
-                    ? 'border-[var(--status-success)] bg-[var(--status-success-bg)]/50'
+                    ? 'border-mastered-text bg-mastered-bg'
                     : isAssignedToCurrent
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                      ? 'border-ink bg-white shadow-[inset_0_0_0_1px_var(--text-primary)]'
                       : assignedGapNum
-                        ? 'border-[var(--border-strong)] bg-[var(--bg-surface)] opacity-85'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]'
+                        ? 'border-line bg-canvas'
+                        : 'border-line-strong bg-white'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -756,10 +757,10 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                     <button
                       type="button"
                       onClick={() => assignExtractToActiveGap(ex.label)}
-                      className={`px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap ${
+                      className={`min-h-11 px-3.5 rounded-[10px] text-[14px] font-semibold shrink-0 cursor-pointer whitespace-nowrap transition-tactile ${
                         isAssignedToCurrent
-                          ? 'bg-[var(--text-primary)] text-white'
-                          : 'border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
+                          ? 'bg-ink text-white hover:bg-ink-hover'
+                          : 'border border-line-strong bg-white hover:bg-canvas text-ink'
                       }`}
                     >
                       {isAssignedToCurrent
@@ -792,10 +793,10 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
           return (
             <div
               key={part.partId}
-              className={`p-3.5 rounded-[var(--radius-md)] border bg-[var(--bg-elevated)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+              className={`p-4 rounded-[12px] border bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
                 isActivePart
-                  ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/20'
-                  : 'border-[var(--border-hairline)]'
+                  ? 'border-ink shadow-[inset_0_0_0_1px_var(--text-primary)]'
+                  : 'border-line'
               }`}
             >
               <button
@@ -806,7 +807,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                 }}
                 className="text-sm text-[var(--text-primary)] text-left whitespace-pre-line cursor-pointer"
               >
-                <span className="font-sans-display font-semibold text-xs text-[#615E57] mr-2 tabular-nums">
+                <span className="font-sans-display font-semibold text-xs text-ink-muted mr-2 tabular-nums">
                   {idx + 1}.
                 </span>
                 {part.promptText}
@@ -826,14 +827,14 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                         onSelectGapIndex(idx);
                         if (!readOnly) onSelectAnswer(part.partId, selected ? null : k);
                       }}
-                      className={`w-9 h-9 rounded-[var(--radius-sm)] border text-xs font-bold transition-tactile cursor-pointer ${
+                      className={`w-11 h-11 rounded-[10px] border text-[14px] font-semibold transition-tactile cursor-pointer ${
                         readOnly && isCorrect
-                          ? 'border-[var(--status-success)] bg-[var(--status-success)] text-white'
+                          ? 'border-mastered-text bg-mastered-text text-white'
                           : isWrongSelected
-                            ? 'border-[var(--status-error)] bg-[var(--status-error)] text-white'
+                            ? 'border-repair-text bg-repair-text text-white'
                             : selected
-                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                              : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                              ? 'border-ink bg-ink text-white'
+                              : 'border-line-strong bg-white hover:bg-canvas text-ink'
                       }`}
                     >
                       {k}
@@ -877,50 +878,44 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                   disabled={readOnly}
                   onClick={() => !readOnly && onSelectAnswer(part.partId, isSelected ? null : opt.key)}
                   aria-label={`Option ${opt.key}${opt.text ? `: ${opt.text}` : ''}`}
-                  className={`w-full h-full text-left p-2.5 rounded-[var(--radius-md)] border transition-colors flex flex-col gap-2 ${
+                  className={`w-full h-full text-left p-3 rounded-[12px] border transition-colors flex flex-col gap-2 ${
                     readOnly ? 'cursor-default' : 'cursor-pointer'
                   } ${
                     readOnly && isCorrect
-                      ? 'border-[var(--status-success)] bg-[var(--status-success-bg)]'
+                      ? 'border-mastered-text bg-mastered-bg'
                       : isWrongSelected
-                        ? 'border-[var(--status-error)] bg-[var(--status-error-bg)]'
+                        ? 'border-repair-text bg-repair-bg'
                         : isSelected
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                          ? 'border-ink bg-white shadow-[inset_0_0_0_1px_var(--text-primary)]'
                           : isElim
-                            ? 'border-[var(--border-hairline)] bg-[var(--bg-surface)] opacity-55'
-                            : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
+                            ? 'border-line bg-canvas'
+                            : 'border-line-strong bg-white hover:bg-canvas'
                   }`}
                 >
-                  <div className={`flex items-center justify-between gap-1.5 min-w-0 ${!readOnly ? 'pr-7' : ''}`}>
+                  <div className={`flex items-center justify-between gap-1.5 min-w-0 ${!readOnly ? 'pr-9' : ''}`}>
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`w-6 h-6 rounded-full border text-xs font-bold flex items-center justify-center shrink-0 ${
+                        className={`w-7 h-7 rounded-full border text-[13px] font-sans-display font-semibold flex items-center justify-center shrink-0 ${
                           readOnly && isCorrect
-                            ? 'border-[var(--status-success)] bg-[var(--status-success)] text-white'
+                            ? 'border-mastered-text bg-mastered-text text-white'
                             : isWrongSelected
-                              ? 'border-[var(--status-error)] bg-[var(--status-error)] text-white'
+                              ? 'border-repair-text bg-repair-text text-white'
                               : isSelected
-                                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                                : 'border-[var(--border-strong)] text-[var(--text-secondary)]'
+                                ? 'border-ink bg-ink text-white'
+                                : 'border-line-strong text-ink-soft'
                         }`}
                       >
-                        {readOnly && isCorrect ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : isSelected && !readOnly ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          opt.key
-                        )}
+                        {opt.key}
                       </span>
                       {opt.text && (
-                        <span className={`text-xs text-[var(--text-primary)] truncate ${isElim ? 'line-through' : ''}`}>
+                        <span className={`text-[14px] font-medium text-ink truncate ${isElim ? 'line-through text-ink-muted' : ''}`}>
                           {opt.text}
                         </span>
                       )}
                     </div>
                   </div>
                   {opt.visual && (
-                    <div className={`w-full ${tileHeightClass} rounded-[8px] border border-[#EAE4DA] bg-white p-2 flex items-center justify-center overflow-hidden`}>
+                    <div className={`w-full ${tileHeightClass} rounded-[8px] border border-line bg-white p-2 flex items-center justify-center overflow-hidden ${isElim ? 'grayscale opacity-50' : ''}`}>
                       <VisualRenderer visual={opt.visual} compact variant="optionTile" />
                     </div>
                   )}
@@ -931,13 +926,14 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                     aria-label={`Eliminate option ${opt.key}`}
                     title={t('ws.crossOutOption')}
                     onClick={() => onToggleEliminate(part.partId, opt.key)}
-                    className={`absolute top-2 right-2 z-10 w-6 h-6 rounded-[7px] border flex items-center justify-center cursor-pointer transition-tactile ${
+                    aria-pressed={isElim}
+                    className={`absolute top-2 right-2 z-10 w-8 h-8 rounded-[8px] border flex items-center justify-center cursor-pointer transition-tactile before:absolute before:-inset-1.5 before:content-[''] ${
                       isElim
-                        ? 'border-[var(--border-strong)] bg-[var(--bg-hover)] text-[var(--text-primary)]'
-                        : 'border-[var(--border-hairline)] bg-white/95 text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        ? 'border-ink bg-ink text-white'
+                        : 'border-line-strong bg-white text-ink-muted hover:text-ink hover:bg-canvas'
                     }`}
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -945,7 +941,7 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
           })}
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {part.options.map((opt) => {
             const isSelected = picked === opt.key;
             const isCorrect = correctKey === opt.key;
@@ -957,54 +953,50 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                   type="button"
                   disabled={readOnly}
                   onClick={() => !readOnly && onSelectAnswer(part.partId, isSelected ? null : opt.key)}
-                  className={`flex-1 text-left p-3.5 rounded-[var(--radius-md)] border transition-colors flex items-start gap-3 ${
+                  className={`flex-1 min-w-0 min-h-[52px] text-left px-4 py-3 rounded-[12px] border transition-colors flex items-center gap-3 ${
                     readOnly ? 'cursor-default' : 'cursor-pointer'
                   } ${
                     readOnly && isCorrect
-                      ? 'border-[var(--status-success)] bg-[var(--status-success-bg)]'
+                      ? 'border-mastered-text bg-mastered-bg'
                       : isWrongSelected
-                        ? 'border-[var(--status-error)] bg-[var(--status-error-bg)]'
+                        ? 'border-repair-text bg-repair-bg'
                         : isSelected
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                          ? 'border-ink bg-white shadow-[inset_0_0_0_1px_var(--text-primary)]'
                           : isElim
-                            ? 'border-[var(--border-hairline)] bg-[var(--bg-surface)] opacity-55'
-                            : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
+                            ? 'border-line bg-canvas'
+                            : 'border-line-strong bg-white hover:bg-canvas'
                   }`}
                 >
                   <span
-                    className={`w-6 h-6 rounded-full border text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${
+                    className={`w-7 h-7 rounded-full border text-[13px] font-sans-display font-semibold flex items-center justify-center shrink-0 ${
                       readOnly && isCorrect
-                        ? 'border-[var(--status-success)] bg-[var(--status-success)] text-white'
+                        ? 'border-mastered-text bg-mastered-text text-white'
                         : isWrongSelected
-                          ? 'border-[var(--status-error)] bg-[var(--status-error)] text-white'
+                          ? 'border-repair-text bg-repair-text text-white'
                           : isSelected
-                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                            : 'border-[var(--border-strong)] text-[var(--text-secondary)]'
+                            ? 'border-ink bg-ink text-white'
+                            : 'border-line-strong text-ink-soft'
                     }`}
                   >
-                    {readOnly && isCorrect ? (
-                      <Check className="w-3.5 h-3.5" />
-                    ) : isSelected && !readOnly ? (
-                      <Check className="w-3.5 h-3.5" />
-                    ) : (
-                      opt.key
-                    )}
+                    {opt.key}
                   </span>
                   <div className="flex-1 min-w-0 space-y-2">
                     {opt.text && (
-                      <span className={`block text-sm text-[var(--text-primary)] leading-relaxed whitespace-pre-line ${isElim ? 'line-through' : ''}`}>
+                      <span className={`block text-[15px] leading-6 font-medium text-ink whitespace-pre-line ${isElim ? 'line-through text-ink-muted' : ''}`}>
                         {opt.text}
                       </span>
                     )}
                     {opt.visual && <VisualRenderer visual={opt.visual} compact />}
                   </div>
                   {readOnly && isCorrect && (
-                    <span className="text-[11px] font-bold text-[var(--status-success)] shrink-0 mt-0.5">
+                    <span className="inline-flex items-center gap-1 text-[13px] font-sans-display font-semibold text-mastered-text shrink-0">
+                      <Check aria-hidden="true" className="w-4 h-4" />
                       {t('ws.correct')}
                     </span>
                   )}
                   {isWrongSelected && (
-                    <span className="text-[11px] font-bold text-[var(--status-error)] shrink-0 mt-0.5">
+                    <span className="inline-flex items-center gap-1 text-[13px] font-sans-display font-semibold text-repair-text shrink-0">
+                      <X aria-hidden="true" className="w-4 h-4" />
                       {t('read.pickedShort')}
                     </span>
                   )}
@@ -1015,13 +1007,14 @@ export const ReadingRightAnswerPane = memo(function ReadingRightAnswerPane({
                     aria-label={`Eliminate option ${opt.key}`}
                     title={t('ws.crossOutOption')}
                     onClick={() => onToggleEliminate(part.partId, opt.key)}
-                    className={`px-2.5 rounded-[var(--radius-md)] border text-xs cursor-pointer transition-tactile ${
+                    aria-pressed={isElim}
+                    className={`w-11 shrink-0 inline-flex items-center justify-center rounded-[12px] border cursor-pointer transition-tactile ${
                       isElim
-                        ? 'border-[var(--border-strong)] bg-[var(--bg-hover)] text-[var(--text-primary)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        ? 'border-ink bg-ink text-white'
+                        : 'border-line-strong bg-white text-ink-muted hover:text-ink hover:bg-canvas'
                     }`}
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                   </button>
                 )}
               </div>

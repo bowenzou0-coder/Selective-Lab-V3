@@ -23,10 +23,10 @@ function bandIndex(band: NswPerformanceBand): number {
 }
 
 function bandChipClass(band: NswPerformanceBand): string {
-  if (band === 'top_10') return 'bg-[#E5F3EC] text-[#1D6346] border-[#1D6346]/30';
-  if (band === 'next_15') return 'bg-[#E5F0EA] text-[#113C36] border-[#113C36]/25';
-  if (band === 'next_25') return 'bg-[#F3EFE8] text-[#4A5955] border-[#CFC6B9]';
-  return 'bg-[#FDF0E2] text-[#A35116] border-[#A35116]/30';
+  if (band === 'top_10') return 'bg-mastered-bg text-mastered-text border-mastered/30';
+  if (band === 'next_15') return 'bg-select text-ink border-ink/25';
+  if (band === 'next_25') return 'bg-shell text-ink-soft border-line-strong';
+  return 'bg-shell text-ink border-line-strong';
 }
 
 const OFFICIAL_SECTIONS: { code: SectionCode; minutes: number }[] = [
@@ -99,23 +99,23 @@ export function BenchmarkReportSummaryCard({
     return (
       <section
         aria-label={t('bm.progressReportTitle')}
-        className="rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] p-5 sm:p-7 space-y-5 text-[#113C36]"
+        className="rounded-[16px] bg-canvas border border-line p-5 sm:p-7 space-y-5 text-ink"
       >
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#1D6346]">
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-sans-display font-semibold text-ink-soft">
                 <Award className="w-4 h-4 shrink-0" />
                 <span>{t('bm.progressReportBadge')}</span>
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E5DFD5] text-[11px] font-medium text-[#615E57]">
+              <span className="px-2.5 py-0.5 rounded-full bg-white border border-line text-[11px] font-medium text-ink-muted">
                 {t('bm.progressEmptyBadge')}
               </span>
             </div>
-            <h2 className="font-sans-display font-semibold text-[20px] tracking-[-0.015em] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[20px] tracking-[-0.015em] text-ink">
               {t('bm.progressReportTitle')}
             </h2>
-            <p className="text-[13px] text-[#4A5955] max-w-2xl leading-relaxed">
+            <p className="text-[13px] text-ink-soft max-w-2xl leading-relaxed">
               {t('bm.progressEmptyDesc')}
             </p>
           </div>
@@ -123,7 +123,7 @@ export function BenchmarkReportSummaryCard({
           <button
             type="button"
             onClick={onOpenBenchmarks}
-            className="px-4 py-2.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-11 px-4 py-2.5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('bm.progressEmptyCta')}
           </button>
@@ -133,15 +133,15 @@ export function BenchmarkReportSummaryCard({
           {OFFICIAL_SECTIONS.map(({ code, minutes }) => (
             <div
               key={code}
-              className="p-4 rounded-[12px] bg-white border border-[#E5DFD5] space-y-1.5"
+              className="p-4 rounded-[12px] bg-white border border-line space-y-1.5"
             >
-              <div className="text-xs font-sans-display font-semibold text-[#113C36]">
+              <div className="text-xs font-sans-display font-semibold text-ink">
                 {sectionLabel(code)}
               </div>
-              <div className="text-[11px] text-[#615E57] tabular-nums">
+              <div className="text-[11px] text-ink-muted tabular-nums">
                 {t('bm.sectionMinutesOnly', { min: minutes })}
               </div>
-              <div className="pt-1 font-serif-display font-bold text-lg text-[#615E57]">
+              <div className="pt-1 font-serif-display font-normal text-lg text-ink-muted">
                 {t('bm.notSatYet')}
               </div>
             </div>
@@ -164,31 +164,31 @@ export function BenchmarkReportSummaryCard({
   return (
     <section
       aria-label={t('bm.progressReportTitle')}
-      className="rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] p-5 sm:p-7 space-y-6 text-[#113C36]"
+      className="rounded-[16px] bg-canvas border border-line p-5 sm:p-7 space-y-6 text-ink"
     >
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="space-y-1.5 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#1D6346]">
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-sans-display font-semibold text-ink-soft">
               <Award className="w-4 h-4 shrink-0" />
               <span>{t('bm.progressReportBadge')}</span>
             </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E5DFD5] text-[11px] font-medium text-[#113C36]">
+            <span className="px-2.5 py-0.5 rounded-full bg-white border border-line text-[11px] font-medium text-ink">
               {activeReport.batchLabel}
             </span>
-            <span className="text-xs text-[#615E57] tabular-nums">
+            <span className="text-xs text-ink-muted tabular-nums">
               {formatDate(activeReport.completedAtIso, true)}
             </span>
             {activeReport.writingStatus === 'pending' && (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#FDF0E2] border border-[#A35116]/25 text-[11px] font-semibold text-[#A35116]">
+              <span className="px-2.5 py-0.5 rounded-full bg-shell border border-line-strong text-[11px] font-semibold text-ink">
                 {t('bm.writingPendingPill')}
               </span>
             )}
           </div>
-          <h2 className="font-serif-display font-bold text-[22px] sm:text-[26px] leading-[1.2] tracking-[-0.02em] text-[#113C36]">
+          <h2 className="font-serif-display font-normal text-[22px] sm:text-[26px] leading-[1.2] tracking-[-0.02em] text-ink">
             {isZh ? verdict.headlineZh : verdict.headlineEn}
           </h2>
-          <p className="text-xs text-[#4A5955] leading-relaxed">
+          <p className="text-xs text-ink-soft leading-relaxed">
             {isZh ? verdict.sublineZh : verdict.sublineEn}
           </p>
         </div>
@@ -196,8 +196,8 @@ export function BenchmarkReportSummaryCard({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <SegmentedControl<ApplicantGenderFilter>
             ariaLabel={t('bench.genderFilterLabel')}
-            className="bg-white border-[#E5DFD5]"
-            segmentClassName="px-2.5 py-1"
+            className="bg-white border-line"
+            segmentClassName="px-2.5 min-h-11"
             value={genderFilter}
             onChange={setGenderFilter}
             options={[
@@ -219,13 +219,16 @@ export function BenchmarkReportSummaryCard({
                 key={rep.sessionId}
                 type="button"
                 onClick={() => setSelectedSessionId(rep.sessionId)}
-                className={`px-3 py-1.5 rounded-[10px] border text-xs font-sans-display font-semibold tabular-nums cursor-pointer transition-tactile ${
-                  selected
-                    ? 'bg-[#113C36] border-[#113C36] text-white'
-                    : 'bg-white border-[#E5DFD5] text-[#113C36] hover:border-[#CFC6B9]'
-                }`}
+                aria-pressed={selected}
+                className="group inline-flex min-h-11 items-center rounded-[10px] text-xs font-sans-display font-semibold tabular-nums cursor-pointer"
               >
-                {rep.batchLabel} ({rep.scaledScore120.toFixed(1)}/120)
+                <span className={`px-3 py-1.5 rounded-[10px] border transition-tactile ${
+                  selected
+                    ? 'bg-ink border-ink text-white'
+                    : 'bg-white border-line text-ink group-hover:border-line-strong'
+                }`}>
+                  {rep.batchLabel} ({rep.scaledScore120.toFixed(1)}/120)
+                </span>
               </button>
             );
           })}
@@ -234,21 +237,21 @@ export function BenchmarkReportSummaryCard({
 
       {/* Headline Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-        <div className="min-w-0 sm:col-span-2 lg:col-span-1 p-4 rounded-[14px] border border-[#D4E4DC] bg-[#E5F0EA] space-y-1">
-          <div className="text-xs font-sans-display font-semibold text-[#1D6346]">
+        <div className="min-w-0 sm:col-span-2 lg:col-span-1 p-4 rounded-[14px] border border-stone bg-select space-y-1">
+          <div className="text-[13px] font-sans-display font-semibold text-ink-soft">
             {t('bench.scaledScoreLabel')}
           </div>
           <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-serif-display font-extrabold text-[32px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
+            <span className="font-serif-display font-normal text-[32px] leading-none tracking-[-0.03em] text-ink tabular-nums">
               {evaluated.scaledScore120.toFixed(1)}
             </span>
-            <span className="text-xs font-sans-display font-semibold text-[#4A5955] tabular-nums">
+            <span className="text-xs font-sans-display font-semibold text-ink-soft tabular-nums">
               / 120 (±{evaluated.uncertaintyHalfWidth120})
             </span>
             {scoreDelta !== null && (
               <span
                 className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-sans-display font-semibold tabular-nums ${
-                  scoreDelta >= 0 ? 'bg-white text-[#1D6346]' : 'bg-[#FDECEB] text-[#B42318]'
+                  scoreDelta >= 0 ? 'bg-white text-mastered-text' : 'bg-repair-bg text-repair-text'
                 }`}
               >
                 {scoreDelta >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
@@ -256,39 +259,39 @@ export function BenchmarkReportSummaryCard({
               </span>
             )}
           </div>
-          <div className="text-[11px] text-[#4A5955]">{t('bench.singleScaleHint')}</div>
+          <div className="text-[11px] text-ink-soft">{t('bench.singleScaleHint')}</div>
         </div>
 
-        <div className="min-w-0 p-4 rounded-[14px] border border-[#E5DFD5] bg-white space-y-1">
-          <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
+        <div className="min-w-0 p-4 rounded-[14px] border border-line bg-white space-y-1">
+          <div className="text-xs font-sans-display font-semibold text-ink-soft">
             {t('bench.stateRankLabel')}
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="font-serif-display font-extrabold text-[32px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
+            <span className="font-serif-display font-normal text-[32px] leading-none tracking-[-0.03em] text-ink tabular-nums">
               #{evaluated.estimatedStateRank.toLocaleString()}
             </span>
-            <span className="text-xs text-[#615E57] tabular-nums">
+            <span className="text-xs text-ink-muted tabular-nums">
               / {evaluated.estimatedApplicantPool.toLocaleString()}
             </span>
           </div>
-          <div className="text-[11px] text-[#4A5955] tabular-nums">
+          <div className="text-[11px] text-ink-soft tabular-nums">
             {t('bench.percentileLine', { pct: evaluated.estimatedPercentile.toFixed(1) })}
           </div>
         </div>
 
-        <div className="min-w-0 p-4 rounded-[14px] border border-[#E5DFD5] bg-white space-y-1">
-          <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
+        <div className="min-w-0 p-4 rounded-[14px] border border-line bg-white space-y-1">
+          <div className="text-xs font-sans-display font-semibold text-ink-soft">
             {t('bench.schoolsInRangeLabel')}
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="font-serif-display font-extrabold text-[32px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
+            <span className="font-serif-display font-normal text-[32px] leading-none tracking-[-0.03em] text-ink tabular-nums">
               {aboveCutoffSchools.length + reserveOrBorderline.length}
             </span>
-            <span className="text-xs text-[#615E57] tabular-nums">
+            <span className="text-xs text-ink-muted tabular-nums">
               / {evaluated.schools.length}
             </span>
           </div>
-          <div className="text-[11px] text-[#4A5955] tabular-nums">
+          <div className="text-[11px] text-ink-soft tabular-nums">
             {t('bench.offerBreakdown', {
               offer: aboveCutoffSchools.length,
               reserve: reserveOrBorderline.length,
@@ -305,14 +308,14 @@ export function BenchmarkReportSummaryCard({
           return (
             <div
               key={sec}
-              className="p-4 rounded-[14px] bg-white border border-[#E5DFD5] space-y-3 tabular-nums"
+              className="p-4 rounded-[14px] bg-white border border-line space-y-3 tabular-nums"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-sans-display font-semibold text-sm text-[#113C36]">
+                  <div className="font-sans-display font-semibold text-sm text-ink">
                     {sectionLabel(sec)}
                   </div>
-                  <div className="text-xs text-[#4A5955] mt-0.5">
+                  <div className="text-xs text-ink-soft mt-0.5">
                     {sec === 'WRIT'
                       ? snap.isAssumed
                         ? t('bm.writAssumedMeta', { score: snap.correct, total: snap.total })
@@ -343,19 +346,19 @@ export function BenchmarkReportSummaryCard({
                       key={b}
                       className={`h-2 rounded-full ${
                         i === activeBandIdx
-                          ? 'bg-[#113C36]'
+                          ? 'bg-ink'
                           : i < activeBandIdx
-                            ? 'bg-[#113C36]/25'
-                            : 'bg-[#E5DFD5]'
+                            ? 'bg-ink/25'
+                            : 'bg-line'
                       }`}
                     />
                   ))}
                 </div>
-                <div className="grid grid-cols-4 gap-1.5 text-[10px] text-[#615E57] text-center">
+                <div className="grid grid-cols-4 gap-1.5 text-[10px] text-ink-muted text-center">
                   <span>{t('bench.bandLowest50')}</span>
                   <span>{t('bench.bandNext25')}</span>
                   <span>{t('bench.bandNext15')}</span>
-                  <span className="font-semibold text-[#1D6346]">{t('bench.bandTop10')}</span>
+                  <span className="font-semibold text-mastered-text">{t('bench.bandTop10')}</span>
                 </div>
               </div>
             </div>
@@ -366,21 +369,21 @@ export function BenchmarkReportSummaryCard({
       {/* Compact Top School Standings */}
       {(aboveCutoffSchools.length > 0 || reserveOrBorderline.length > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="p-4 rounded-[12px] bg-[#E5F3EC]/55 border border-[#C5DDD1] space-y-2">
-            <div className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#1D6346]">
+          <div className="p-4 rounded-[12px] bg-mastered-bg/55 border border-line space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-[13px] font-sans-display font-semibold text-ink-soft">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {t('bm.tierAboveTitle')} ({aboveCutoffSchools.length})
               </span>
             </div>
             {aboveCutoffSchools.length === 0 ? (
-              <p className="text-xs text-[#4A5955]">{t('bm.tierOfferEmpty')}</p>
+              <p className="text-xs text-ink-soft">{t('bm.tierOfferEmpty')}</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {aboveCutoffSchools.slice(0, 8).map((s) => (
                   <span
                     key={s.school.id}
-                    className="px-2.5 py-1 rounded-[8px] bg-white border border-[#D4E4DC] text-xs font-medium text-[#113C36] tabular-nums"
+                    className="px-2.5 py-1 rounded-[8px] bg-white border border-stone text-xs font-medium text-ink tabular-nums"
                   >
                     {s.school.shortName} (+{s.deltaFromFirstRound.toFixed(1)})
                   </span>
@@ -390,15 +393,15 @@ export function BenchmarkReportSummaryCard({
           </div>
 
           {reserveOrBorderline.length > 0 && (
-            <div className="p-4 rounded-[12px] bg-[#FDF6EC] border border-[#EED7B7] space-y-2">
-              <div className="text-xs font-sans-display font-semibold text-[#A35116]">
+            <div className="p-4 rounded-[12px] bg-canvas border border-line-strong space-y-2">
+              <div className="text-xs font-sans-display font-semibold text-ink">
                 {t('bm.tierLineReserveTitle')} ({reserveOrBorderline.length})
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {reserveOrBorderline.slice(0, 6).map((s) => (
                   <span
                     key={s.school.id}
-                    className="px-2.5 py-1 rounded-[8px] bg-white border border-[#EED7B7] text-xs font-medium text-[#113C36] tabular-nums"
+                    className="px-2.5 py-1 rounded-[8px] bg-white border border-line-strong text-xs font-medium text-ink tabular-nums"
                   >
                     {s.school.shortName} ({s.deltaFromFirstRound.toFixed(1)})
                   </span>
@@ -410,8 +413,8 @@ export function BenchmarkReportSummaryCard({
       )}
 
       {/* Actions & Read-Only Footnote */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E5DFD5]">
-        <div className="flex items-start gap-2 text-[11px] text-[#615E57] max-w-xl leading-relaxed">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line">
+        <div className="flex items-start gap-2 text-[11px] text-ink-muted max-w-xl leading-relaxed">
           <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           <span>
             {t('bm.readOnlyFootnote')} {t('bench.disclaimer')}
@@ -422,7 +425,7 @@ export function BenchmarkReportSummaryCard({
           <button
             type="button"
             onClick={() => onOpenSession(activeReport.sessionId)}
-            className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-11 px-3.5 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-shell text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{t('bm.reviewExamPaper')}</span>
@@ -430,7 +433,7 @@ export function BenchmarkReportSummaryCard({
           <button
             type="button"
             onClick={onOpenBenchmarks}
-            className="px-4 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold cursor-pointer"
+            className="min-h-11 px-4 py-2 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold cursor-pointer"
           >
             {t('bm.openFullReport')}
           </button>

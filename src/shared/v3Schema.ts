@@ -300,7 +300,7 @@ export const V3_STARTER_MANIFEST_EXAMPLE = {
         visualType: 'inline_svg',
         altText: 'Right triangle with legs 6 cm and 8 cm',
         svgMarkup:
-          '<svg viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg"><polygon points="30,110 170,110 30,30" fill="#f3ede4" stroke="#2c2520" stroke-width="2"/><text x="90" y="128" font-size="12" fill="#2c2520">8 cm</text><text x="6" y="75" font-size="12" fill="#2c2520">6 cm</text></svg>',
+          '<svg viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg"><polygon points="46,110 186,110 46,30" fill="#f3ede4" stroke="#2c2520" stroke-width="2"/><text x="116" y="128" font-size="12" text-anchor="middle" fill="#2c2520">8 cm</text><text x="38" y="74" font-size="12" text-anchor="end" fill="#2c2520">6 cm</text></svg>',
       },
       parts: [
         {

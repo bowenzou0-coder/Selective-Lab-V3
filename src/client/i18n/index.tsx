@@ -52,6 +52,29 @@ interface I18nContextValue {
   formatDate: (iso?: string, withTime?: boolean) => string;
 }
 
+/** English names for skill families (Chinese ones live in skillsZh.ts). */
+const EN_FAMILY_LABELS: Record<string, string> = {
+  'READ.FIC': 'Fiction',
+  'READ.CLOZE': 'Cloze',
+  'READ.POEM': 'Poetry',
+  'READ.GAP': 'Gapped text',
+  'READ.MATCH': 'Multiple matching',
+  'MATH.NUM': 'Number and sequences',
+  'MATH.FRAC': 'Fractions, ratio and probability',
+  'MATH.ALG': 'Algebra and working backwards',
+  'MATH.TIME': 'Time and time zones',
+  'MATH.MEAS': 'Measurement and scales',
+  'MATH.GEO2D': '2D geometry',
+  'MATH.GEO3D': '3D geometry',
+  'MATH.DATA': 'Data and averages',
+  'MATH.COMB': 'Combinations and paths',
+  'THINK.VERBAL': 'Verbal reasoning',
+  'THINK.DEDUCT': 'Deductive reasoning',
+  'THINK.NUM': 'Numerical logic',
+  'THINK.SPATIAL': 'Spatial reasoning',
+  'WRIT.CRIT': 'Writing criteria',
+};
+
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -145,7 +168,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     (familyCode: string) => {
       const zhFamily = dictLocale === 'zh-CN' ? getZhSkillLabels().families[familyCode] : undefined;
       if (zhFamily) return zhFamily;
-      return familyCode;
+      return EN_FAMILY_LABELS[familyCode] ?? familyCode;
     },
     [dictLocale]
   );
@@ -242,7 +265,7 @@ export function LanguageToggle({
     <div
       role="group"
       aria-label="Switch language / 切换界面语言"
-      className={`inline-flex items-center p-0.5 rounded-[10px] bg-[#F3EFE8] border border-[#E5DFD5] gap-0.5 shrink-0 ${className}`}
+      className={`inline-flex items-center p-0.5 rounded-[10px] bg-shell border border-line gap-0.5 shrink-0 ${compact ? 'h-11' : ''} ${className}`}
     >
       {(
         [
@@ -257,10 +280,10 @@ export function LanguageToggle({
             type="button"
             aria-pressed={active}
             onClick={() => setLocale(code)}
-            className={`px-2.5 py-1 rounded-[8px] text-[11px] font-sans-display font-semibold cursor-pointer whitespace-nowrap transition-tactile ${
+            className={`relative min-w-11 px-2.5 rounded-[8px] font-sans-display font-semibold cursor-pointer whitespace-nowrap transition-tactile before:absolute before:inset-x-0 before:-inset-y-[3px] before:content-[''] ${compact ? 'h-full text-[12px]' : 'h-10 text-[12px]'} ${
               active
-                ? 'bg-white text-[#113C36] shadow-[0_1px_2px_rgba(17,60,54,0.08)]'
-                : 'text-[#4A5955] hover:text-[#113C36]'
+                ? 'bg-white text-ink shadow-[0_1px_2px_rgba(31,30,29,0.08)]'
+                : 'text-ink-soft hover:text-ink'
             }`}
           >
             {label}

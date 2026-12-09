@@ -2,12 +2,20 @@ import type {
   BankImportManifest,
   LearnerAccountRecord,
   LearningConfig,
+  PracticeVariantsResponse,
   WritingEvaluationRecord,
 } from '../shared/contracts.ts';
 import { V3_STARTER_MANIFEST_EXAMPLE } from '../shared/v3Schema.ts';
 import { getTokenIssuedAtMs, type UserIdentity } from './auth.ts';
 import { clearDailyFocusInFlight } from './geminiPlanner.ts';
-import { createAiRateLimiter, type SlidingWindowRateLimiter } from './rateLimit.ts';
+import {
+  createAiRateLimiter,
+  PRACTICE_GEN_PER_DAY_LIMIT,
+  PRACTICE_GEN_PER_DAY_WINDOW_MS,
+  PRACTICE_GEN_PER_MINUTE_LIMIT,
+  PRACTICE_GEN_PER_MINUTE_WINDOW_MS,
+  SlidingWindowRateLimiter,
+} from './rateLimit.ts';
 import type { AccountDeleteResponse, AppRepository } from './storage/repository.ts';
 
 const AUTH_REVOCATION_TTL_MS = 31 * 24 * 60 * 60 * 1000;
@@ -20,7 +28,10 @@ export interface AppContext {
   ensureSeeded(): Promise<void>;
   inFlightWritingEvaluations: Map<string, Promise<WritingEvaluationRecord>>;
   inFlightWritingOwners: Map<string, string>;
+  inFlightPracticeVariants: Map<string, Promise<PracticeVariantsResponse>>;
   aiRateLimiter: SlidingWindowRateLimiter;
+  practiceGenMinuteLimiter: SlidingWindowRateLimiter;
+  practiceGenDayLimiter: SlidingWindowRateLimiter;
   /** Immediately revoke any previously signed auth cookies for a deleted learner. */
   revokeStudentAuth(studentId: string): void;
   /** Returns true when a verified token was issued at or before the learner's deletion. */
@@ -36,7 +47,16 @@ export function createAppContext(repo: AppRepository, options: { skipSeed?: bool
   let seedPromise: Promise<void> | null = null;
   const inFlightWritingEvaluations = new Map<string, Promise<WritingEvaluationRecord>>();
   const inFlightWritingOwners = new Map<string, string>();
+  const inFlightPracticeVariants = new Map<string, Promise<PracticeVariantsResponse>>();
   const aiRateLimiter = createAiRateLimiter();
+  const practiceGenMinuteLimiter = new SlidingWindowRateLimiter({
+    maxRequests: PRACTICE_GEN_PER_MINUTE_LIMIT,
+    windowMs: PRACTICE_GEN_PER_MINUTE_WINDOW_MS,
+  });
+  const practiceGenDayLimiter = new SlidingWindowRateLimiter({
+    maxRequests: PRACTICE_GEN_PER_DAY_LIMIT,
+    windowMs: PRACTICE_GEN_PER_DAY_WINDOW_MS,
+  });
   const revokedBeforeByStudent = new Map<string, number>();
 
   async function ensureSeeded(): Promise<void> {
@@ -84,6 +104,11 @@ export function createAppContext(repo: AppRepository, options: { skipSeed?: bool
       if (ownerId === studentId) {
         inFlightWritingOwners.delete(submissionId);
         inFlightWritingEvaluations.delete(submissionId);
+      }
+    }
+    for (const [key] of inFlightPracticeVariants) {
+      if (key.startsWith(`${studentId}:`)) {
+        inFlightPracticeVariants.delete(key);
       }
     }
     clearDailyFocusInFlight(repo, studentId);
@@ -135,7 +160,10 @@ export function createAppContext(repo: AppRepository, options: { skipSeed?: bool
     ensureSeeded,
     inFlightWritingEvaluations,
     inFlightWritingOwners,
+    inFlightPracticeVariants,
     aiRateLimiter,
+    practiceGenMinuteLimiter,
+    practiceGenDayLimiter,
     revokeStudentAuth,
     isAuthRevoked,
     getFreshTokenIat,

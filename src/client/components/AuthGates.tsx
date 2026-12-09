@@ -43,14 +43,14 @@ export function StudentPinGate({
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-5 py-10 bg-[#F3EFE8]">
-      <div className="w-full max-w-[440px] bg-white border border-[#E5DFD5] rounded-[18px] p-8 shadow-[0_2px_8px_rgba(17,60,54,0.04)]">
+    <main className="min-h-screen flex flex-col items-center justify-center px-5 py-10 bg-shell">
+      <div className="w-full max-w-[440px] bg-white border border-line rounded-[18px] p-8 shadow-[0_2px_8px_rgba(31,30,29,0.04)]">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <div className="font-serif-display font-extrabold text-[22px] tracking-[-0.02em] text-[#113C36]">
+            <div className="font-serif-display font-extrabold text-[22px] tracking-[-0.02em] text-ink">
               {t('app.name')}
             </div>
-            <h1 className="mt-3 font-sans-display font-semibold text-[22px] tracking-[-0.015em] text-[#113C36]">
+            <h1 className="mt-3 font-serif-display font-normal text-[32px] leading-[38px] tracking-[-0.01em] text-ink">
               {t('auth.welcomeBack')}
             </h1>
           </div>
@@ -60,14 +60,14 @@ export function StudentPinGate({
           </div>
         </div>
 
-        <p className="text-sm text-[#4A5955] leading-relaxed mb-6">
+        <p className="text-sm text-ink-soft leading-relaxed mb-6">
           {t('auth.studentIntro')}
         </p>
 
         {initialNotice && !displayError && (
           <p
             role="status"
-            className="mb-4 text-xs font-medium text-[#113C36] bg-[#E5F0EA] border border-[#C5DDD1] px-3.5 py-2.5 rounded-[10px] leading-relaxed"
+            className="mb-4 text-xs font-medium text-ink bg-select border border-line px-3.5 py-2.5 rounded-[10px] leading-relaxed"
           >
             {initialNotice}
           </p>
@@ -92,17 +92,17 @@ export function StudentPinGate({
 
         {localDevPinEnabled && (
           <>
-            <div className="my-5 flex items-center gap-3 text-xs text-[#615E57]">
-              <div className="flex-1 h-px bg-[#E5DFD5]" />
+            <div className="my-5 flex items-center gap-3 text-xs text-ink-muted">
+              <div className="flex-1 h-px bg-line" />
               <span>{t('auth.orPin')}</span>
-              <div className="flex-1 h-px bg-[#E5DFD5]" />
+              <div className="flex-1 h-px bg-line" />
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label
                   htmlFor="student-pin-input"
-                  className="block text-xs font-sans-display font-semibold text-[#4A5955] mb-1.5"
+                  className="block text-xs font-sans-display font-semibold text-ink-soft mb-1.5"
                 >
                   {t('auth.studentPinLabel')}
                 </label>
@@ -114,7 +114,7 @@ export function StudentPinGate({
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
                   placeholder={t('auth.studentPinPlaceholder')}
-                  className="w-full px-3.5 py-2.5 rounded-[10px] border border-[#CFC6B9] bg-[#FAF8F5] text-[#113C36] tabular-nums text-base focus:outline-none focus:border-[#113C36] focus:bg-white transition-colors"
+                  className="w-full h-11 px-3.5 rounded-[10px] border border-line-strong bg-canvas text-ink tabular-nums text-base focus:outline-none focus:border-ink focus:bg-white transition-colors"
                 />
               </div>
 
@@ -130,7 +130,7 @@ export function StudentPinGate({
               <button
                 type="submit"
                 disabled={loading || googleLoading}
-                className="w-full py-2.5 px-4 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white font-sans-display font-semibold text-sm transition-tactile disabled:opacity-60 cursor-pointer"
+                className="w-full min-h-11 px-4 rounded-[10px] bg-ink hover:bg-ink-hover text-white font-sans-display font-semibold text-sm transition-tactile disabled:opacity-60 cursor-pointer"
               >
                 {loading ? t('auth.checkingPin') : t('auth.continuePin')}
               </button>
@@ -138,13 +138,13 @@ export function StudentPinGate({
           </>
         )}
 
-        <div className="mt-6 pt-4 border-t border-[#E5DFD5] flex items-center justify-between gap-2 text-xs text-[#615E57]">
+        <div className="mt-6 pt-4 border-t border-line flex items-center justify-between gap-2 text-xs text-ink-muted">
           <span>{t('auth.savedAuto')}</span>
           {localDevPinEnabled && (
             <button
               type="button"
               onClick={onGoAdmin}
-              className="text-[#4A5955] hover:text-[#113C36] font-medium underline underline-offset-2 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-11 items-center text-ink-soft hover:text-ink font-medium underline underline-offset-2 cursor-pointer whitespace-nowrap"
             >
               {t('auth.parentAdmin')}
             </button>
@@ -198,27 +198,27 @@ export function AdminPasswordGate({
   return (
     <main
       className={`${
-        embedded ? 'py-16 px-6' : 'min-h-screen px-5 py-10 bg-[#F3EFE8]'
+        embedded ? 'py-16 px-6' : 'min-h-screen px-5 py-10 bg-shell'
       } flex flex-col items-center justify-center`}
     >
-      <div className="w-full max-w-[440px] bg-white border border-[#E5DFD5] rounded-[18px] p-8 shadow-[0_2px_8px_rgba(17,60,54,0.04)]">
+      <div className="w-full max-w-[440px] bg-white border border-line rounded-[18px] p-8 shadow-[0_2px_8px_rgba(31,30,29,0.04)]">
         <div className="flex items-start justify-between gap-3">
-          <div className="font-serif-display font-extrabold text-[20px] tracking-[-0.02em] text-[#113C36]">
+          <div className="font-serif-display font-extrabold text-[20px] tracking-[-0.02em] text-ink">
             {t('app.name')}
           </div>
           <LanguageToggle compact />
         </div>
-        <h1 className="mt-3 font-sans-display font-semibold text-[21px] tracking-[-0.015em] text-[#113C36] mb-2">
+        <h1 className="mt-3 font-serif-display font-normal text-[32px] leading-[38px] tracking-[-0.01em] text-ink mb-2">
           {t('auth.adminTitle')}
         </h1>
-        <p className="text-sm text-[#4A5955] leading-relaxed mb-6">
+        <p className="text-sm text-ink-soft leading-relaxed mb-6">
           {t('auth.adminIntro')}
         </p>
 
         {initialNotice && !displayError && (
           <p
             role="status"
-            className="mb-4 text-xs font-medium text-[#113C36] bg-[#E5F0EA] border border-[#C5DDD1] px-3.5 py-2.5 rounded-[10px] leading-relaxed"
+            className="mb-4 text-xs font-medium text-ink bg-select border border-line px-3.5 py-2.5 rounded-[10px] leading-relaxed"
           >
             {initialNotice}
           </p>
@@ -245,7 +245,7 @@ export function AdminPasswordGate({
             <button
               type="button"
               onClick={onBackHome}
-              className="w-full py-2.5 px-4 rounded-[10px] border border-[#CFC6B9] text-sm font-sans-display font-medium text-[#4A5955] hover:text-[#113C36] cursor-pointer"
+              className="w-full min-h-11 px-4 rounded-[10px] border border-line-strong text-sm font-sans-display font-medium text-ink-soft hover:text-ink cursor-pointer"
             >
               {t('auth.backToStudio')}
             </button>
@@ -254,17 +254,17 @@ export function AdminPasswordGate({
 
         {localDevPinEnabled && (
           <>
-            <div className="my-5 flex items-center gap-3 text-xs text-[#615E57]">
-              <div className="flex-1 h-px bg-[#E5DFD5]" />
+            <div className="my-5 flex items-center gap-3 text-xs text-ink-muted">
+              <div className="flex-1 h-px bg-line" />
               <span>{t('auth.orPassword')}</span>
-              <div className="flex-1 h-px bg-[#E5DFD5]" />
+              <div className="flex-1 h-px bg-line" />
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label
                   htmlFor="admin-password-input"
-                  className="block text-xs font-sans-display font-semibold text-[#4A5955] mb-1.5"
+                  className="block text-xs font-sans-display font-semibold text-ink-soft mb-1.5"
                 >
                   {t('auth.adminPwdLabel')}
                 </label>
@@ -274,7 +274,7 @@ export function AdminPasswordGate({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t('auth.adminPwdPlaceholder')}
-                  className="w-full px-3.5 py-2.5 rounded-[10px] border border-[#CFC6B9] bg-[#FAF8F5] text-[#113C36] text-sm focus:outline-none focus:border-[#113C36] focus:bg-white transition-colors"
+                  className="w-full h-11 px-3.5 rounded-[10px] border border-line-strong bg-canvas text-ink text-sm focus:outline-none focus:border-ink focus:bg-white transition-colors"
                 />
               </div>
 
@@ -291,14 +291,14 @@ export function AdminPasswordGate({
                 <button
                   type="submit"
                   disabled={loading || googleLoading}
-                  className="flex-1 py-2.5 px-4 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white font-sans-display font-semibold text-sm transition-tactile disabled:opacity-60 cursor-pointer"
+                  className="flex-1 min-h-11 px-4 rounded-[10px] bg-ink hover:bg-ink-hover text-white font-sans-display font-semibold text-sm transition-tactile disabled:opacity-60 cursor-pointer"
                 >
                   {loading ? t('auth.signingIn') : t('auth.openAdminConsole')}
                 </button>
                 <button
                   type="button"
                   onClick={onBackHome}
-                  className="py-2.5 px-4 rounded-[10px] border border-[#CFC6B9] text-sm font-sans-display font-medium text-[#4A5955] hover:text-[#113C36] hover:bg-[#FAF8F5] cursor-pointer"
+                  className="min-h-11 px-4 rounded-[10px] border border-line-strong text-sm font-sans-display font-medium text-ink-soft hover:text-ink hover:bg-canvas cursor-pointer"
                 >
                   {t('auth.back')}
                 </button>

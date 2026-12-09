@@ -60,7 +60,7 @@ export const VisualRenderer = memo(function VisualRenderer({
                 ? 'visual-svg-host w-full h-full flex items-center justify-center [&_svg]:max-h-full [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-full'
                 : isCompact
                   ? 'visual-svg-host flex justify-center overflow-hidden max-h-28 [&_svg]:max-h-28 [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-auto'
-                  : 'visual-svg-host flex justify-center overflow-x-auto [&_svg]:max-w-full [&_svg]:h-auto'
+                  : 'visual-svg-host flex justify-center overflow-x-auto [&_svg]:max-w-full [&_svg]:max-h-[42dvh] [&_svg]:w-auto [&_svg]:h-auto'
             }
             role="img"
             aria-label={visual.altText}
@@ -71,7 +71,7 @@ export const VisualRenderer = memo(function VisualRenderer({
               type="button"
               onClick={() => setZoomOpen(true)}
               aria-label={`${t('ws.zoomDiagram')}: ${visual.altText}`}
-              className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="mt-1 -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5" />
               <span>{t('ws.zoomDiagram')}</span>
@@ -113,7 +113,7 @@ export const VisualRenderer = memo(function VisualRenderer({
                   loading="lazy"
                   decoding="async"
                   onError={() => setImgError(true)}
-                  className="mx-auto object-contain rounded-[var(--radius-sm)] max-h-72 max-w-full w-auto"
+                  className="mx-auto object-contain rounded-[var(--radius-sm)] max-h-[42dvh] max-w-full w-auto"
                 />
               </button>
             )
@@ -124,12 +124,12 @@ export const VisualRenderer = memo(function VisualRenderer({
             </div>
           )}
           {!isCompact && !imgError && (
-            <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <div className="mt-1 flex items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
               <span>{visual.caption || visual.altText}</span>
               <button
                 type="button"
                 onClick={() => setZoomOpen(true)}
-                className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="-mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[8px] px-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
                 <span>{t('ws.zoom')}</span>
@@ -183,7 +183,7 @@ export const VisualRenderer = memo(function VisualRenderer({
         <div className="w-full h-full flex items-center justify-center">{content}</div>
       ) : (
         <figure
-          className={`rounded-[12px] border border-[#E5DFD5] bg-white ${
+          className={`rounded-[12px] border border-line bg-white ${
             isCompact ? 'p-2' : 'p-4'
           }`}
         >
@@ -196,7 +196,7 @@ export const VisualRenderer = memo(function VisualRenderer({
         createPortal(
           <div
             role="presentation"
-            className="fixed inset-0 z-50 m-0 bg-[#113C36]/45 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 transition-opacity duration-150 starting:opacity-0"
+            className="fixed inset-0 z-50 m-0 bg-ink/45 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 transition-opacity duration-150 starting:opacity-0"
             onClick={() => setZoomOpen(false)}
           >
             <div

@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import { sessionDisplayTitle, sessionModeLabel } from '../i18n/sessionLabels';
 import { SkillReadiness } from './SkillReadiness';
-import { Award, BookOpen, PenTool, ShieldCheck, Target } from 'lucide-react';
+import { BookOpen, PenTool, ShieldCheck } from 'lucide-react';
+import { UsageMeter } from './ui/UsageMeter';
+import { SECTION_TONE } from '../sectionTheme';
 import { useCachedResource } from '../useCachedResource';
 import { Skeleton, SkeletonRegion } from './ui/Skeleton';
 import { BenchmarkReportSummaryCard } from './BenchmarkReportSummaryCard';
@@ -17,11 +20,11 @@ import {
 /** Mirrors the Progress header and retained-mastery panel so nothing shifts when data lands. */
 function ProgressSkeleton({ title, label }: { title: string; label: string }) {
   return (
-    <main className="px-4 sm:px-7 lg:px-9 py-8 sm:py-9 space-y-10 max-w-[1160px] mx-auto text-[#113C36]">
+    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-12 max-w-[1240px] mx-auto text-ink">
       <SkeletonRegion label={label} className="space-y-10">
         <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2">
-            <h1 className="font-sans-display font-semibold text-[28px] sm:text-[32px] tracking-[-0.025em] text-[#113C36] leading-tight">
+            <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
               {title}
             </h1>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -32,7 +35,7 @@ function ProgressSkeleton({ title, label }: { title: string; label: string }) {
           </div>
         </header>
 
-        <section className="p-6 sm:p-7 rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] space-y-6">
+        <section className="p-6 sm:p-7 rounded-[16px] bg-canvas border border-line space-y-6">
           <div className="space-y-2">
             <Skeleton className="h-[14px] w-32" />
             <Skeleton className="h-[24px] w-64 max-w-full" />
@@ -40,7 +43,7 @@ function ProgressSkeleton({ title, label }: { title: string; label: string }) {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[0, 1, 2].map((card) => (
-              <div key={card} className="p-5 rounded-[14px] border border-[#E5DFD5] bg-white space-y-2.5">
+              <div key={card} className="p-5 rounded-[14px] border border-line bg-white space-y-2.5">
                 <Skeleton className="h-[12px] w-28" />
                 <Skeleton className="h-[38px] w-24" />
                 <Skeleton className="h-[12px] w-36" />
@@ -49,13 +52,13 @@ function ProgressSkeleton({ title, label }: { title: string; label: string }) {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {[0, 1, 2, 3, 4].map((bucket) => (
-              <div key={bucket} className="p-3.5 rounded-[12px] border border-[#E5DFD5] bg-white space-y-2">
+              <div key={bucket} className="p-3.5 rounded-[12px] border border-line bg-white space-y-2">
                 <Skeleton className="h-[11px] w-16" />
                 <Skeleton className="h-[24px] w-10" />
               </div>
             ))}
           </div>
-          <div className="border border-[#E5DFD5] rounded-[12px] bg-white divide-y divide-[#E5DFD5]">
+          <div className="border border-line rounded-[12px] bg-white divide-y divide-line">
             {[0, 1, 2, 3].map((row) => (
               <div key={row} className="px-4 py-3 flex items-center gap-6">
                 <Skeleton className="h-[12px] w-28" />
@@ -96,8 +99,8 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
 
   if (!data) {
     return (
-      <main className="px-4 sm:px-7 lg:px-9 py-12 max-w-[1160px] mx-auto">
-        <p role="alert" className="p-4 rounded-[12px] bg-[#FDECEB] text-[#B42318] text-sm">
+      <main className="px-4 sm:px-8 lg:px-10 py-12 max-w-[1240px] mx-auto">
+        <p role="alert" className="p-4 rounded-[12px] bg-repair-bg text-repair-text text-sm">
           {error || t('prog.noData')}
         </p>
       </main>
@@ -107,20 +110,20 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
   const ms = data.masterySummary;
 
   return (
-    <main className="px-4 sm:px-7 lg:px-9 py-8 sm:py-9 space-y-10 max-w-[1160px] mx-auto text-[#113C36]">
+    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-12 max-w-[1240px] mx-auto text-ink">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="font-sans-display font-semibold text-[28px] sm:text-[32px] tracking-[-0.025em] text-[#113C36] leading-tight">
+          <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
             {t('prog.title')}
           </h1>
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#4A5955] tabular-nums">
-            <span className="px-2.5 py-1 rounded-full bg-[#F3EFE8] font-medium">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] text-ink-soft tabular-nums">
+            <span>
               {data.totalAttempts} {data.totalAttempts === 1 ? t('prog.attemptOne') : t('prog.attemptMany')}
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#F3EFE8] font-medium">
+            <span>
               {data.sessions.length} {data.sessions.length === 1 ? t('prog.sessionOne') : t('prog.sessionMany')}
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#F3EFE8] font-medium">
+            <span>
               {data.writingSubmissions.length}{' '}
               {data.writingSubmissions.length === 1 ? t('prog.writingOne') : t('prog.writingMany')}
             </span>
@@ -133,18 +136,14 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
 
       {/* Top Recurring Traps (aggregated from recent missed attempts' trapTags) */}
       {data.recurringTraps && data.recurringTraps.length > 0 && (
-        <section className="p-5 sm:p-6 rounded-[16px] border border-[#E5DFD5] bg-white space-y-3.5">
+        <section className="space-y-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#A35116]">
-              <Target className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('prog.trapsEyebrow')}</span>
-            </div>
-            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[24px] leading-[30px] tracking-[-0.015em] text-ink">
               {t('prog.trapsTitle')}
             </h2>
-            <p className="text-[13px] text-[#4A5955]">{t('prog.trapsSub')}</p>
+            <p className="text-[15px] text-ink-soft">{t('prog.trapsSub')}</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {data.recurringTraps.map((trap) => {
               const label = trap.tag
                 .replace(/[_-]+/g, ' ')
@@ -152,15 +151,18 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
               return (
                 <div
                   key={`${trap.section}:${trap.tag}`}
-                  className="px-3.5 py-3 rounded-[12px] border border-[#E5DFD5] bg-[#FAF8F5] flex items-center justify-between gap-3"
+                  className="min-h-[68px] px-4 py-3 rounded-[16px] border border-line bg-white flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-[13px] font-sans-display font-semibold text-[#113C36] truncate">
+                    <div className="text-[15px] font-sans-display font-semibold text-ink truncate">
                       {label}
                     </div>
-                    <div className="text-[11px] text-[#615E57] mt-0.5">{sectionLabel(trap.section)}</div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-ink-muted">
+                      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${SECTION_TONE[trap.section].fill}`} />
+                      {sectionLabel(trap.section)}
+                    </div>
                   </div>
-                  <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#FDF0E2] border border-[#A35116]/25 text-[11px] font-sans-display font-semibold text-[#A35116] tabular-nums">
+                  <span className="shrink-0 text-[13px] font-sans-display font-semibold text-repair-text tabular-nums">
                     {t('prog.trapMissCount', { count: trap.missCount })}
                   </span>
                 </div>
@@ -172,26 +174,22 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
 
       {/* Bank-Wide Retained Mastery Dashboard */}
       {ms && (
-        <section className="p-6 sm:p-7 rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] space-y-6">
+        <section className="p-5 sm:p-7 rounded-[20px] bg-white border border-line space-y-7">
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#1D6346]">
-                <Award className="w-4 h-4 shrink-0" />
-                <span>{t('prog.trackerBadge')}</span>
-              </div>
-              <h2 className="font-sans-display font-semibold text-[20px] tracking-[-0.015em] text-[#113C36]">
+              <h2 className="font-sans-display font-semibold text-[24px] leading-[30px] tracking-[-0.015em] text-ink">
                 {t('prog.bankMasteryTitle')}
               </h2>
-              <p className="text-[13px] text-[#4A5955] max-w-2xl leading-relaxed">
+              <p className="text-[15px] leading-6 text-ink-soft max-w-2xl">
                 {t('prog.bankMasteryDesc')}
               </p>
             </div>
-            <div className="text-xs text-[#4A5955] bg-white px-4 py-2.5 rounded-[12px] border border-[#E5DFD5] tabular-nums shrink-0 space-y-1">
+            <div className="text-[14px] text-ink-soft tabular-nums shrink-0 space-y-1 lg:text-right">
               <div>
-                {t('prog.eligibleBankPrefix')} <strong className="text-[#113C36]">{ms.eligibleCount}</strong>{' '}
+                {t('prog.eligibleBankPrefix')} <strong className="text-ink">{ms.eligibleCount}</strong>{' '}
                 {t('prog.eligibleBankSuffix')}
               </div>
-              <div className="text-[11px] text-[#615E57]">
+              <div className="text-[13px] text-ink-muted">
                 {ms.excludedHoldoutCount > 0
                   ? t('prog.separateMeta', {
                       holdout: ms.excludedHoldoutCount,
@@ -206,70 +204,61 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
             </div>
           </div>
 
-          {/* Headline Mastery Percentages */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:gap-4">
-            <div className="min-w-0 p-5 rounded-[14px] border border-[#D4E4DC] bg-[#E5F0EA] space-y-1.5">
-              <div className="text-xs font-sans-display font-semibold text-[#1D6346]">
-                {t('prog.retainedMastery')}
+          {/* Headline mastery percentages: one flat row, no nested cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-line divide-y sm:divide-y-0 sm:divide-x divide-line">
+            {[
+              {
+                label: t('prog.retainedMastery'),
+                value: ms.retainedPercentDisplay,
+                sub: t('prog.masteredCountSub', { retained: ms.retainedCount, eligible: ms.eligibleCount }),
+                tone: 'text-mastered-text',
+              },
+              {
+                label: t('prog.cleanOnce'),
+                value: ms.correctOncePercentDisplay,
+                sub: t('prog.cleanOnceSub', { count: ms.correctOnceOrMoreCount, eligible: ms.eligibleCount }),
+                tone: 'text-ink',
+              },
+              {
+                label: t('prog.firstPassAcc'),
+                value: ms.firstPassPercentDisplay,
+                sub: t('prog.firstPassSub', { count: ms.firstPassCleanCount, eligible: ms.eligibleCount }),
+                tone: 'text-ink',
+              },
+            ].map((stat) => (
+              <div key={stat.label} className="min-w-0 py-5 sm:px-6 sm:first:pl-0 sm:last:pr-0 space-y-1.5">
+                <div className="text-[14px] font-medium text-ink-soft">{stat.label}</div>
+                <div className={`font-serif-display font-normal text-[40px] leading-[44px] tracking-[-0.01em] tabular-nums ${stat.tone}`}>
+                  {stat.value}
+                </div>
+                <div className="text-[13px] text-ink-muted tabular-nums">{stat.sub}</div>
               </div>
-              <div className="font-serif-display font-extrabold text-[32px] lg:text-[38px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
-                {ms.retainedPercentDisplay}
-              </div>
-              <div className="text-xs text-[#4A5955] tabular-nums pt-0.5">
-                {t('prog.masteredCountSub', { retained: ms.retainedCount, eligible: ms.eligibleCount })}
-              </div>
-            </div>
-
-            <div className="min-w-0 p-5 rounded-[14px] border border-[#E5DFD5] bg-white space-y-1.5">
-              <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
-                {t('prog.cleanOnce')}
-              </div>
-              <div className="font-serif-display font-extrabold text-[32px] lg:text-[38px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
-                {ms.correctOncePercentDisplay}
-              </div>
-              <div className="text-xs text-[#615E57] tabular-nums pt-0.5">
-                {t('prog.cleanOnceSub', { count: ms.correctOnceOrMoreCount, eligible: ms.eligibleCount })}
-              </div>
-            </div>
-
-            <div className="min-w-0 p-5 rounded-[14px] border border-[#E5DFD5] bg-white space-y-1.5">
-              <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
-                {t('prog.firstPassAcc')}
-              </div>
-              <div className="font-serif-display font-extrabold text-[32px] lg:text-[38px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
-                {ms.firstPassPercentDisplay}
-              </div>
-              <div className="text-xs text-[#615E57] tabular-nums pt-0.5">
-                {t('prog.firstPassSub', { count: ms.firstPassCleanCount, eligible: ms.eligibleCount })}
-              </div>
-            </div>
+            ))}
           </div>
 
-          {/* 5 Explicit Mutually Exclusive Buckets */}
-          <div className="space-y-2.5">
-            <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
+          {/* Mutually exclusive buckets as one composition meter */}
+          <div className="space-y-3">
+            <div className="text-[14px] font-medium text-ink-soft">
               {t('prog.breakdownTitle', { count: ms.eligibleCount })}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 tabular-nums">
-              {[
-                { label: t('prog.bucketUnseen'), count: ms.unseenCount, cls: 'bg-white border-[#E5DFD5] text-[#113C36]' },
-                { label: t('prog.bucketStage1'), count: ms.correctOnceCount, cls: 'bg-[#F3EFE8] border-[#E5DFD5] text-[#113C36]' },
-                { label: t('prog.bucketStage2'), count: ms.awaitingReviewCount, cls: 'bg-[#EEF5F7] border-[#CDE0E7] text-[#113C36]' },
-                { label: t('prog.bucketRetained'), count: ms.retainedCount, cls: 'bg-[#E5F3EC] border-[#1D6346]/30 text-[#1D6346]' },
-                { label: t('prog.bucketRepair'), count: ms.needsRepairCount, cls: 'bg-[#FDF0E2] border-[#A35116]/30 text-[#A35116]' },
-              ].map((b) => (
-                <div key={b.label} className={`p-3.5 rounded-[12px] border min-w-0 ${b.cls}`}>
-                  <div className="text-[11px] font-medium leading-tight opacity-90 break-words">{b.label}</div>
-                  <div className="font-serif-display font-extrabold text-[24px] leading-none mt-2">{b.count}</div>
-                </div>
-              ))}
-            </div>
+            <UsageMeter
+              height={12}
+              ariaLabel={t('prog.breakdownTitle', { count: ms.eligibleCount })}
+              total={ms.eligibleCount}
+              segments={[
+                { key: 'repair', value: ms.needsRepairCount, swatch: 'bg-repair', label: t('prog.bucketRepair'), display: String(ms.needsRepairCount) },
+                { key: 'retained', value: ms.retainedCount, swatch: 'bg-mastered', label: t('prog.bucketRetained'), display: String(ms.retainedCount) },
+                { key: 'stage2', value: ms.awaitingReviewCount, swatch: 'bg-mastered/45', label: t('prog.bucketStage2'), display: String(ms.awaitingReviewCount) },
+                { key: 'stage1', value: ms.correctOnceCount, swatch: 'bg-seen', label: t('prog.bucketStage1'), display: String(ms.correctOnceCount) },
+              ]}
+              remainder={{ label: t('prog.bucketUnseen'), display: String(ms.unseenCount), value: ms.unseenCount }}
+            />
           </div>
 
           {/* Per-Section Breakdown Table */}
-          <div className="scroll-x border border-[#E5DFD5] rounded-[12px] bg-white">
-            <table className="w-full text-xs text-left tabular-nums whitespace-nowrap">
-              <thead className="bg-[#F3EFE8]/70 border-b border-[#E5DFD5] text-[#4A5955]">
+          <div className="scroll-x border border-line rounded-[12px] bg-white">
+            <table className="w-full text-[14px] text-left tabular-nums whitespace-nowrap">
+              <thead className="bg-canvas border-b border-line text-[13px] text-ink-soft">
                 <tr>
                   <th className="px-4 py-3 font-sans-display font-semibold">{t('prog.colSection')}</th>
                   <th className="px-3.5 py-3 font-sans-display font-semibold">{t('prog.colEligible')}</th>
@@ -281,23 +270,26 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
                   <th className="px-3.5 py-3 font-sans-display font-semibold">{t('prog.colRepair')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5DFD5]">
+              <tbody className="divide-y divide-line">
                 {(['READ', 'MATH', 'THINK'] as SectionCode[]).map((sec) => {
                   const s = ms.bySection[sec];
                   return (
                     <tr key={sec}>
-                      <td className="px-4 py-3 font-sans-display font-semibold text-[#113C36]">
-                        {sectionLabel(sec)}
+                      <td className="px-4 py-3 font-sans-display font-semibold text-ink">
+                        <span className="inline-flex items-center gap-2">
+                          <span aria-hidden className={`h-2 w-2 rounded-full ${SECTION_TONE[sec].fill}`} />
+                          {sectionLabel(sec)}
+                        </span>
                       </td>
                       <td className="px-3.5 py-3">{s.eligible}</td>
-                      <td className="px-3.5 py-3 font-semibold text-[#1D6346]">
+                      <td className="px-3.5 py-3 font-semibold text-mastered-text">
                         {s.retainedPercentDisplay} ({s.retained})
                       </td>
                       <td className="px-3.5 py-3">{s.correctOncePercentDisplay}</td>
                       <td className="px-3.5 py-3">{s.unseen}</td>
                       <td className="px-3.5 py-3">{s.correctOnce}</td>
                       <td className="px-3.5 py-3">{s.awaitingReview}</td>
-                      <td className="px-3.5 py-3 text-[#A35116] font-medium">{s.needsRepair}</td>
+                      <td className={`px-3.5 py-3 font-medium ${s.needsRepair > 0 ? 'text-repair-text' : 'text-ink-muted'}`}>{s.needsRepair}</td>
                     </tr>
                   );
                 })}
@@ -314,15 +306,15 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
             } gap-4 pt-1`}
           >
             {(ms.excludedHoldoutCount > 0 || ms.holdoutSummary.attemptedQuestions > 0) && (
-              <div className="p-4 rounded-[12px] border border-[#E5DFD5] bg-white space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#113C36]">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#1D6346] shrink-0" />
+              <div className="p-4 rounded-[12px] border border-line bg-canvas space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[14px] font-sans-display font-semibold text-ink">
+                  <ShieldCheck className="w-3.5 h-3.5 text-mastered-text shrink-0" />
                   <span>{t('prog.pt3BenchmarkTitle')}</span>
                 </div>
-                <div className="font-serif-display font-extrabold text-[22px] text-[#113C36] tabular-nums">
+                <div className="font-serif-display font-normal text-[26px] leading-8 text-ink tabular-nums">
                   {ms.holdoutSummary.accuracyDisplay}
                 </div>
-                <div className="text-xs text-[#615E57] tabular-nums">
+                <div className="text-[13px] text-ink-muted tabular-nums">
                   {t('prog.pt3BenchmarkSub', {
                     attempted: ms.holdoutSummary.attemptedQuestions,
                     total: ms.holdoutSummary.totalQuestions,
@@ -331,15 +323,15 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
               </div>
             )}
 
-            <div className="p-4 rounded-[12px] border border-[#E5DFD5] bg-white space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#113C36]">
-                <PenTool className="w-3.5 h-3.5 text-[#113C36] shrink-0" />
+            <div className="p-4 rounded-[12px] border border-line bg-canvas space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[14px] font-sans-display font-semibold text-ink">
+                <PenTool className="w-3.5 h-3.5 text-ink shrink-0" />
                 <span>{t('prog.writingProgressTitle')}</span>
               </div>
-              <div className="font-serif-display font-extrabold text-[22px] text-[#113C36] tabular-nums">
+              <div className="font-serif-display font-normal text-[26px] leading-8 text-ink tabular-nums">
                 {t('prog.writingSubmittedCount', { count: ms.writingSummary.submissionsCount })}
               </div>
-              <div className="text-xs text-[#615E57] tabular-nums">
+              <div className="text-[13px] text-ink-muted tabular-nums">
                 {t('prog.writingMarkedSub', {
                   evaluated: ms.writingSummary.evaluatedCount,
                   prompts: ms.writingSummary.totalPrompts,
@@ -347,15 +339,15 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
               </div>
             </div>
 
-            <div className="p-4 rounded-[12px] border border-[#E5DFD5] bg-white space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#113C36]">
-                <BookOpen className="w-3.5 h-3.5 text-[#4A5955] shrink-0" />
+            <div className="p-4 rounded-[12px] border border-line bg-canvas space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[14px] font-sans-display font-semibold text-ink">
+                <BookOpen className="w-3.5 h-3.5 text-ink-soft shrink-0" />
                 <span>{t('prog.archiveTitle')}</span>
               </div>
-              <div className="font-serif-display font-extrabold text-[22px] text-[#113C36] tabular-nums">
+              <div className="font-serif-display font-normal text-[26px] leading-8 text-ink tabular-nums">
                 {t('prog.archivedAttemptsCount', { count: ms.legacyAttemptsCount })}
               </div>
-              <div className="text-xs text-[#615E57]">
+              <div className="text-[13px] text-ink-muted">
                 {t('prog.archiveSub')}
               </div>
             </div>
@@ -378,15 +370,16 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
           return (
             <div
               key={sec}
-              className="p-5 rounded-[14px] bg-white border border-[#E5DFD5] space-y-2"
+              className="p-5 rounded-[20px] bg-white border border-line space-y-2"
             >
-              <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
+              <div className="flex items-center gap-2 text-[14px] font-sans-display font-semibold text-ink-soft">
+                <span aria-hidden className={`h-2 w-2 rounded-full ${SECTION_TONE[sec].fill}`} />
                 {sectionLabel(sec)}
               </div>
-              <div className="font-serif-display font-extrabold text-[30px] leading-none text-[#113C36] tabular-nums">
+              <div className="font-serif-display font-normal text-[40px] leading-[44px] tracking-[-0.01em] text-ink tabular-nums">
                 {acc !== null ? `${acc}%` : '—'}
               </div>
-              <div className="text-xs text-[#615E57] tabular-nums pt-0.5">
+              <div className="text-[13px] text-ink-muted tabular-nums">
                 {t('prog.sectionAttemptsSub', {
                   attempts: st.attempts,
                   avg: st.avgTimeSec,
@@ -403,7 +396,7 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
       {/* Writing Archive */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-sans-display font-semibold text-[19px] tracking-[-0.015em] text-[#113C36]">
+          <h2 className="font-sans-display font-semibold text-[24px] leading-[30px] tracking-[-0.015em] text-ink">
             {t('prog.writingArchiveTitle')}
           </h2>
           {data.writingSubmissions.length >= 2 && (
@@ -411,10 +404,10 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
               type="button"
               aria-pressed={compareEssaysOpen}
               onClick={() => setCompareEssaysOpen((open) => !open)}
-              className={`px-3 py-1.5 rounded-[10px] border text-xs font-sans-display font-semibold cursor-pointer whitespace-nowrap transition-tactile ${
+              className={`h-11 px-4 rounded-[10px] border text-[14px] font-sans-display font-semibold cursor-pointer whitespace-nowrap transition-tactile ${
                 compareEssaysOpen
-                  ? 'border-[#113C36] bg-[#E5F0EA] text-[#113C36]'
-                  : 'border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-[#113C36]'
+                  ? 'border-ink bg-white text-ink'
+                  : 'border-line-strong bg-white hover:bg-canvas text-ink'
               }`}
             >
               {compareEssaysOpen ? t('prog.compareHide') : t('prog.compareToggle')}
@@ -422,7 +415,7 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
           )}
         </div>
         {data.writingSubmissions.length === 0 ? (
-          <p className="text-sm text-[#4A5955] p-5 rounded-[14px] border border-[#E5DFD5] bg-[#FAF8F5]">
+          <p className="text-[15px] text-ink-soft p-5 rounded-[20px] border border-line bg-white">
             {t('prog.noWritingYet')}
           </p>
         ) : compareEssaysOpen && data.writingSubmissions.length >= 2 ? (
@@ -443,21 +436,21 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
               return (
                 <div
                   key={sub.submissionId}
-                  className="p-5 rounded-[14px] border border-[#E5DFD5] bg-[#FAF8F5] space-y-2.5"
+                  className="p-5 rounded-[20px] border border-line bg-white space-y-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A5955] tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-soft tabular-nums">
                     <div className="flex flex-wrap items-center gap-2">
                       <span>{formatDate(sub.submittedAt, true)}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5DFD5]">
+                      <span>
                         {t('rev.wordsCount', { count: sub.wordCount })}
                       </span>
                       {latestEval && evalBand ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#E5F0EA] text-[#113C36] font-sans-display font-semibold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-writing-bg text-writing-text font-sans-display font-semibold">
                           {t('rev.bandWithLetter', { band: evalBand })} ({evalMarks}/{evalMax})
                           {latestEval.bandCappedByTopicAdherence ? t('prog.cappedBadge') : ''}
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-[#615E57] font-medium">
+                        <span className="text-ink-muted font-medium">
                           {t('prog.notYetGraded')}
                         </span>
                       )}
@@ -465,12 +458,12 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
                     <button
                       type="button"
                       onClick={() => onOpenSession(sub.sessionId)}
-                      className="px-3 py-1 rounded-[8px] border border-[#CFC6B9] bg-white hover:bg-[#113C36] hover:text-white hover:border-[#113C36] text-[#113C36] font-sans-display font-semibold transition-tactile cursor-pointer whitespace-nowrap"
+                      className="h-11 px-4 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[14px] text-ink font-sans-display font-semibold transition-tactile cursor-pointer whitespace-nowrap"
                     >
                       {t('prog.openReview')}
                     </button>
                   </div>
-                  <p className="font-serif-text text-[15px] text-[#113C36] line-clamp-3 whitespace-pre-line leading-relaxed">
+                  <p className="font-serif-text text-[17px] leading-7 text-ink line-clamp-3 whitespace-pre-line">
                     {sub.responseText}
                   </p>
                 </div>
@@ -482,17 +475,17 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
 
       {/* Session History */}
       <section className="space-y-3">
-        <h2 className="font-sans-display font-semibold text-[19px] tracking-[-0.015em] text-[#113C36]">
+        <h2 className="font-sans-display font-semibold text-[24px] leading-[30px] tracking-[-0.015em] text-ink">
           {t('prog.sessionHistoryTitle')}
         </h2>
         {data.sessions.length === 0 ? (
-          <p className="text-sm text-[#4A5955] p-5 rounded-[14px] border border-[#E5DFD5] bg-[#FAF8F5]">
+          <p className="text-[15px] text-ink-soft p-5 rounded-[20px] border border-line bg-white">
             {t('prog.noSessionsYet')}
           </p>
         ) : (
-          <div className="scroll-x border border-[#E5DFD5] rounded-[14px] bg-white">
-            <table className="w-full min-w-[34rem] text-sm text-left tabular-nums">
-              <thead className="border-b border-[#E5DFD5] bg-[#FAF8F5] text-xs text-[#4A5955]">
+          <div className="scroll-x border border-line rounded-[20px] bg-white">
+            <table className="w-full min-w-[34rem] text-[15px] text-left tabular-nums">
+              <thead className="border-b border-line bg-canvas text-[13px] text-ink-soft">
                 <tr>
                   <th className="px-4 py-3 font-sans-display font-semibold">{t('prog.colSession')}</th>
                   <th className="px-4 py-3 font-sans-display font-semibold">{t('prog.colType')}</th>
@@ -501,28 +494,26 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
                   <th className="px-4 py-3 font-sans-display font-semibold text-right">{t('prog.colAction')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5DFD5]">
+              <tbody className="divide-y divide-line">
                 {data.sessions.map((s) => (
                   <tr key={s.sessionId}>
-                    <td className="px-4 py-3 font-sans-display font-medium text-[#113C36]">
-                      {s.mode === 'repair_drill' && s.plannedQuestionCount
-                        ? t('repair.sessionTitle', { count: s.plannedQuestionCount })
-                        : s.title || s.sessionId}
+                    <td className="px-4 py-3 font-sans-display font-medium text-ink">
+                      {sessionDisplayTitle(s, t)}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#4A5955] capitalize">
-                      {s.mode === 'repair_drill' ? t('repair.modeLabel') : s.mode.replace(/_/g, ' ')}
+                    <td className="px-4 py-3 text-[14px] text-ink-soft capitalize">
+                      {sessionModeLabel(s.mode, t)}
                     </td>
-                    <td className="px-4 py-3 text-xs font-medium text-[#113C36]">
+                    <td className="px-4 py-3 text-[14px] font-medium text-ink">
                       {s.status === 'submitted' ? `${s.correctSlots} / ${s.totalSlots}` : t('home.inProgress')}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#615E57]">
+                    <td className="px-4 py-3 text-[14px] text-ink-muted">
                       {formatDate(s.startedAt)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => onOpenSession(s.sessionId)}
-                        className="px-3 py-1 rounded-[8px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] cursor-pointer whitespace-nowrap"
+                        className="h-11 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[14px] font-sans-display font-semibold text-ink cursor-pointer whitespace-nowrap transition-tactile"
                       >
                         {s.status === 'submitted' ? t('home.review') : t('home.resume')}
                       </button>

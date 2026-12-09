@@ -17,7 +17,7 @@ import {
  * from the row (normal / hover / selected all opaque), a hairline edge and a soft shadow cue.
  */
 const STICKY_COL =
-  'sticky left-0 z-[1] min-w-[9.5rem] max-w-[52vw] sm:max-w-none shadow-[inset_-1px_0_0_#E5DFD5,8px_0_10px_-8px_rgba(17,60,54,0.14)]';
+  'sticky left-0 z-[1] min-w-[9.5rem] max-w-[52vw] sm:max-w-none shadow-[inset_-1px_0_0_#E8E6E1,8px_0_10px_-8px_rgba(31,30,29,0.14)]';
 
 interface LearnersPanelProps {
   learnersData: AdminLearnersResponse;
@@ -95,25 +95,25 @@ export function LearnersPanel({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-5">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
-            <h2 className="font-sans-display font-semibold text-[18px] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[18px] text-ink">
               {t('learners.panelTitle')}
             </h2>
-            <p className="text-xs text-[#4A5955] leading-relaxed">
+            <p className="text-xs text-ink-soft leading-relaxed">
               {t('learners.panelDesc')}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
-            <span className="px-3 py-1.5 rounded-[10px] bg-[#FAF8F5] border border-[#E5DFD5] text-[#4A5955]">
+            <span className="px-3 py-1.5 rounded-[10px] bg-canvas border border-line text-ink-soft">
               {t('learners.currentlyViewingLabel')}:{' '}
-              <strong className="text-[#113C36]">
+              <strong className="text-ink">
                 {viewingLearner ? getLearnerDisplayName(viewingLearner) : t('admin.noLearnerCatalogPill')}
               </strong>
             </span>
-            <span className="px-3 py-1.5 rounded-[10px] bg-[#E5F0EA]/70 border border-[#C5DDD1] text-[#113C36]">
+            <span className="px-3 py-1.5 rounded-[10px] bg-select/70 border border-line text-ink">
               {t('learners.primaryLearnerLabel')}:{' '}
               <strong>
                 {primaryLearner ? getLearnerDisplayName(primaryLearner) : t('learners.nonePinnedLabel')}
@@ -123,7 +123,7 @@ export function LearnersPanel({
         </div>
 
         {studentCount === 0 && (
-          <div className="px-4 py-3 rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] text-xs text-[#4A5955] leading-relaxed">
+          <div className="px-4 py-3 rounded-[12px] bg-canvas border border-line text-xs text-ink-soft leading-relaxed">
             {t('learners.noStudentsYetHint')}
           </div>
         )}
@@ -132,7 +132,7 @@ export function LearnersPanel({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search
-                className="w-3.5 h-3.5 text-[#615E57] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -141,14 +141,14 @@ export function LearnersPanel({
                 onChange={(e) => handleQueryChange(e.target.value)}
                 placeholder={t('learners.searchPlaceholder')}
                 aria-label={t('learners.searchPlaceholder')}
-                className="w-full rounded-[10px] border border-[#D8D1C6] bg-[#FAF8F5] py-2 pl-9 pr-8 text-xs text-[#113C36] placeholder:text-[#615E57] focus:border-[#113C36] focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                className="min-h-11 w-full rounded-[10px] border border-line-strong bg-canvas py-2 pl-9 pr-11 text-xs text-ink placeholder:text-ink-muted focus:border-ink focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => handleQueryChange('')}
                   aria-label={t('learners.clearFiltersBtn')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#615E57] hover:text-[#113C36] cursor-pointer p-0.5"
+                  className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-[10px] text-ink-muted hover:text-ink cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -158,8 +158,8 @@ export function LearnersPanel({
             <div className="flex flex-wrap items-center gap-2">
               <SegmentedControl
                 ariaLabel={t('learners.colRole')}
-                className="bg-[#FAF8F5] border-[#D8D1C6]"
-                segmentClassName="px-2.5 py-1"
+                className="bg-canvas border-line-strong"
+                segmentClassName="px-2.5 min-h-11"
                 value={roleFilter}
                 onChange={handleRoleChange}
                 options={[
@@ -173,7 +173,7 @@ export function LearnersPanel({
                 value={sortBy}
                 onChange={(e) => handleSortChange(e.target.value as LearnerSortKey)}
                 aria-label={t('learners.sortAria')}
-                className="rounded-[10px] border border-[#D8D1C6] bg-white px-3 py-1.5 text-xs font-sans-display font-medium text-[#113C36] focus:border-[#113C36] focus:outline-none cursor-pointer"
+                className="min-h-11 rounded-[10px] border border-line-strong bg-white px-3 py-1.5 text-xs font-sans-display font-medium text-ink focus:border-ink focus:outline-none cursor-pointer"
               >
                 <option value="default">{t('learners.sortDefault')}</option>
                 <option value="unseen_asc">{t('learners.sortUnseenAsc')}</option>
@@ -185,11 +185,11 @@ export function LearnersPanel({
           </div>
         )}
 
-        <div className="scroll-x rounded-[14px] border border-[#E5DFD5] bg-white">
+        <div className="scroll-x rounded-[14px] border border-line bg-white">
           <table className="w-full border-separate border-spacing-0 text-left text-xs tabular-nums">
             <thead>
-              <tr className="bg-[#FAF8F5] text-[#615E57] [&>th]:border-b [&>th]:border-[#EFEAE0]">
-                <th className={`${STICKY_COL} bg-[#FAF8F5] px-3.5 py-2.5 font-sans-display font-semibold`}>{t('learners.colAccount')}</th>
+              <tr className="bg-canvas text-ink-muted [&>th]:border-b [&>th]:border-shell">
+                <th className={`${STICKY_COL} bg-canvas px-3.5 py-2.5 font-sans-display font-semibold`}>{t('learners.colAccount')}</th>
                 <th className="px-2.5 py-2.5 text-right font-sans-display font-semibold">{t('learners.colUnseen')}</th>
                 <th className="px-2.5 py-2.5 text-right font-sans-display font-semibold">{t('learners.colDone')}</th>
                 <th className="px-2.5 py-2.5 text-right font-sans-display font-semibold whitespace-nowrap">{t('learners.colInReview')}</th>
@@ -206,12 +206,12 @@ export function LearnersPanel({
                 <tr>
                   <td colSpan={10} className="px-4 py-10 text-center">
                     <div className="space-y-3">
-                      <p className="text-xs text-[#615E57]">{t('learners.noFilterMatches')}</p>
+                      <p className="text-xs text-ink-muted">{t('learners.noFilterMatches')}</p>
                       {hasActiveFilters && (
                         <button
                           type="button"
                           onClick={handleClearFilters}
-                          className="inline-flex items-center px-3 py-1.5 rounded-[8px] border border-[#CFC6B9] bg-white text-xs font-sans-display font-semibold text-[#113C36] hover:bg-[#F3EFE8] cursor-pointer transition-tactile"
+                          className="inline-flex min-h-11 items-center px-3 py-1.5 rounded-[8px] border border-line-strong bg-white text-xs font-sans-display font-semibold text-ink hover:bg-shell cursor-pointer transition-tactile"
                         >
                           {t('learners.clearFiltersBtn')}
                         </button>
@@ -227,19 +227,19 @@ export function LearnersPanel({
                   return (
                     <tr
                       key={l.uid}
-                      className={`transition-colors duration-150 [&>td]:border-b [&>td]:border-[#F2EDE4] last:[&>td]:border-b-0 ${
-                        isViewing ? 'bg-[#F3F8F5]' : 'bg-white hover:bg-[#FBFAF7]'
+                      className={`transition-colors duration-150 [&>td]:border-b [&>td]:border-shell last:[&>td]:border-b-0 ${
+                        isViewing ? 'bg-canvas' : 'bg-white hover:bg-canvas'
                       }`}
                     >
                       <td className={`${STICKY_COL} bg-inherit px-3.5 py-3`}>
-                        <div className="flex flex-wrap items-center gap-1.5 font-sans-display font-semibold text-[#113C36]">
-                          <UserRound className="w-3.5 h-3.5 text-[#4A5955] shrink-0" />
+                        <div className="flex flex-wrap items-center gap-1.5 font-sans-display font-semibold text-ink">
+                          <UserRound className="w-3.5 h-3.5 text-ink-soft shrink-0" />
                           <span>{getLearnerDisplayName(l)}</span>
                           <span
                             className={`inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
                               l.role === 'admin'
-                                ? 'bg-[#EFEAE0] text-[#4A5955]'
-                                : 'bg-[#E5F0EA] text-[#1D6346]'
+                                ? 'bg-shell text-ink-soft'
+                                : 'bg-mastered-bg text-mastered-text'
                             }`}
                           >
                             {l.role === 'admin'
@@ -247,58 +247,60 @@ export function LearnersPanel({
                               : t('learners.studentRoleTag')}
                           </span>
                           {isYou && (
-                            <span className="rounded-full bg-[#ECE8E1] px-1.5 py-0.5 text-[10px] font-medium text-[#4A5955]">
+                            <span className="rounded-full bg-stone px-1.5 py-0.5 text-[10px] font-medium text-ink-soft">
                               {t('admin.youTag')}
                             </span>
                           )}
                           {isPrimary && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[#113C36] px-1.5 py-0.5 text-[10px] text-white">
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-ink px-1.5 py-0.5 text-[10px] text-white">
                               <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                               <span>{t('learners.primaryTag')}</span>
                             </span>
                           )}
                         </div>
                         {l.email && (
-                          <div className="text-[11px] text-[#615E57] mt-0.5 pl-5 truncate max-w-[38vw] sm:max-w-[210px]">{l.email}</div>
+                          <div className="text-[11px] text-ink-muted mt-0.5 pl-5 truncate max-w-[38vw] sm:max-w-[210px]">{l.email}</div>
                         )}
                       </td>
-                      <td className="px-2.5 py-3 text-right whitespace-nowrap font-medium text-[#113C36]">
+                      <td className="px-2.5 py-3 text-right whitespace-nowrap font-medium text-ink">
                         {l.unseenLiveCount} ({l.unseenLivePercent}%)
                       </td>
-                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-[#1D6346] font-semibold">
+                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-mastered-text font-semibold">
                         {l.doneLiveCount}
                       </td>
-                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-[#4A5955]">
+                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-ink-soft">
                         {l.inReviewLiveCount}
                       </td>
-                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-[#A35116] font-medium">
+                      <td className={`px-2.5 py-3 text-right whitespace-nowrap font-medium ${l.needsRepairLiveCount > 0 ? 'text-repair-text' : 'text-ink-muted'}`}>
                         {l.needsRepairLiveCount}
                       </td>
-                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-[#4A5955]">
-                        {l.estimatedRunwayDays}d
+                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-ink-soft">
+                        {l.estimatedRunwayDays}{t('time.dayUnit')}
                       </td>
-                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-[#113C36] font-medium">
+                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-ink font-medium">
                         {l.sessionsCount}
                       </td>
-                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-[#4A5955]">
+                      <td className="px-2.5 py-3 text-right whitespace-nowrap text-ink-soft">
                         {l.attemptsCount}
                       </td>
-                      <td className="px-2.5 py-3 whitespace-nowrap text-[#615E57]">
+                      <td className="px-2.5 py-3 whitespace-nowrap text-ink-muted">
                         {l.lastActiveAtIso ? formatDate(l.lastActiveAtIso) : t('learners.neverActive')}
                       </td>
-                      <td className="px-3.5 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="px-3.5 py-1 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end">
                           <button
                             type="button"
                             disabled={isViewing}
                             onClick={() => onSelectLearner(l.uid)}
-                            className={`px-2.5 py-1.5 rounded-[8px] border text-[11px] font-sans-display font-semibold cursor-pointer transition-tactile disabled:cursor-default ${
-                              isViewing
-                                ? 'border-[#113C36] bg-[#113C36] text-white'
-                                : 'border-[#CFC6B9] bg-white text-[#113C36] hover:bg-[#F3EFE8]'
-                            }`}
+                            className="group inline-flex min-h-11 min-w-11 items-center justify-center rounded-[8px] cursor-pointer transition-tactile disabled:cursor-default"
                           >
-                            {isViewing ? t('learners.focusedTag') : t('learners.focusBtn')}
+                            <span className={`px-2.5 py-1.5 rounded-[8px] border text-[11px] font-sans-display font-semibold ${
+                              isViewing
+                                ? 'border-ink bg-ink text-white'
+                                : 'border-line-strong bg-white text-ink group-hover:bg-shell'
+                            }`}>
+                              {isViewing ? t('learners.focusedTag') : t('learners.focusBtn')}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -307,16 +309,15 @@ export function LearnersPanel({
                             title={isPrimary ? t('learners.unpinnedPrimaryBtn') : t('learners.setPrimaryBtn')}
                             aria-label={isPrimary ? t('learners.unpinnedPrimaryBtn') : t('learners.setPrimaryBtn')}
                             aria-pressed={isPrimary}
-                            className={`w-7 h-7 inline-flex items-center justify-center rounded-[8px] border cursor-pointer transition-tactile disabled:opacity-50 ${
-                              isPrimary
-                                ? 'border-[#113C36]/35 bg-[#E5F0EA] text-[#113C36] hover:bg-[#D5E7DD]'
-                                : 'border-[#D8D1C6] bg-white text-[#615E57] hover:text-[#113C36] hover:bg-[#F3EFE8]'
-                            }`}
+                            className="group grid size-11 place-items-center rounded-[8px] cursor-pointer transition-tactile disabled:opacity-50"
                           >
-                            <Star
-                              className={`w-3.5 h-3.5 shrink-0 ${isPrimary ? 'fill-current' : ''}`}
-                              aria-hidden="true"
-                            />
+                            <span className={`grid size-7 place-items-center rounded-[8px] border ${
+                              isPrimary
+                                ? 'border-ink/35 bg-select text-ink group-hover:bg-stone'
+                                : 'border-line-strong bg-white text-ink-muted group-hover:text-ink group-hover:bg-shell'
+                            }`}>
+                              <Star className={`w-3.5 h-3.5 ${isPrimary ? 'fill-current' : ''}`} aria-hidden="true" />
+                            </span>
                           </button>
                           {onDeleteLearner && !isYou && (
                             <button
@@ -327,9 +328,11 @@ export function LearnersPanel({
                               }}
                               title={`${t('learners.deleteBtn')} ${getLearnerDisplayName(l)}`}
                               aria-label={`${t('learners.deleteBtn')} ${getLearnerDisplayName(l)}`}
-                              className="w-7 h-7 inline-flex items-center justify-center rounded-[8px] border border-[#B83A28]/25 bg-white hover:bg-[#FDECEB] text-[#B83A28] cursor-pointer transition-tactile"
+                              className="group grid size-11 place-items-center rounded-[8px] cursor-pointer transition-tactile"
                             >
-                              <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span className="grid size-7 place-items-center rounded-[8px] border border-repair-text/25 bg-white group-hover:bg-repair-bg text-repair-text">
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </span>
                             </button>
                           )}
                         </div>
@@ -343,7 +346,7 @@ export function LearnersPanel({
         </div>
 
         {filteredLearners.length > LEARNERS_PAGE_SIZE && (
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#4A5955] tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-soft tabular-nums">
             <span>
               {t('learners.paginationShowing', {
                 start: pageStart + 1,
@@ -356,7 +359,7 @@ export function LearnersPanel({
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-3 py-1.5 rounded-[8px] border border-[#CFC6B9] bg-white font-sans-display font-semibold text-[#113C36] hover:bg-[#F3EFE8] cursor-pointer transition-tactile disabled:opacity-45 disabled:cursor-default"
+                className="min-h-11 px-3 py-1.5 rounded-[8px] border border-line-strong bg-white font-sans-display font-semibold text-ink hover:bg-shell cursor-pointer transition-tactile disabled:opacity-45 disabled:cursor-default"
               >
                 {t('learners.paginationPrev')}
               </button>
@@ -367,7 +370,7 @@ export function LearnersPanel({
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-3 py-1.5 rounded-[8px] border border-[#CFC6B9] bg-white font-sans-display font-semibold text-[#113C36] hover:bg-[#F3EFE8] cursor-pointer transition-tactile disabled:opacity-45 disabled:cursor-default"
+                className="min-h-11 px-3 py-1.5 rounded-[8px] border border-line-strong bg-white font-sans-display font-semibold text-ink hover:bg-shell cursor-pointer transition-tactile disabled:opacity-45 disabled:cursor-default"
               >
                 {t('learners.paginationNext')}
               </button>
@@ -379,17 +382,17 @@ export function LearnersPanel({
         <div
           className={`p-4 rounded-[14px] border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
             isCatalogMode
-              ? 'bg-[#E5F0EA]/60 border-[#113C36]/40'
-              : 'bg-[#FAF8F5] border-[#E5DFD5]'
+              ? 'bg-select/60 border-ink/40'
+              : 'bg-canvas border-line'
           }`}
         >
           <div className="flex items-start gap-3 min-w-0">
-            <Library className="w-4 h-4 text-[#113C36] shrink-0 mt-0.5" />
+            <Library className="w-4 h-4 text-ink shrink-0 mt-0.5" />
             <div className="space-y-0.5 min-w-0">
-              <div className="font-sans-display font-semibold text-xs text-[#113C36]">
+              <div className="font-sans-display font-semibold text-xs text-ink">
                 {t('learners.catalogCardTitle')}
               </div>
-              <p className="text-xs text-[#4A5955] leading-relaxed">
+              <p className="text-xs text-ink-soft leading-relaxed">
                 {t('learners.catalogCardDesc')}
               </p>
             </div>
@@ -398,10 +401,10 @@ export function LearnersPanel({
             type="button"
             disabled={isCatalogMode}
             onClick={() => onSelectLearner('none')}
-            className={`px-3.5 py-2 rounded-[10px] border text-xs font-sans-display font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-tactile disabled:cursor-default ${
+            className={`min-h-11 px-3.5 py-2 rounded-[10px] border text-xs font-sans-display font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-tactile disabled:cursor-default ${
               isCatalogMode
-                ? 'border-[#113C36] bg-[#113C36] text-white'
-                : 'border-[#CFC6B9] bg-white text-[#113C36] hover:bg-[#F3EFE8]'
+                ? 'border-ink bg-ink text-white'
+                : 'border-line-strong bg-white text-ink hover:bg-shell'
             }`}
           >
             {isCatalogMode ? t('learners.catalogActiveBtn') : t('learners.switchCatalogBtn')}
@@ -439,7 +442,7 @@ export function LearnersPanel({
         }}
       >
         {pendingDelete && (
-          <p className="text-xs text-[#4A5955] leading-relaxed">
+          <p className="text-xs text-ink-soft leading-relaxed">
             {t('learners.deleteModalBody', {
               sessions: pendingDelete.sessionsCount,
               attempts: pendingDelete.attemptsCount,
@@ -447,8 +450,8 @@ export function LearnersPanel({
           </p>
         )}
 
-        <div className="space-y-2 rounded-[12px] bg-[#FDECEB] border border-[#B83A28]/25 p-3.5">
-          <p className="text-xs text-[#B83A28]">
+        <div className="space-y-2 rounded-[12px] bg-repair-bg border border-repair-text/25 p-3.5">
+          <p className="text-xs text-repair-text">
             {t('settings.deleteConfirmPrefix')}{' '}
             <strong className="font-mono-code">DELETE</strong>{' '}
             {t('data.resetConfirmSuffix')}
@@ -460,7 +463,7 @@ export function LearnersPanel({
             value={deleteConfirmInput}
             onChange={(e) => setDeleteConfirmInput(e.target.value)}
             placeholder={t('settings.deletePlaceholder')}
-            className="w-full px-3 py-2 rounded-[10px] border border-[#B83A28]/40 bg-white text-xs font-mono-code text-[#113C36] focus:outline-none"
+            className="min-h-11 w-full px-3 py-2 rounded-[10px] border border-repair-text/40 bg-white text-xs font-mono-code text-ink focus:outline-none"
           />
         </div>
       </ConfirmDialog>

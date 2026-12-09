@@ -6,6 +6,11 @@
   "regions": [
     "syd1"
   ],
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 300
+    }
+  },
   "rewrites": [
     {
       "source": "/api/:path*",

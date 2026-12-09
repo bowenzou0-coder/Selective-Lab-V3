@@ -27,7 +27,7 @@ export interface NumericInputProps {
 }
 
 const BARE_INPUT_CLASS =
-  'w-full px-3 py-2 rounded-[10px] border border-[#CFC6B9] bg-white text-sm text-[#113C36] tabular-nums disabled:bg-[#F3EFE8] disabled:text-[#615E57] disabled:cursor-not-allowed focus:outline-none focus:border-[#113C36]';
+  'w-full px-3 py-2 rounded-[10px] border border-line-strong bg-white text-sm text-ink tabular-nums disabled:bg-shell disabled:text-ink-muted disabled:cursor-not-allowed focus:outline-none focus:border-ink';
 
 function stepDecimals(step: number): number {
   const text = String(step);
@@ -125,7 +125,7 @@ export function NumericInput({
         showRange || stepper || suffix
           ? `min-w-0 flex-1 bg-transparent ${
               compact ? 'px-2 py-1 text-xs text-center font-semibold' : 'px-3 py-2 text-sm'
-            } text-[#113C36] tabular-nums focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`
+            } text-ink tabular-nums focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`
           : `${BARE_INPUT_CLASS} ${className}`
       }
     />
@@ -135,13 +135,13 @@ export function NumericInput({
 
   const fieldName = label || t('common.valueFallback');
   const stepButtonClass = compact
-    ? 'grid w-7 shrink-0 cursor-pointer place-items-center text-[#4A5955] transition-[background-color,color] duration-150 hover:bg-[#F3EFE8] hover:text-[#113C36] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#113C36] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
-    : 'grid w-8 shrink-0 cursor-pointer place-items-center text-[#4A5955] transition-[background-color,color] duration-150 hover:bg-[#F3EFE8] hover:text-[#113C36] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#113C36] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
+    ? 'grid w-10 shrink-0 cursor-pointer place-items-center text-ink-soft transition-[background-color,color] duration-150 hover:bg-shell hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
+    : 'grid w-11 shrink-0 cursor-pointer place-items-center text-ink-soft transition-[background-color,color] duration-150 hover:bg-shell hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
 
   return (
     <div
-      className={`flex w-full items-stretch overflow-hidden rounded-[10px] border border-[#CFC6B9] focus-within:border-[#113C36] has-[input:focus-visible]:[outline:3px_solid_rgba(17,60,54,0.2)] ${
-        disabled ? 'bg-[#F3EFE8] text-[#615E57]' : 'bg-white'
+      className={`flex w-full min-h-11 items-stretch overflow-hidden rounded-[10px] border border-line-strong focus-within:border-ink has-[input:focus-visible]:[outline:3px_solid_rgba(31,30,29,0.2)] ${
+        disabled ? 'bg-shell text-ink-muted' : 'bg-white'
       } ${className}`}
     >
       {stepper && (
@@ -152,7 +152,7 @@ export function NumericInput({
           aria-label={t('common.decreaseValue', { label: fieldName })}
           onClick={() => nudge(-1)}
           data-focus-ring="inset"
-          className={`${stepButtonClass} border-r border-[#E5DFD5]`}
+          className={`${stepButtonClass} border-r border-line`}
         >
           <Minus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden="true" />
         </button>
@@ -160,7 +160,7 @@ export function NumericInput({
       {input}
       {suffix && (
         <span
-          className={`self-center whitespace-nowrap ${compact ? 'pr-2 text-[11px]' : 'pr-2.5 text-xs'} text-[#615E57] font-medium select-none`}
+          className={`self-center whitespace-nowrap ${compact ? 'pr-2 text-[11px]' : 'pr-2.5 text-xs'} text-ink-muted font-medium select-none`}
           aria-hidden="true"
         >
           {suffix}
@@ -169,7 +169,7 @@ export function NumericInput({
       {showRange && (
         <span
           id={rangeId}
-          className="self-center whitespace-nowrap pr-2.5 text-[11px] text-[#615E57] tabular-nums select-none"
+          className="self-center whitespace-nowrap pr-2.5 text-[11px] text-ink-muted tabular-nums select-none"
         >
           <span aria-hidden="true">
             {min}–{max}
@@ -185,7 +185,7 @@ export function NumericInput({
           aria-label={t('common.increaseValue', { label: fieldName })}
           onClick={() => nudge(1)}
           data-focus-ring="inset"
-          className={`${stepButtonClass} border-l border-[#E5DFD5]`}
+          className={`${stepButtonClass} border-l border-line`}
         >
           <Plus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden="true" />
         </button>

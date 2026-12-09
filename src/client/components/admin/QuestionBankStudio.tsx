@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { api, type AdminLearnerSummary, type PaginatedQuestionsResponse } from '../../api';
 import { poolStatusToQcStatus, qcStatusToPoolStatus, type BankPoolStatus } from '../../../shared/bankStatus';
-import type { QcStatus, QuestionItem } from '../../../shared/contracts';
+import type { QcStatus } from '../../../shared/contracts';
 import { useI18n } from '../../i18n';
 import { createUndoStack, useUndoRedoShortcuts, type UndoStack } from '../../undoHistory';
 import { BankFilterBar } from './bank/BankFilterBar';
@@ -70,6 +71,23 @@ export function QuestionBankStudio({
   const [uploadingQid, setUploadingQid] = useState<string | null>(null);
   const [undoBusy, setUndoBusy] = useState(false);
   const inspectorRef = useRef<HTMLElement>(null);
+  const listColRef = useRef<HTMLDivElement>(null);
+  const inspectorColRef = useRef<HTMLDivElement>(null);
+  /** True when the inspector sits under the list (narrow container) rather than beside it. */
+  const isStacked = () => {
+    const list = listColRef.current;
+    const insp = inspectorColRef.current;
+    return Boolean(list && insp && insp.offsetTop > list.offsetTop + 8);
+  };
+  const backToResults = () => {
+    const row = listColRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.focus({ preventScroll: true });
+    } else {
+      listColRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
   const statusUndoStackRef = useRef<UndoStack<BankStatusUndoEntry> | null>(null);
   if (!statusUndoStackRef.current) {
     statusUndoStackRef.current = createUndoStack<BankStatusUndoEntry>(40);
@@ -138,10 +156,10 @@ export function QuestionBankStudio({
   const handleSelect = useCallback((qid: string) => {
     setSelectedQid(qid);
     setPinnedQid('');
-    // On stacked (mobile) layouts the inspector sits below the list; bring it into view.
-    if (!window.matchMedia('(min-width: 1280px)').matches) {
-      requestAnimationFrame(() => inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
+    // On stacked layouts the inspector sits below the list; bring it into view.
+    requestAnimationFrame(() => {
+      if (isStacked()) inspectorColRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }, []);
 
   const handleToggleCheck = useCallback((qid: string) => {
@@ -366,7 +384,7 @@ export function QuestionBankStudio({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       {bank.poolHealth && (
         <BankMetricsBar
           poolHealth={bank.poolHealth}
@@ -395,10 +413,21 @@ export function QuestionBankStudio({
         onOpenSimulator={() => setSimOpen(true)}
         loading={bank.loading}
         batchSummaries={bank.batchSummaries}
+        sectionCounts={
+          bank.poolHealth
+            ? {
+                '': bank.poolHealth.liveCount,
+                READ: bank.poolHealth.bySectionLive.READ.live,
+                MATH: bank.poolHealth.bySectionLive.MATH.live,
+                THINK: bank.poolHealth.bySectionLive.THINK.live,
+                WRIT: bank.poolHealth.bySectionLive.WRIT.live,
+              }
+            : undefined
+        }
       />
 
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-5">
+      <div className="grid grid-cols-1 items-start gap-5 @[760px]:grid-cols-[minmax(300px,0.85fr)_minmax(400px,1.15fr)]">
+        <div ref={listColRef} className="min-w-0">
           <BankQuestionList
             questions={questions}
             stimuliById={bank.stimuliById}
@@ -424,16 +453,28 @@ export function QuestionBankStudio({
             onSimulateSelected={() => setSimOpen(true)}
           />
         </div>
-        <div className="min-w-0 xl:col-span-7 space-y-2">
+        <div
+          ref={inspectorColRef}
+          className="min-w-0 scroll-mt-4 space-y-2 @[760px]:sticky @[760px]:top-4 @[760px]:max-h-[calc(100dvh-2rem)] @[760px]:overflow-y-auto @[760px]:overscroll-contain @[760px]:rounded-[20px]">
+          {selectedQuestion && (
+            <button
+              type="button"
+              onClick={backToResults}
+              className="@[760px]:hidden inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-strong bg-white px-3.5 font-sans-display text-[14px] font-semibold text-ink transition-tactile hover:bg-canvas"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+              {t('bank.backToResults')}
+            </button>
+          )}
           {pinnedStatus === 'ready' && selectedQuestion && (
-            <p className="rounded-[10px] border border-[#E5DFD5] bg-[#FAF8F5] px-3 py-2 text-xs text-[#4A5955]">
+            <p className="rounded-[12px] border border-line bg-white px-4 py-2.5 text-[13px] text-ink-soft">
               {t('bank.deepLinkNote')}
             </p>
           )}
           {pinnedStatus === 'loading' || pinnedStatus === 'missing' ? (
             <div
               role={pinnedStatus === 'missing' ? 'alert' : 'status'}
-              className="rounded-[16px] border border-[#E5DFD5] bg-white py-16 px-6 text-center text-sm text-[#615E57] break-all"
+              className="rounded-[20px] border border-line bg-white py-16 px-6 text-center text-[15px] text-ink-muted break-all"
             >
               {pinnedStatus === 'missing'
                 ? t('bank.deepLinkMissing', { id: pinnedQid })
@@ -453,9 +494,10 @@ export function QuestionBankStudio({
               onDelete={() => void handleDeleteQuestions([selectedQuestion.questionId])}
               uploading={uploadingQid === selectedQuestion.questionId}
               onUploadVisual={(e) => void handleVisualUpload(e, selectedQuestion.questionId)}
+              openFlags={bank.openFlagsByQid[selectedQuestion.questionId] || 0}
             />
           ) : (
-            <div className="rounded-[16px] border border-[#E5DFD5] bg-white py-16 text-center text-sm text-[#615E57]">
+            <div className="rounded-[20px] border border-line bg-white py-16 px-6 text-center text-[15px] text-ink-muted">
               {bank.loading ? t('bank.loading') : t('bank.selectOnePrompt')}
             </div>
           )}

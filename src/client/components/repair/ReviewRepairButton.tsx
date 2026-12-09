@@ -45,16 +45,16 @@ export function ReviewRepairButton({ sessionMode, questions, reviewResults, onLa
         aria-describedby={noteId}
         title={note}
         onClick={() => void launch({ ...repairDrillPayload(plan), coachMode: true })}
-        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] border border-[#A35116]/30 bg-[#FDF0E2] hover:bg-[#FBE5CF] text-xs font-sans-display font-semibold text-[#7A3D10] cursor-pointer whitespace-nowrap transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-60 disabled:cursor-default"
+        className="inline-flex h-11 items-center gap-1.5 px-4 rounded-[10px] border border-line-strong bg-white hover:bg-repair-bg text-[14px] font-sans-display font-semibold text-repair-text cursor-pointer whitespace-nowrap transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-60 disabled:cursor-default"
       >
-        <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden />
+        <RotateCcw className="w-4 h-4 shrink-0" aria-hidden />
         <span>{label}</span>
       </button>
-      <span id={noteId} className={plan.kind === 'pool' ? 'text-[11px] text-[#615E57]' : 'sr-only'}>
+      <span id={noteId} className={plan.kind === 'pool' ? 'text-[12px] text-ink-muted' : 'sr-only'}>
         {note}
       </span>
       {error && (
-        <span role="alert" className="text-[11px] text-[#B42318]">
+        <span role="alert" className="text-[11px] text-repair-text">
           {error}
         </span>
       )}

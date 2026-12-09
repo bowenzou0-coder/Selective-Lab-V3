@@ -25,12 +25,12 @@ export const ExamTimer = memo(function ExamTimer({
       onClick={onToggleHidden}
       aria-label={hidden ? t('session.showTimer') : t('session.hideTimer')}
       title={hidden ? t('session.showTimer') : t('session.hideTimer')}
-      className={`inline-flex cursor-pointer items-center gap-2 rounded-[10px] border px-4 py-1 transition-tactile ${
+      className={`inline-flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border px-4 transition-tactile ${
         urgent
-          ? 'border-[#B42318]/50 bg-[#FDECEB] text-[#B42318]'
+          ? 'border-repair-text/50 bg-repair-bg text-repair-text'
           : warning
-            ? 'border-[#A35116]/40 bg-[#FDF0E2] text-[#A35116]'
-            : 'border-[#E5DFD5] bg-white text-[#113C36] hover:border-[#CFC6B9]'
+            ? 'border-ink bg-white text-ink'
+            : 'border-line-strong bg-white text-ink hover:bg-canvas'
       }`}
     >
       {hidden ? <Eye className="h-3.5 w-3.5 opacity-60" /> : <EyeOff className="h-3.5 w-3.5 opacity-55" />}
@@ -38,7 +38,7 @@ export const ExamTimer = memo(function ExamTimer({
         data-testid="exam-timer-display"
         role="timer"
         aria-live="off"
-        className="font-exam-clock text-xl leading-none tracking-tight sm:text-[22px]"
+        className="font-exam-clock text-[20px] leading-none tabular-nums tracking-tight"
       >
         {hidden ? '--:--' : formatTimer(remainingSec ?? elapsedSec)}
       </span>

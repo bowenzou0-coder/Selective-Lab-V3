@@ -24,10 +24,10 @@ export function ShortcutHelpPopover({ open, onOpenChange }: ShortcutHelpPopoverP
           aria-label={t('shortcuts.buttonAria')}
           aria-keyshortcuts="Shift+/"
           title={t('shortcuts.title')}
-          className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-[8px] border text-xs font-sans-display font-semibold cursor-pointer transition-tactile ${
+          className={`inline-flex h-11 w-11 items-center justify-center rounded-[10px] border text-sm font-sans-display font-semibold cursor-pointer transition-tactile ${
             isOpen
-              ? 'border-[#113C36] bg-[#E5F0EA] text-[#113C36]'
-              : 'border-[#E5DFD5] bg-white text-[#4A5955] hover:text-[#113C36] hover:border-[#CFC6B9]'
+              ? 'border-ink bg-canvas text-ink'
+              : 'border-line-strong bg-white text-ink-soft hover:text-ink hover:bg-canvas'
           }`}
         >
           ?
@@ -35,16 +35,16 @@ export function ShortcutHelpPopover({ open, onOpenChange }: ShortcutHelpPopoverP
       )}
     >
       <div className="space-y-3">
-        <h2 className="font-sans-display font-semibold text-[13px] text-[#113C36]">{t('shortcuts.title')}</h2>
+        <h2 className="font-sans-display font-semibold text-[13px] text-ink">{t('shortcuts.title')}</h2>
         <dl className="space-y-2 text-xs">
           {EXAM_SHORTCUT_LEGEND.map((row) => (
             <div key={row.labelKey} className="flex items-center justify-between gap-3">
-              <dt className="text-[#4A5955]">{t(row.labelKey)}</dt>
+              <dt className="text-ink-soft">{t(row.labelKey)}</dt>
               <dd className="flex shrink-0 items-center gap-1">
                 {row.keys.map((k) => (
                   <kbd
                     key={k}
-                    className="min-w-[22px] rounded-[5px] border border-[#CFC6B9] bg-[#FAF8F5] px-1.5 py-px text-center font-sans-text text-[11px] font-medium leading-[18px] text-[#113C36]"
+                    className="min-w-[22px] rounded-[5px] border border-line-strong bg-canvas px-1.5 py-px text-center font-sans-text text-[11px] font-medium leading-[18px] text-ink"
                   >
                     {k}
                   </kbd>
@@ -53,7 +53,7 @@ export function ShortcutHelpPopover({ open, onOpenChange }: ShortcutHelpPopoverP
             </div>
           ))}
         </dl>
-        <p className="border-t border-[#E5DFD5] pt-2.5 text-[11px] leading-relaxed text-[#615E57]">{t('shortcuts.note')}</p>
+        <p className="border-t border-line pt-2.5 text-[11px] leading-relaxed text-ink-muted">{t('shortcuts.note')}</p>
       </div>
     </Popover>
   );

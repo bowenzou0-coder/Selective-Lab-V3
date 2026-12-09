@@ -189,7 +189,7 @@ test('contrast math matches WCAG reference values', () => {
 });
 
 test('text tokens clear WCAG AA (4.5:1) on every light surface', () => {
-  const surfaces = ['bg-shell', 'bg-canvas', 'bg-surface', 'bg-elevated', 'bg-hover', 'accent-soft', 'studio-stone', 'border-hairline'];
+  const surfaces = ['bg-shell', 'bg-canvas', 'bg-surface', 'bg-elevated', 'bg-hover', 'accent-soft', 'meter-track', 'border-hairline'];
   for (const fg of ['text-primary', 'text-secondary', 'text-muted']) {
     for (const bg of surfaces) {
       const ratio = contrastRatio(token(fg), token(bg));
@@ -203,6 +203,20 @@ test('status text clears AA on its own tint and on the canvas', () => {
     for (const bg of [`status-${name}-bg`, 'bg-canvas', 'bg-elevated', 'bg-shell']) {
       assert.ok(meetsAA(token(`status-${name}`), token(bg)), `--status-${name} on --${bg}`);
     }
+  }
+});
+
+test('spectrum text tokens clear AA on their own tint and on white', () => {
+  for (const name of ['repair', 'mastered', 'section-reading', 'section-maths', 'section-thinking', 'section-writing']) {
+    for (const bg of [`${name}-bg`, 'bg-elevated', 'bg-canvas']) {
+      assert.ok(meetsAA(token(`${name}-text`), token(bg)), `--${name}-text on --${bg}`);
+    }
+  }
+});
+
+test('control edge clears the 3:1 UI-component bar on light surfaces', () => {
+  for (const bg of ['bg-shell', 'bg-canvas', 'bg-elevated']) {
+    assert.ok(meetsAA(token('control-edge'), token(bg), 'ui'), `--control-edge on --${bg}`);
   }
 });
 

@@ -3,13 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Play, RotateCcw, Shield } from 'lucide-react';
 import { api, peekCachedResource, type DashboardResponse } from '../api';
 import { getLocalizedSectionMixParts, useI18n } from '../i18n';
+import { sessionDisplayTitle } from '../i18n/sessionLabels';
 import type { DifficultyCalibrationTier, DifficultyPreset, SectionCode } from '../../shared/contracts';
-import {
-  IsometricBookStarIllustration,
-  IsometricCompassTimerIllustration,
-  IsometricPenManuscriptIllustration,
-  SectionThumbnail,
-} from './StudioIllustrations';
+import { SectionThumbnail } from './StudioIllustrations';
+import { TabList, TabPanel, useTabsBaseId } from './ui/Tabs';
+import { UsageMeter, type UsageSegment } from './ui/UsageMeter';
+import { SECTION_ORDER, SECTION_TONE, skillSection } from '../sectionTheme';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Skeleton, SkeletonRegion } from './ui/Skeleton';
 import { StatusBanner } from './ui/StatusBanner';
@@ -17,9 +16,9 @@ import type { PendingLaunchSpec } from './home/launchSpec';
 import { MockSimulatorCard } from './home/MockSimulatorCard';
 import {
   buildDrillLaunchSpec,
+  DrillControls,
   drillCountsFrom,
   PracticeDrillsList,
-  SECTION_DRILLS,
   type DrillCounts,
   type SectionDrill,
 } from './home/PracticeDrillsList';
@@ -68,6 +67,8 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
   const [drillCounts, setDrillCounts] = useState<DrillCounts>(() => drillCountsFrom(initialDashboard));
   const [drillDifficulty, setDrillDifficulty] = useState<DifficultyPreset>('medium');
   const [drillCoachMode, setDrillCoachMode] = useState(false);
+  const [homeTab, setHomeTab] = useState<'drills' | 'mock'>('drills');
+  const tabsBaseId = useTabsBaseId();
   const userTouchedDifficultyRef = useRef(false);
 
   const drillDefaultRef = useRef(initialDashboard?.sectionDrillQuestionCount);
@@ -170,19 +171,52 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
   };
 
   const focusPlan = data?.dailyFocusPlan;
-  const writingDrill = SECTION_DRILLS[3];
   const todayMinutes = data?.todayMinutes ?? 0;
   const dailyGoalMinutes = data?.dailyGoalMinutes ?? 25;
   const streakDays = data?.streakDays ?? 0;
   const streakShields = data?.streakShieldAvailable ?? 0;
   const todayDone = data?.todaySlotsAttempted ?? 0;
   const dailyTargetQs = Math.max(1, dailyTotalQuestions);
-  const dailyProgressPct = Math.min(100, Math.round((todayDone / dailyTargetQs) * 100));
   const dailyComplete = todayDone >= dailyTargetQs && dailyTotalQuestions > 0;
   const remainingTodayQs = Math.max(0, dailyTargetQs - todayDone);
 
+  const weekActivity = data?.weekActivity && data.weekActivity.length === 7 ? data.weekActivity : null;
+  const secondsBySection = data?.todaySecondsBySection;
+  // Under a minute reads "<1 min" so short sections never add up past the headline.
+  const minuteLabel = (sec: number) =>
+    sec > 0 && sec < 60 ? t('home.underMinute') : t('home.minShort', { min: Math.round(sec / 60) });
+  const minuteSegments: UsageSegment[] = secondsBySection
+    ? [
+        ...SECTION_ORDER.map((sec) => ({
+          key: sec,
+          value: secondsBySection[sec] ?? 0,
+          swatch: SECTION_TONE[sec].fill,
+          label: sectionShortLabel(sec),
+          display: minuteLabel(secondsBySection[sec] ?? 0),
+        })),
+        {
+          key: 'MIXED',
+          value: secondsBySection.MIXED ?? 0,
+          swatch: 'bg-ink',
+          label: t('home.mixedSets'),
+          display: minuteLabel(secondsBySection.MIXED ?? 0),
+        },
+      ]
+    : [{ key: 'all', value: todayMinutes * 60, swatch: 'bg-ink', label: t('home.practisedToday'), display: t('home.minShort', { min: todayMinutes }) }];
+  const spentSeconds = minuteSegments.reduce((acc, seg) => acc + seg.value, 0);
+  const paceSummary = (() => {
+    const cal = focusPlan?.sectionDifficulty;
+    if (!cal) return '';
+    const tiers = (['READ', 'MATH', 'THINK'] as const)
+      .map((sec) => (cal[sec] ? { sec, tier: cal[sec]!.tier } : null))
+      .filter((x): x is { sec: 'READ' | 'MATH' | 'THINK'; tier: DifficultyCalibrationTier } => x !== null);
+    if (tiers.length === 0) return '';
+    if (tiers.every((x) => x.tier === tiers[0].tier)) return t('home.paceAll', { pace: tierLabel(tiers[0].tier) });
+    return tiers.map((x) => `${sectionShortLabel(x.sec)}: ${tierLabel(x.tier)}`).join(isZh ? '；' : ', ');
+  })();
+
   return (
-    <main className="px-4 sm:px-7 lg:px-9 py-8 sm:py-10 space-y-12 max-w-[1160px] mx-auto">
+    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-10 max-w-[1240px] mx-auto">
       {error && <StatusBanner size="md">{error}</StatusBanner>}
 
       {/* Ready Confirmation Modal before starting a timed session */}
@@ -201,22 +235,22 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
       >
         {pendingLaunch && (
           <>
-            <dl className="grid grid-cols-2 gap-3 p-4 rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] text-xs">
+            <dl className="grid grid-cols-2 gap-3 p-4 rounded-[12px] bg-canvas border border-line text-xs">
               <div>
-                <dt className="text-[#615E57]">{t('home.modalQuestions')}</dt>
-                <dd className="mt-1 font-sans-display font-semibold text-sm text-[#113C36]">
+                <dt className="text-ink-muted">{t('home.modalQuestions')}</dt>
+                <dd className="mt-1 font-sans-display font-semibold text-sm text-ink">
                   {pendingLaunch.questionCountLabel}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#615E57]">{t('home.modalTimeAllowed')}</dt>
-                <dd className="mt-1 font-sans-display font-semibold text-sm text-[#113C36]">
+                <dt className="text-ink-muted">{t('home.modalTimeAllowed')}</dt>
+                <dd className="mt-1 font-sans-display font-semibold text-sm text-ink">
                   {pendingLaunch.durationLabel}
                 </dd>
               </div>
             </dl>
 
-            <div className="p-3.5 rounded-[12px] bg-[#FDF0E2] border border-[#A35116]/20 text-xs text-[#A35116] flex items-start gap-2.5 leading-relaxed">
+            <div className="p-3.5 rounded-[12px] bg-shell border border-line-strong text-xs text-ink flex items-start gap-2.5 leading-relaxed">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{pendingLaunch.isUntimed ? t('home.modalWarnUntimed') : t('home.modalWarnTimed')}</span>
             </div>
@@ -225,45 +259,41 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
       </ConfirmDialog>
 
 
-      {/* Editorial Studio Greeting Header */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-sans-display font-semibold text-[28px] sm:text-[32px] tracking-[-0.025em] text-[#113C36] leading-tight">
+        <div className="min-w-0">
+          <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.022em] text-ink">
             {t(getGreetingKey())}
           </h1>
-          <p className="text-[15px] text-[#4A5955]">
-            {t('home.subtitle')}
-          </p>
+          <p className="mt-2 text-[16px] text-ink-soft">{t('home.subtitle')}</p>
         </div>
 
         {data?.activeSession && (
           <button
             type="button"
             onClick={() => onOpenSession(data.activeSession!.sessionId, true)}
-            className="px-4 py-2.5 rounded-[10px] border border-[#113C36] bg-[#E5F0EA] hover:bg-[#d8e9df] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-11 px-4 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-sm font-sans-display font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-tactile"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4" />
             <span>{t('home.resumeActive')}</span>
           </button>
         )}
       </header>
 
-      {/* Editorial Studio 3-Card Hero Band */}
-      <section data-tour="hero-band" aria-label={t('home.todaysPractice')} className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Card 1: Today's Practice — Warm Apricot (#F9CAA7) */}
-        <div className="lg:col-span-5 rounded-[16px] bg-[#F9CAA7] p-6 flex flex-col justify-between gap-5 border border-[#EAB690]/70">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-2">
-              <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36]">
-                {t('home.todaysPractice')}
-              </h2>
-              {loading ? (
-                <span className="block space-y-1.5 pt-0.5" aria-hidden="true">
-                  <Skeleton className="skeleton-on-tint h-[13px] w-[26ch] max-w-full" />
-                  <Skeleton className="skeleton-on-tint h-[13px] w-[18ch] max-w-full" />
-                </span>
-              ) : (
-              <p className="text-[13px] text-[#113C36]/80 leading-relaxed max-w-[28ch]">
+      {/* Today: the one hero card */}
+      <section
+        data-tour="hero-band"
+        aria-label={t('home.todaysPractice')}
+        className="@container rounded-[20px] bg-white border border-line px-5 pt-5 sm:px-7 sm:pt-7 overflow-hidden"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="font-sans-display font-semibold text-[20px] leading-[26px] tracking-[-0.01em] text-ink">
+              {t('home.todaysPractice')}
+            </h2>
+            {loading ? (
+              <Skeleton className="mt-2 h-[14px] w-[30ch] max-w-full" />
+            ) : (
+              <p className="mt-1 text-[14px] text-ink-soft">
                 {dailyTotalQuestions > 0
                   ? t('home.todayPlanLine', {
                       total: dailyTotalQuestions,
@@ -271,261 +301,166 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
                     })
                   : t('home.todayPlanFallback')}
               </p>
-              )}
-            </div>
-            <IsometricBookStarIllustration className="w-[104px] h-[86px] shrink-0 -mt-1 -mr-1" />
-          </div>
-
-          <div className="space-y-5">
-            <div className="flex items-end gap-7">
-              <div>
-                <div className="font-serif-display font-extrabold text-[44px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
-                  {loading ? <Skeleton className="skeleton-on-tint h-[44px] w-[2.6ch]" /> : `${todayMinutes}m`}
-                </div>
-                <div className="mt-1.5 text-xs font-medium text-[#113C36]/75 tabular-nums">
-                  {t('home.ofDailyGoal', { min: dailyGoalMinutes })}
-                </div>
-              </div>
-              <div className="h-10 w-px bg-[#113C36]/15" aria-hidden="true" />
-              <div>
-                <div className="flex items-center gap-2">
-                  <div className="font-serif-display font-extrabold text-[44px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
-                    {loading ? <Skeleton className="skeleton-on-tint h-[44px] w-[2.2ch]" /> : `${streakDays}d`}
-                  </div>
-                  {!loading && (streakShields > 0 || data?.streakShieldUsedRecently) && (
-                    <span
-                      title={t('home.streakShieldHint')}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/70 text-[11px] font-sans-display font-semibold text-[#113C36]"
-                    >
-                      <Shield className="w-3 h-3 text-[#1D6346]" />
-                      <span>{data?.streakShieldUsedRecently ? t('home.shieldProtected') : t('home.shieldCount', { count: streakShields })}</span>
-                    </span>
-                  )}
-                </div>
-                <div className="mt-1.5 text-xs font-medium text-[#113C36]/75">
-                  {t('home.studyStreak')}
-                </div>
-              </div>
-            </div>
-
-            {/* Systematic Daily Study Progress Bar (holds learners to the full calibrated daily target) */}
-            {!loading && dailyTotalQuestions > 0 && (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#113C36]/85 tabular-nums">
-                  <span className="inline-flex items-center gap-1.5">
-                    {dailyComplete && <CheckCircle2 className="w-3.5 h-3.5 text-[#1D6346] shrink-0" />}
-                    <span>
-                      {dailyComplete
-                        ? t('home.dailyTargetComplete', { done: todayDone, target: dailyTargetQs })
-                        : t('home.dailyTargetProgress', { done: todayDone, target: dailyTargetQs, remaining: remainingTodayQs })}
-                    </span>
-                  </span>
-                  <span className="font-sans-display font-semibold">{dailyProgressPct}%</span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-[#113C36]/15 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-[width] duration-300 ease-out ${
-                      dailyComplete ? 'bg-[#1D6346]' : 'bg-[#113C36]'
-                    }`}
-                    style={{ width: `${dailyProgressPct}%` }}
-                  />
-                </div>
-              </div>
             )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <button
-                type="button"
-                disabled={launching !== null}
-                onPointerEnter={warmSessionPlayer}
-                onFocus={warmSessionPlayer}
-                onClick={requestDailyLaunch}
-                className="px-5 py-2.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold inline-flex items-center gap-2 transition-tactile disabled:opacity-60 cursor-pointer whitespace-nowrap"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{launching === 'daily' ? t('home.preparing') : t('home.startTodaysPractice')}</span>
-              </button>
-
-              {data && data.todaySlotsAttempted > 0 && (
-                <span className="text-xs font-medium text-[#113C36]/80 tabular-nums">
-                  {t('home.todayAccuracy', {
-                    correct: data.todaySlotsCorrect,
-                    attempted: data.todaySlotsAttempted,
-                  })}
-                </span>
-              )}
-            </div>
           </div>
-        </div>
-
-        {/* Card 2: Writing Sprint — Warm Stone (#ECE8E1) + Coral CTA (#F29A63) */}
-        <div className="lg:col-span-4 rounded-[16px] bg-[#ECE8E1] p-6 flex flex-col justify-between gap-5 border border-[#DFD8CC]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1.5">
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/80 text-[12px] font-medium text-[#4A5955]">
-                {t('home.minutesBadge', { min: 30 })}
-              </span>
-              <h2 className="font-serif-display font-bold text-[24px] leading-[1.18] tracking-[-0.02em] text-[#113C36] pt-1">
-                {t('home.writeHeadline')}
-              </h2>
-            </div>
-            <IsometricPenManuscriptIllustration className="w-[88px] h-[72px] shrink-0 -mr-1" />
-          </div>
-
-          <div className="space-y-4">
-            <p className="text-[13px] text-[#4A5955] leading-relaxed">
-              {t('home.writeDesc')}
-            </p>
-            <button
-              type="button"
-              disabled={launching !== null}
-              onClick={() => requestDrillLaunch(writingDrill)}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-[10px] bg-[#F29A63] hover:bg-[#E6874C] text-[#113C36] text-sm font-sans-display font-semibold transition-tactile disabled:opacity-60 cursor-pointer whitespace-nowrap"
-            >
-              {t('home.startWritingSprint')}
-            </button>
-          </div>
-        </div>
-
-        {/* Card 3: Mock Exam Simulator — Soft Eucalyptus (#E5F0EA) */}
-        <div className="lg:col-span-3 rounded-[16px] bg-[#E5F0EA] p-6 flex flex-col justify-between gap-5 border border-[#D4E4DC]">
-          <div className="space-y-2.5">
-            <IsometricCompassTimerIllustration className="w-[86px] h-[70px] -ml-1" />
-            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36] leading-snug">
-              {t('home.mockHeroTitle')}
-            </h2>
-            <p className="text-[13px] text-[#4A5955] leading-relaxed">
-              {t('home.mockHeroDesc')}
-            </p>
-          </div>
-
           <button
             type="button"
-            onClick={() => {
-              document.getElementById('mock-simulator')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold transition-tactile cursor-pointer whitespace-nowrap"
+            disabled={launching !== null}
+            onPointerEnter={warmSessionPlayer}
+            onFocus={warmSessionPlayer}
+            onClick={requestDailyLaunch}
+            className="w-full sm:w-auto min-h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-[15px] font-sans-display font-semibold inline-flex items-center justify-center gap-2 transition-tactile disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
           >
-            {t('home.configureMock')}
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>{launching === 'daily' ? t('home.preparing') : t('home.startTodaysPractice')}</span>
           </button>
         </div>
-      </section>
 
-      {/* Suggested Focus Strip (clean student copy — zero internal engine jargon) */}
-      {focusPlan && focusPlan.focusSkillIds.length > 0 && (
-        <section className="rounded-[14px] bg-[#FAF8F5] border border-[#E5DFD5] px-5 py-4 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-sans-display font-semibold text-sm text-[#113C36]">
-              {t('home.focusTitle')}
-            </h2>
-            <div className="flex flex-wrap gap-1.5">
-              {focusPlan.focusSkillIds.map((skillId) => (
-                <span
-                  key={skillId}
-                  className="px-2.5 py-1 rounded-full bg-white border border-[#E5DFD5] text-xs font-medium text-[#113C36]"
-                >
+        <div className="mt-7 grid grid-cols-2 @[600px]:grid-cols-3 gap-x-6 gap-y-6 items-start">
+          <div className="col-span-2 @[600px]:col-span-1 min-w-0">
+            <div className="font-sans-display font-semibold text-[52px] @[600px]:text-[64px] @[900px]:text-[80px] leading-[0.9] tracking-[-0.045em] text-ink tabular-nums">
+              {loading ? <Skeleton className="h-[0.9em] w-[1.6ch]" /> : todayMinutes}
+              <span className="ml-1 text-[22px] @[600px]:text-[30px] tracking-[-0.02em] text-ink-soft">{t('time.minuteUnit')}</span>
+            </div>
+            <p className="mt-2.5 text-[14px] text-ink-soft">{t('home.ofDailyGoal', { min: dailyGoalMinutes })}</p>
+          </div>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-end gap-x-3.5 gap-y-2">
+              <div className="font-sans-display font-semibold text-[40px] @[600px]:text-[64px] @[900px]:text-[80px] leading-[0.9] tracking-[-0.045em] text-ink tabular-nums">
+                {loading ? <Skeleton className="h-[0.9em] w-[1.2ch]" /> : streakDays}
+                <span className="ml-1 text-[20px] @[600px]:text-[30px] tracking-[-0.02em] text-ink-soft">{t('time.dayUnit')}</span>
+              </div>
+              {weekActivity && (
+                <div className="flex items-end gap-1 pb-[3px]">
+                  {weekActivity.map((active, i) => (
+                    <span
+                      key={i}
+                      aria-hidden="true"
+                      className={`block w-2 h-7 rounded-full ${active ? 'bg-mastered' : 'bg-track'}`}
+                    />
+                  ))}
+                  <span className="sr-only">{t('home.weekActivityA11y', { count: weekActivity.filter(Boolean).length })}</span>
+                </div>
+              )}
+            </div>
+            <p className="mt-2.5 text-[14px] text-ink-soft flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{t('home.studyStreak')}</span>
+              {!loading && (streakShields > 0 || data?.streakShieldUsedRecently) && (
+                <span title={t('home.streakShieldHint')} className="inline-flex items-center gap-1 text-[12.5px] text-ink-muted">
+                  <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                  {data?.streakShieldUsedRecently ? t('home.shieldProtected') : t('home.shieldCount', { count: streakShields })}
+                </span>
+              )}
+            </p>
+          </div>
+
+          <div className="min-w-0">
+            <div className="font-sans-display font-semibold text-[40px] @[600px]:text-[64px] @[900px]:text-[80px] leading-[0.9] tracking-[-0.045em] text-ink tabular-nums">
+              {loading ? <Skeleton className="h-[0.9em] w-[1.2ch]" /> : todayDone}
+              <span className="ml-0.5 text-[20px] @[600px]:text-[30px] tracking-[-0.02em] text-ink-soft">/{dailyTargetQs}</span>
+            </div>
+            <p className="mt-2.5 text-[14px] text-ink-soft inline-flex items-center gap-1.5">
+              {dailyComplete && <CheckCircle2 className="w-4 h-4 text-mastered-text shrink-0" aria-hidden="true" />}
+              {dailyComplete ? t('home.questionsTodayDone') : t('home.questionsTodayLeft', { remaining: remainingTodayQs })}
+            </p>
+            {data && data.todaySlotsAttempted > 0 && (
+              <p className="mt-0.5 text-[13px] text-ink-muted tabular-nums">
+                {t('home.todayAccuracy', { correct: data.todaySlotsCorrect, attempted: data.todaySlotsAttempted })}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <UsageMeter
+          className="mt-7"
+          ariaLabel={t('home.minutesTodayAria')}
+          segments={minuteSegments}
+          total={Math.max(dailyGoalMinutes * 60, spentSeconds)}
+          remainder={{
+            label: t('home.leftToday'),
+            display: t('home.minShort', { min: Math.max(0, dailyGoalMinutes - todayMinutes) }),
+            value: Math.max(0, dailyGoalMinutes * 60 - spentSeconds),
+          }}
+        />
+
+        {focusPlan && focusPlan.focusSkillIds.length > 0 ? (
+          <div className="mt-6 -mx-5 sm:-mx-7 px-5 sm:px-7 py-4 border-t border-line flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px]">
+            <h3 className="font-sans-display font-semibold text-ink">{t('home.focusTitle')}</h3>
+            {focusPlan.focusSkillIds.map((skillId) => {
+              const sec = skillSection(skillId);
+              return (
+                <span key={skillId} className="inline-flex items-center gap-2 font-medium text-ink">
+                  <span aria-hidden="true" className={`h-2 w-2 rounded-full shrink-0 ${sec ? SECTION_TONE[sec].fill : 'bg-seen'}`} />
                   {skillName(skillId)}
                 </span>
-              ))}
-            </div>
+              );
+            })}
+            {paceSummary && <span className="sm:ml-auto text-ink-soft">{paceSummary}</span>}
           </div>
-          <p className="text-[13px] text-[#4A5955] leading-relaxed">{focusPlan.rationale}</p>
-          {focusPlan.sectionDifficulty && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {(['READ', 'MATH', 'THINK'] as const).map((sec) => {
-                const cal = focusPlan.sectionDifficulty![sec];
-                if (!cal) return null;
-                const badgeCls =
-                  cal.tier === 'progressive_overload' || cal.tier === 'selective_peak'
-                    ? 'bg-[#E5F0EA] border-[#C5DDD1] text-[#1D6346]'
-                    : cal.tier === 'confidence_rebuild'
-                      ? 'bg-[#FDF0E2] border-[#EAB690]/60 text-[#A35116]'
-                      : 'bg-white border-[#E5DFD5] text-[#4A5955]';
-                return (
-                  <span
-                    key={sec}
-                    className={`px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${badgeCls}`}
-                  >
-                    {sectionShortLabel(sec)}: {tierLabel(cal.tier)}
-                  </span>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Quick In-Page Section Strip (replaces redundant sidebar links) */}
-      <nav
-        aria-label={t('home.drillsTitle')}
-        className="flex flex-wrap items-center gap-2 pt-1 border-b border-[#E5DFD5] pb-4"
-      >
-        <button
-          type="button"
-          onClick={() =>
-            document.getElementById('practice-drills')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-          className="px-3.5 py-1.5 rounded-full border border-[#E5DFD5] bg-[#FAF8F5] hover:bg-[#F3EFE8] hover:border-[#CFC6B9] text-[13px] font-sans-display font-semibold text-[#113C36] transition-[background-color,border-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer"
-        >
-          {t('home.jumpDrills')}
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            document.getElementById('mock-simulator')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-          className="px-3.5 py-1.5 rounded-full border border-[#E5DFD5] bg-[#FAF8F5] hover:bg-[#F3EFE8] hover:border-[#CFC6B9] text-[13px] font-sans-display font-semibold text-[#113C36] transition-[background-color,border-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer"
-        >
-          {t('home.jumpMocks')}
-        </button>
-        {data && data.recentSessions.length > 0 && (
-          <button
-            type="button"
-            onClick={() =>
-              document.getElementById('recent-sessions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }
-            className="px-3.5 py-1.5 rounded-full border border-[#E5DFD5] bg-[#FAF8F5] hover:bg-[#F3EFE8] hover:border-[#CFC6B9] text-[13px] font-sans-display font-semibold text-[#113C36] transition-[background-color,border-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer"
-          >
-            {t('home.jumpRecent')}
-          </button>
+        ) : (
+          <div className="h-6" aria-hidden="true" />
         )}
-      </nav>
+      </section>
 
-      {/* Hairline-Divided Section Practice Drills */}
-      <PracticeDrillsList
-        data={data}
-        drillCounts={drillCounts}
-        difficulty={drillDifficulty}
-        coachMode={drillCoachMode}
-        launching={launching}
-        onChangeCount={(section, count) => setDrillCounts((prev) => ({ ...prev, [section]: count }))}
-        onChangeDifficulty={(next) => {
-          userTouchedDifficultyRef.current = true;
-          setDrillDifficulty(next);
-        }}
-        onChangeCoachMode={setDrillCoachMode}
-        onRequestDrill={requestDrillLaunch}
-      />
+      {/* Practice drills | Mock simulator */}
+      <div className="space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-x-6 gap-y-2 lg:border-b lg:border-line">
+          <div className="border-b border-line lg:border-b-0">
+          <TabList
+            variant="underline"
+            baseId={tabsBaseId}
+            ariaLabel={t('home.tabsAria')}
+            value={homeTab}
+            onValueChange={setHomeTab}
+            items={[
+              { id: 'drills', label: t('home.jumpDrills') },
+              { id: 'mock', label: t('home.jumpMocks') },
+            ]}
+          />
+          </div>
+          {homeTab === 'drills' && (
+            <DrillControls
+              difficulty={drillDifficulty}
+              coachMode={drillCoachMode}
+              onChangeDifficulty={(next) => {
+                userTouchedDifficultyRef.current = true;
+                setDrillDifficulty(next);
+              }}
+              onChangeCoachMode={setDrillCoachMode}
+            />
+          )}
+        </div>
 
-      {/* Mock Test Simulator (Fresh Pool Mock Default + Fixed Paper / Batch Option) */}
-      <MockSimulatorCard data={data} launching={launching} onRequestLaunch={setPendingLaunch} onNavigate={onNavigate} />
+        <TabPanel baseId={tabsBaseId} id="drills" active={homeTab === 'drills'}>
+          <PracticeDrillsList
+            data={data}
+            drillCounts={drillCounts}
+            launching={launching}
+            onChangeCount={(section, count) => setDrillCounts((prev) => ({ ...prev, [section]: count }))}
+            onRequestDrill={requestDrillLaunch}
+          />
+        </TabPanel>
+        <TabPanel baseId={tabsBaseId} id="mock" active={homeTab === 'mock'}>
+          <MockSimulatorCard data={data} launching={launching} onRequestLaunch={setPendingLaunch} onNavigate={onNavigate} />
+        </TabPanel>
+      </div>
 
-
-      {/* Hairline-Divided Recent Sessions */}
+      {/* Recent sessions */}
       {loading && !data && (
         <SkeletonRegion label={t('app.loading')} className="space-y-4">
-          <Skeleton className="h-[28px] w-48" />
-          <div className="border-t border-b border-[#E5DFD5] divide-y divide-[#E5DFD5]">
+          <Skeleton className="h-[26px] w-48" />
+          <div className="rounded-[20px] bg-white border border-line divide-y divide-line px-5">
             {[0, 1, 2].map((row) => (
-              <div key={row} className="py-3.5 flex items-center justify-between gap-4">
+              <div key={row} className="py-4 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  <Skeleton className="w-9 h-9 rounded-[10px] shrink-0" />
+                  <Skeleton className="w-[38px] h-[38px] rounded-[12px] shrink-0" />
                   <div className="min-w-0 flex-1 space-y-2">
                     <Skeleton className="h-[14px] w-1/2 max-w-[260px]" />
                     <Skeleton className="h-[12px] w-1/3 max-w-[180px]" />
                   </div>
                 </div>
-                <Skeleton className="h-[30px] w-20 rounded-[10px] shrink-0" />
+                <Skeleton className="h-[36px] w-20 rounded-[10px] shrink-0" />
               </div>
             ))}
           </div>
@@ -534,47 +469,35 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
       {data && data.recentSessions.length > 0 && (
         <section id="recent-sessions" className="space-y-4 scroll-mt-6">
           <div className="flex items-end justify-between gap-3">
-            <h2 className="font-sans-display font-semibold text-[22px] sm:text-[24px] tracking-[-0.02em] text-[#113C36] leading-tight">
+            <h2 className="font-sans-display font-semibold text-[24px] leading-[30px] tracking-[-0.015em] text-ink">
               {t('home.recentSessions')}
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('/progress')}
-              className="text-[13px] font-sans-display font-semibold text-[#4A5955] hover:text-[#113C36] underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              className="min-h-11 text-[14px] font-sans-display font-semibold text-ink-soft hover:text-ink underline underline-offset-4 cursor-pointer whitespace-nowrap"
             >
               {t('home.viewFullProgress')}
             </button>
           </div>
 
-          <div className="border-t border-b border-[#E5DFD5] divide-y divide-[#E5DFD5]">
+          <ul className="rounded-[20px] bg-white border border-line divide-y divide-line px-5">
             {data.recentSessions.slice(0, 5).map((s) => (
-              <div
-                key={s.sessionId}
-                className="py-3.5 flex items-center justify-between gap-4"
-              >
+              <li key={s.sessionId} className="py-3.5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <SectionThumbnail kind={inferSessionThumbKind(s.title, s.mode)} />
+                  <SectionThumbnail kind={s.sectionFilter ?? inferSessionThumbKind(s.title, s.mode)} />
                   <div className="min-w-0">
-                    <div className="font-sans-display font-semibold text-[14px] text-[#113C36] truncate">
-                      {s.mode === 'repair_drill' && s.plannedQuestionCount
-                        ? t('repair.sessionTitle', { count: s.plannedQuestionCount })
-                        : s.title || (s.mode === 'spaced_review' ? t('home.dailyPracticeSet') : s.mode.replace(/_/g, ' '))}
+                    <div className="font-sans-display font-semibold text-[15px] text-ink truncate">
+                      {sessionDisplayTitle(s, t)}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#615E57] tabular-nums">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-ink-muted tabular-nums">
                       <span>{formatDate(s.startedAt)}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#F3EFE8] text-[#4A5955] font-medium">
+                      <span className="text-ink-soft">
                         {s.status === 'submitted'
-                          ? t('home.slotsCorrect', {
-                              correct: s.correctSlots,
-                              total: s.totalSlots,
-                            })
+                          ? t('home.slotsCorrect', { correct: s.correctSlots, total: s.totalSlots })
                           : t('home.inProgress')}
                       </span>
-                      {s.expiredAutoSubmitted && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#FDF0E2] text-[#A35116] font-medium">
-                          {t('home.submittedAtDeadline')}
-                        </span>
-                      )}
+                      {s.expiredAutoSubmitted && <span>{t('home.submittedAtDeadline')}</span>}
                     </div>
                   </div>
                 </div>
@@ -582,13 +505,13 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
                 <button
                   type="button"
                   onClick={() => onOpenSession(s.sessionId, s.status === 'in_progress')}
-                  className="px-3.5 py-1.5 text-xs font-sans-display font-semibold rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-[#113C36] cursor-pointer whitespace-nowrap shrink-0 transition-tactile"
+                  className="min-h-11 sm:min-h-9 px-3.5 text-[13.5px] font-sans-display font-semibold rounded-[10px] border border-line-strong bg-white hover:bg-shell text-ink cursor-pointer whitespace-nowrap shrink-0 transition-tactile"
                 >
                   {s.status === 'submitted' ? t('home.review') : t('home.resume')}
                 </button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
     </main>

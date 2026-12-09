@@ -38,8 +38,8 @@ function Segmented<T extends string | number>({
 }) {
   return (
     <fieldset className="space-y-1.5">
-      <legend className="text-xs font-medium text-[#4A5955]">{label}</legend>
-      <div className="flex flex-wrap gap-1 rounded-[12px] border border-[#E5DFD5] bg-[#F3EFE8] p-1">
+      <legend className="text-xs font-medium text-ink-soft">{label}</legend>
+      <div className="flex flex-wrap gap-x-1 rounded-[12px] border border-line bg-shell px-1">
         {options.map((opt) => {
           const active = opt === value;
           return (
@@ -48,11 +48,11 @@ function Segmented<T extends string | number>({
               type="button"
               aria-pressed={active}
               onClick={() => onChange(opt)}
-              className={`flex-1 cursor-pointer whitespace-nowrap rounded-[9px] px-2.5 py-1.5 text-xs font-medium tabular-nums transition-tactile ${
-                active ? 'bg-white text-[#113C36] shadow-[0_1px_2px_rgba(17,60,54,0.08)]' : 'text-[#4A5955] hover:text-[#113C36]'
-              }`}
+              className="group flex min-h-11 min-w-11 flex-auto cursor-pointer items-center justify-center whitespace-nowrap rounded-[9px] text-xs font-medium tabular-nums"
             >
-              {render(opt)}
+              <span className={`w-full rounded-[9px] px-2.5 py-1.5 transition-tactile ${
+                active ? 'bg-white text-ink shadow-[0_1px_2px_rgba(31,30,29,0.08)]' : 'text-ink-soft group-hover:text-ink'
+              }`}>{render(opt)}</span>
             </button>
           );
         })}
@@ -90,7 +90,7 @@ export function SimulatorDialog({ open, onClose, selectedCount, matchingCount, l
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-[10px] px-3 py-2 text-xs font-medium text-[#4A5955] transition-tactile hover:text-[#113C36]"
+            className="min-h-11 min-w-11 cursor-pointer rounded-[10px] px-3 py-2 text-xs font-medium text-ink-soft transition-tactile hover:text-ink"
           >
             {t('home.modalCancel')}
           </button>
@@ -98,7 +98,7 @@ export function SimulatorDialog({ open, onClose, selectedCount, matchingCount, l
             type="button"
             disabled={launching || emptyScope}
             onClick={() => onLaunch({ useSelected: scopeSelected, limit, timerMin, sandbox })}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] bg-[#113C36] px-4 py-2 font-sans-display text-xs font-semibold text-white transition-[background-color,transform,translate,scale] duration-150 hover:bg-[#0B2B26] active:scale-[0.97] disabled:opacity-50"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] bg-ink px-4 py-2 font-sans-display text-xs font-semibold text-white transition-[background-color,transform,translate,scale] duration-150 hover:bg-ink-hover active:scale-[0.97] disabled:opacity-50"
           >
             <Play className="h-3 w-3 fill-current" />
             <span>{launching ? t('bank.launching') : t('bank.simLaunch')}</span>
@@ -108,13 +108,13 @@ export function SimulatorDialog({ open, onClose, selectedCount, matchingCount, l
     >
       <div className="space-y-4">
         <fieldset className="space-y-1.5">
-          <legend className="text-xs font-medium text-[#4A5955]">{t('bank.simScope')}</legend>
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E5DFD5] bg-white px-3 py-2 text-sm text-[#113C36]">
-            <input type="radio" name="sim-scope" checked={!scopeSelected} onChange={() => setUseSelected(false)} className="accent-[#113C36]" />
+          <legend className="text-xs font-medium text-ink-soft">{t('bank.simScope')}</legend>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] border border-line bg-white px-3 py-2 text-sm text-ink">
+            <input type="radio" name="sim-scope" checked={!scopeSelected} onChange={() => setUseSelected(false)} className="accent-ink" />
             <span>{t('bank.simScopeFiltered', { count: matchingCount })}</span>
           </label>
           <label
-            className={`flex items-center gap-2.5 rounded-[10px] border border-[#E5DFD5] bg-white px-3 py-2 text-sm text-[#113C36] ${
+            className={`flex min-h-11 items-center gap-2.5 rounded-[10px] border border-line bg-white px-3 py-2 text-sm text-ink ${
               selectedCount === 0 ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
             }`}
           >
@@ -124,7 +124,7 @@ export function SimulatorDialog({ open, onClose, selectedCount, matchingCount, l
               disabled={selectedCount === 0}
               checked={scopeSelected}
               onChange={() => setUseSelected(true)}
-              className="accent-[#113C36]"
+              className="accent-ink"
             />
             <span>{t('bank.simScopeSelected', { count: selectedCount })}</span>
           </label>
@@ -146,11 +146,11 @@ export function SimulatorDialog({ open, onClose, selectedCount, matchingCount, l
           onChange={setTimerMin}
           render={(v) => (v === 0 ? t('bank.untimed') : t('home.minShort', { min: v }))}
         />
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-[#E5DFD5] bg-white px-3 py-2.5">
-          <input type="checkbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} className="mt-0.5 accent-[#113C36]" />
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-line bg-white px-3 py-2.5">
+          <input type="checkbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} className="mt-0.5 accent-ink" />
           <span className="space-y-0.5">
-            <span className="block text-sm text-[#113C36]">{t('bank.sandboxClean')}</span>
-            <span className="block text-xs text-[#615E57]">{t('bank.sandboxHint')}</span>
+            <span className="block text-sm text-ink">{t('bank.sandboxClean')}</span>
+            <span className="block text-xs text-ink-muted">{t('bank.sandboxHint')}</span>
           </span>
         </label>
       </div>

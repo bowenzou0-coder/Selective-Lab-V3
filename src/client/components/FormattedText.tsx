@@ -36,7 +36,7 @@ function InlineSpans({ text }: { text: string }) {
       {spans.map((span, idx) => {
         if (span.type === 'bold') {
           return (
-            <strong key={idx} className="font-semibold text-[#113C36]">
+            <strong key={idx} className="font-semibold text-ink">
               {span.text}
             </strong>
           );
@@ -58,10 +58,10 @@ function InlineSpans({ text }: { text: string }) {
 }
 
 const VARIANT_CONTAINER_CLASS: Record<FormattedTextVariant, string> = {
-  prompt: 'space-y-3 text-[16px] font-medium text-[#113C36] leading-[1.65]',
-  boxedRules: 'space-y-2 text-[15px] text-[#113C36] leading-relaxed',
-  explanation: 'space-y-2 text-xs text-[var(--text-secondary)] leading-relaxed',
-  prose: 'reading-prose space-y-3 text-[#113C36]',
+  prompt: 'space-y-3 font-sans-display text-[18px] leading-7 md:text-[20px] md:leading-[30px] font-medium text-ink',
+  boxedRules: 'space-y-2 text-[15px] text-ink leading-relaxed',
+  explanation: 'space-y-2 text-[14px] leading-[22px] text-ink-soft',
+  prose: 'reading-prose space-y-3 text-ink',
 };
 
 export const FormattedText = memo(function FormattedText({
@@ -77,11 +77,11 @@ export const FormattedText = memo(function FormattedText({
 
   const isCompact = variant === 'explanation';
   const bulletDotClass = isCompact
-    ? 'w-1 h-1 rounded-full bg-[#4A5955]/75 mt-[0.62em] shrink-0'
-    : 'w-1.5 h-1.5 rounded-full bg-[#113C36]/75 mt-[0.62em] shrink-0';
+    ? 'w-1 h-1 rounded-full bg-ink-soft/75 mt-[0.62em] shrink-0'
+    : 'w-1.5 h-1.5 rounded-full bg-ink/75 mt-[0.62em] shrink-0';
   const markerClass = isCompact
-    ? 'font-sans-display font-semibold text-[#113C36] tabular-nums shrink-0 min-w-[1.25rem]'
-    : 'font-sans-display font-semibold text-[#113C36] tabular-nums shrink-0 min-w-[1.5rem]';
+    ? 'font-sans-display font-semibold text-ink tabular-nums shrink-0 min-w-[1.25rem]'
+    : 'font-sans-display font-semibold text-ink tabular-nums shrink-0 min-w-[1.5rem]';
 
   return (
     <div className={`${VARIANT_CONTAINER_CLASS[variant]} ${className}`.trim()}>
@@ -90,7 +90,7 @@ export const FormattedText = memo(function FormattedText({
           return (
             <div
               key={bIdx}
-              className="text-[11px] font-sans-display font-semibold uppercase tracking-[0.06em] text-[#4A5955]"
+              className="text-[11px] font-sans-display font-semibold uppercase tracking-[0.06em] text-ink-soft"
             >
               {block.text}
             </div>
@@ -138,7 +138,7 @@ export const FormattedText = memo(function FormattedText({
                   {lIdx > 0 && '\n'}
                   {speakerParts ? (
                     <>
-                      <span className="font-sans-display font-semibold text-[#113C36]">
+                      <span className="font-sans-display font-semibold text-ink">
                         {speakerParts.speaker}
                       </span>{' '}
                       <InlineSpans text={speakerParts.rest} />

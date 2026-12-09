@@ -894,3 +894,30 @@ export const DEFAULT_LEARNING_CONFIG: LearningConfig = {
   poolPolicy: DEFAULT_POOL_POLICY,
   benchmarkPolicy: DEFAULT_BENCHMARK_POLICY,
 };
+
+/** Ephemeral isomorphic practice item generated on-the-fly from a reviewed question (never persisted to DB or bank). */
+export interface PracticeVariantItem {
+  variantId: string;
+  section: Extract<SectionCode, 'MATH' | 'THINK'>;
+  formatType: Extract<QuestionFormatType, 'MATH_MCQ_5' | 'THINK_MCQ_4'>;
+  skillId: string;
+  stemPrefix?: string;
+  visual?: VisualSpec;
+  partId: string;
+  promptText: string;
+  options: AnswerOption[];
+  correctAnswerKey: string;
+  workedExplanation: string;
+  distractorNote?: string;
+}
+
+export interface PracticeVariantsResponse {
+  ok: true;
+  seedQuestionId: string;
+  section: Extract<SectionCode, 'MATH' | 'THINK'>;
+  skillId: string;
+  modelId: string;
+  generatedAtIso: string;
+  remainingToday?: number;
+  items: PracticeVariantItem[];
+}

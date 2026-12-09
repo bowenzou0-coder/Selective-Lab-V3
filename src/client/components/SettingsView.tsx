@@ -53,15 +53,15 @@ const FALLBACK_DAILY: LearnerDailySettingsView = {
 /** Mirrors the daily-plan card and the stacked settings sections below it. */
 function SettingsSkeleton({ title, subtitle, label }: { title: string; subtitle: string; label: string }) {
   return (
-    <main className="px-4 sm:px-7 lg:px-9 py-8 sm:py-10 space-y-8 max-w-[980px] mx-auto text-[#113C36]">
+    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-8 max-w-[728px] mx-auto text-ink">
       <header className="space-y-1">
-        <h1 className="font-sans-display font-semibold text-[28px] sm:text-[32px] tracking-[-0.025em] text-[#113C36] leading-tight">
+        <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
           {title}
         </h1>
-        <p className="text-[14.5px] text-[#4A5955]">{subtitle}</p>
+        <p className="text-[16px] leading-6 text-ink-soft">{subtitle}</p>
       </header>
       <SkeletonRegion label={label} className="space-y-8">
-        <section className="rounded-[16px] border border-[#E5DFD5] bg-white p-6 space-y-5">
+        <section className="rounded-[16px] border border-line bg-white p-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-2 min-w-0">
               <Skeleton className="h-[24px] w-56 max-w-full" />
@@ -83,7 +83,7 @@ function SettingsSkeleton({ title, subtitle, label }: { title: string; subtitle:
           </div>
         </section>
         {[0, 1].map((card) => (
-          <section key={card} className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-4">
+          <section key={card} className="rounded-[16px] bg-white border border-line p-6 space-y-4">
             <Skeleton className="h-[20px] w-48" />
             <Skeleton className="h-[13px] w-full max-w-lg" />
             <Skeleton className="h-[13px] w-2/3 max-w-md" />
@@ -357,12 +357,12 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
   const counts = data?.progressCounts;
 
   return (
-    <main className="px-4 sm:px-7 lg:px-9 py-8 sm:py-10 space-y-8 max-w-[980px] mx-auto text-[#113C36]">
+    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-8 max-w-[728px] mx-auto text-ink">
       <header className="space-y-1">
-        <h1 className="font-sans-display font-semibold text-[28px] sm:text-[32px] tracking-[-0.025em] text-[#113C36] leading-tight">
+        <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
           {t('settings.title')}
         </h1>
-        <p className="text-[14.5px] text-[#4A5955]">{t('settings.subtitle')}</p>
+        <p className="text-[16px] leading-6 text-ink-soft">{t('settings.subtitle')}</p>
       </header>
 
       <Toast message={notice} onDismiss={() => setNotice('')} dismissLabel={t('admin.dismissNotice')} />
@@ -376,24 +376,24 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
       <section
         className={`rounded-[16px] border p-6 space-y-5 transition-colors ${
           form.autoCalibrate.enabled
-            ? 'bg-[#E5F0EA]/70 border-[#C5DDD1]'
-            : 'bg-white border-[#E5DFD5]'
+            ? 'bg-select/70 border-line'
+            : 'bg-white border-line'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#113C36] shrink-0" />
-              <h2 className="font-sans-display font-semibold text-[20px] tracking-[-0.015em] text-[#113C36]">
+              <Sparkles className="w-4 h-4 text-ink shrink-0" />
+              <h2 className="font-sans-display font-semibold text-[20px] tracking-[-0.015em] text-ink">
                 {t('settings.dailyTitle')}
               </h2>
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-sans-display font-semibold ${
                   isLocked
-                    ? 'bg-[#FDF0E2] text-[#A35116] border border-[#A35116]/20'
+                    ? 'bg-shell text-ink border border-line-strong'
                     : hasPersonalPrefs
-                      ? 'bg-white text-[#113C36] border border-[#C5DDD1]'
-                      : 'bg-[#F3EFE8] text-[#4A5955]'
+                      ? 'bg-white text-ink border border-line'
+                      : 'bg-shell text-ink-soft'
                 }`}
               >
                 {isLocked && <Lock className="w-3 h-3" />}
@@ -406,7 +406,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 </span>
               </span>
             </div>
-            <p className="text-[13px] text-[#4A5955]">{t('settings.dailySubtitle')}</p>
+            <p className="text-[13px] text-ink-soft">{t('settings.dailySubtitle')}</p>
           </div>
 
           <SegmentedControl
@@ -422,19 +422,19 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         </div>
 
         {isLocked && (
-          <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3 text-xs text-[#4A5955] flex items-center gap-2">
-            <Lock className="w-3.5 h-3.5 text-[#A35116] shrink-0" />
+          <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 text-xs text-ink-soft flex items-center gap-2">
+            <Lock className="w-3.5 h-3.5 text-ink shrink-0" />
             <span>{t('settings.lockedNote')}</span>
           </div>
         )}
 
         {form.autoCalibrate.enabled ? (
           <div className="space-y-4">
-            <p className="text-[13px] text-[#4A5955]">{t('cfg.autoDesc')}</p>
+            <p className="text-[13px] text-ink-soft">{t('cfg.autoDesc')}</p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="rounded-[12px] bg-white border border-[#C5DDD1] p-3.5 space-y-1.5">
-                <label htmlFor="settings-min-q" className="block text-xs font-sans-display font-semibold text-[#113C36]">
+              <div className="rounded-[12px] bg-white border border-line p-3.5 space-y-1.5">
+                <label htmlFor="settings-min-q" className="block text-xs font-sans-display font-semibold text-ink">
                   {t('cfg.minDailyQ')}
                 </label>
                 <NumericInput
@@ -451,8 +451,8 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 />
               </div>
 
-              <div className="rounded-[12px] bg-white border border-[#C5DDD1] p-3.5 space-y-1.5">
-                <label htmlFor="settings-max-q" className="block text-xs font-sans-display font-semibold text-[#113C36]">
+              <div className="rounded-[12px] bg-white border border-line p-3.5 space-y-1.5">
+                <label htmlFor="settings-max-q" className="block text-xs font-sans-display font-semibold text-ink">
                   {t('cfg.maxDailyQ')}
                 </label>
                 <NumericInput
@@ -469,17 +469,17 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 />
               </div>
 
-              <div className="rounded-[12px] bg-white border border-[#C5DDD1] p-3.5 flex flex-col justify-between gap-2">
-                <span className="text-xs font-sans-display font-semibold text-[#113C36]">
+              <div className="rounded-[12px] bg-white border border-line p-3.5 flex flex-col justify-between gap-2">
+                <span className="text-xs font-sans-display font-semibold text-ink">
                   {t('cfg.writingScheduling')}
                 </span>
-                <label className="inline-flex items-center gap-2 text-xs text-[#4A5955] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
                   <input
                     type="checkbox"
                     disabled={isLocked}
                     checked={form.autoCalibrate.includeWriting}
                     onChange={(e) => updateAuto({ includeWriting: e.target.checked })}
-                    className="accent-[#113C36]"
+                    className="accent-ink"
                   />
                   <span>{t('cfg.includeWriting')}</span>
                 </label>
@@ -487,9 +487,9 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
             </div>
 
             {/* Today's Decided Mix */}
-            <div className="rounded-[14px] bg-white border border-[#C5DDD1] p-4 space-y-3">
+            <div className="rounded-[14px] bg-white border border-line p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-sans-display font-semibold text-[#113C36]">
+                <div className="text-xs font-sans-display font-semibold text-ink">
                   {t('cfg.decidedMixTitle', {
                     total: decidedTotal,
                     minutes: todayPlan?.dailyGoalMinutes ?? form.dailyGoalMinutes,
@@ -499,7 +499,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                   type="button"
                   disabled={recalibrating}
                   onClick={handleRecalibrate}
-                  className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#113C36] text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+                  className="min-h-11 px-3.5 rounded-[10px] border border-line-strong bg-canvas hover:bg-shell text-ink text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${recalibrating ? 'animate-spin' : ''}`} />
                   <span>{recalibrating ? t('cfg.recalibratingBtn') : t('cfg.recalibrateBtn')}</span>
@@ -508,9 +508,9 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {(['READ', 'MATH', 'THINK', 'WRIT'] as SectionCode[]).map((sec) => (
-                  <div key={sec} className="rounded-[10px] bg-[#FAF8F5] border border-[#E5DFD5] px-3 py-2">
-                    <div className="text-[11px] text-[#615E57]">{sectionShortLabel(sec)}</div>
-                    <div className="font-serif-display font-extrabold text-[22px] text-[#113C36] tabular-nums">
+                  <div key={sec} className="rounded-[10px] bg-canvas border border-line px-3 py-2">
+                    <div className="text-[11px] text-ink-muted">{sectionShortLabel(sec)}</div>
+                    <div className="font-serif-display font-normal text-[22px] text-ink tabular-nums">
                       {decidedLimits[sec] ?? 0}
                     </div>
                   </div>
@@ -524,14 +524,14 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                       {todayPlan.focusSkillIds.map((sid) => (
                         <span
                           key={sid}
-                          className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-xs font-medium text-[#113C36]"
+                          className="px-2.5 py-0.5 rounded-full bg-shell text-xs font-medium text-ink"
                         >
                           {skillName(sid)}
                         </span>
                       ))}
                     </div>
                   )}
-                  <p className="text-xs text-[#4A5955] leading-relaxed">{todayPlan.rationale}</p>
+                  <p className="text-xs text-ink-soft leading-relaxed">{todayPlan.rationale}</p>
                 </div>
               )}
             </div>
@@ -539,8 +539,8 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13px] text-[#4A5955]">{t('cfg.manualDesc')}</p>
-              <span className="px-2.5 py-1 rounded-full bg-[#F3EFE8] text-xs font-medium text-[#113C36] tabular-nums">
+              <p className="text-[13px] text-ink-soft">{t('cfg.manualDesc')}</p>
+              <span className="px-2.5 py-1 rounded-full bg-shell text-xs font-medium text-ink tabular-nums">
                 {t('cfg.questionsPerDay', { count: manualTotal })}
               </span>
             </div>
@@ -548,7 +548,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               {(['READ', 'MATH', 'THINK', 'WRIT'] as SectionCode[]).map((sec) => (
                 <div key={sec} className="space-y-1">
-                  <label htmlFor={`settings-manual-${sec}`} className="block text-xs font-medium text-[#4A5955]">
+                  <label htmlFor={`settings-manual-${sec}`} className="block text-xs font-medium text-ink-soft">
                     {t('cfg.sectionPerDay', { section: sectionShortLabel(sec) })}
                   </label>
                   <NumericInput
@@ -566,7 +566,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 </div>
               ))}
               <div className="space-y-1">
-                <label htmlFor="settings-goal-min" className="block text-xs font-medium text-[#4A5955]">
+                <label htmlFor="settings-goal-min" className="block text-xs font-medium text-ink-soft">
                   {t('cfg.dailyGoalMin')}
                 </label>
                 <NumericInput
@@ -587,16 +587,16 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         )}
 
         {/* Section Drill Defaults */}
-        <div className="pt-4 border-t border-[#D4E4DC]/80 space-y-3">
+        <div className="pt-4 border-t border-stone/80 space-y-3">
           <div>
-            <h3 className="font-sans-display font-semibold text-sm text-[#113C36]">
+            <h3 className="font-sans-display font-semibold text-sm text-ink">
               {t('settings.drillSectionTitle')}
             </h3>
-            <p className="text-xs text-[#4A5955]">{t('settings.drillSectionSub')}</p>
+            <p className="text-xs text-ink-soft">{t('settings.drillSectionSub')}</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1">
-              <label htmlFor="settings-drill-count" className="block text-xs font-medium text-[#4A5955]">
+              <label htmlFor="settings-drill-count" className="block text-xs font-medium text-ink-soft">
                 {t('cfg.drillCountLabel')}
               </label>
               <NumericInput
@@ -613,7 +613,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="settings-drill-min" className="block text-xs font-medium text-[#4A5955]">
+              <label htmlFor="settings-drill-min" className="block text-xs font-medium text-ink-soft">
                 {t('cfg.drillMinutesLabel')}
               </label>
               <NumericInput
@@ -635,9 +635,9 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         {!isLocked && (
           <div className="pt-2">
             {JSON.stringify(form) !== JSON.stringify(savedForm) ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-white border border-[#113C36]/25 px-4 py-3 shadow-[0_2px_10px_rgba(17,60,54,0.06)]">
-                <div className="inline-flex items-center gap-2 text-xs font-sans-display font-semibold text-[#113C36]">
-                  <span className="w-2 h-2 rounded-full bg-[#F29A63] shrink-0" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-white border border-ink/25 px-4 py-3 shadow-[0_2px_10px_rgba(31,30,29,0.06)]">
+                <div className="inline-flex items-center gap-2 text-xs font-sans-display font-semibold text-ink">
+                  <span className="w-2 h-2 rounded-full bg-ink shrink-0" aria-hidden="true" />
                   <span>{t('settings.unsavedChanges')}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -645,7 +645,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                     type="button"
                     disabled={saving}
                     onClick={() => setForm(savedForm)}
-                    className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+                    className="min-h-11 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
                   >
                     {t('settings.discardChanges')}
                   </button>
@@ -653,7 +653,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                     type="button"
                     disabled={saving}
                     onClick={handleSavePlan}
-                    className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+                    className="min-h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{saving ? t('settings.savingPlan') : t('settings.savePlan')}</span>
@@ -661,13 +661,13 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 </div>
               </div>
             ) : hasPersonalPrefs ? (
-              <div className="flex items-center justify-between gap-3 text-xs text-[#615E57]">
+              <div className="flex items-center justify-between gap-3 text-xs text-ink-muted">
                 <span>{t('settings.allSaved')}</span>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={handleResetPlanDefaults}
-                  className="inline-flex items-center gap-1 font-sans-display font-semibold text-[#4A5955] hover:text-[#113C36] cursor-pointer disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center gap-1 px-1 font-sans-display font-semibold text-ink-soft hover:text-ink cursor-pointer disabled:opacity-50"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>{t('settings.resetToDefaults')}</span>
@@ -679,16 +679,16 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
       </section>
 
       {/* 2. Your Study Data */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-5">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h2 className="font-sans-display font-semibold text-[20px] tracking-[-0.015em] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[20px] tracking-[-0.015em] text-ink">
               {t('settings.studyDataTitle')}
             </h2>
-            <p className="text-[13px] text-[#4A5955]">{t('settings.studyDataSub')}</p>
+            <p className="text-[13px] text-ink-soft">{t('settings.studyDataSub')}</p>
           </div>
           {counts && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E5F0EA] text-[#113C36] text-xs font-medium tabular-nums whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-select text-ink text-xs font-medium tabular-nums whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>{t('data.bankPreserved', { count: counts.bankQuestionsCount })}</span>
             </span>
@@ -696,27 +696,27 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3">
-            <div className="text-xs text-[#615E57]">{t('data.testSessions')}</div>
-            <div className="mt-0.5 font-serif-display font-extrabold text-[26px] text-[#113C36] tabular-nums">
+          <div className="rounded-[12px] bg-canvas border border-line px-4 py-3">
+            <div className="text-xs text-ink-muted">{t('data.testSessions')}</div>
+            <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
               {counts?.sessionsCount ?? 0}
             </div>
           </div>
-          <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3">
-            <div className="text-xs text-[#615E57]">{t('data.questionAttempts')}</div>
-            <div className="mt-0.5 font-serif-display font-extrabold text-[26px] text-[#113C36] tabular-nums">
+          <div className="rounded-[12px] bg-canvas border border-line px-4 py-3">
+            <div className="text-xs text-ink-muted">{t('data.questionAttempts')}</div>
+            <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
               {counts?.attemptsCount ?? 0}
             </div>
           </div>
-          <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3">
-            <div className="text-xs text-[#615E57]">{t('data.masteryRecords')}</div>
-            <div className="mt-0.5 font-serif-display font-extrabold text-[26px] text-[#113C36] tabular-nums">
+          <div className="rounded-[12px] bg-canvas border border-line px-4 py-3">
+            <div className="text-xs text-ink-muted">{t('data.masteryRecords')}</div>
+            <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
               {counts?.evidenceCount ?? 0}
             </div>
           </div>
-          <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3">
-            <div className="text-xs text-[#615E57]">{t('data.writingSubmissions')}</div>
-            <div className="mt-0.5 font-serif-display font-extrabold text-[26px] text-[#113C36] tabular-nums">
+          <div className="rounded-[12px] bg-canvas border border-line px-4 py-3">
+            <div className="text-xs text-ink-muted">{t('data.writingSubmissions')}</div>
+            <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
               {counts?.writingCount ?? 0}
             </div>
           </div>
@@ -726,7 +726,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
           <button
             type="button"
             onClick={() => setResetOpen(true)}
-            className="px-4 py-2 rounded-[10px] border border-[#B83A28]/35 bg-[#FDECEB] hover:bg-[#B83A28] hover:text-white text-[#B83A28] text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer"
+            className="min-h-11 px-4 rounded-[10px] border border-repair-text/35 bg-repair-bg hover:bg-repair-text hover:text-white text-repair-text text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{t('data.resetProgressBtn')}</span>
@@ -735,32 +735,32 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
       </section>
 
       {/* 3. Your Flagged Questions */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-4">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Flag className="w-4 h-4 text-[#113C36]" />
-            <h2 className="font-sans-display font-semibold text-[18px] text-[#113C36]">
+            <Flag className="w-4 h-4 text-ink" />
+            <h2 className="font-sans-display font-semibold text-[18px] text-ink">
               {t('settings.flagsTitle')}
             </h2>
           </div>
-          <p className="text-[13px] text-[#4A5955]">{t('settings.flagsSub')}</p>
+          <p className="text-[13px] text-ink-soft">{t('settings.flagsSub')}</p>
         </div>
 
         {flags.length === 0 ? (
-          <p className="text-xs text-[#615E57]">{t('settings.flagsEmpty')}</p>
+          <p className="text-xs text-ink-muted">{t('settings.flagsEmpty')}</p>
         ) : (
-          <div className="divide-y divide-[#E5DFD5] border-t border-b border-[#E5DFD5]">
+          <div className="divide-y divide-line border-t border-b border-line">
             {flags.map((flag) => (
               <div key={flag.flagId} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="space-y-0.5 min-w-0 flex-1">
-                  <div className="font-mono-code font-semibold text-[#113C36] break-all">
+                  <div className="font-mono-code font-semibold text-ink break-all">
                     {flag.questionId}
                   </div>
-                  <div className="text-[#4A5955] break-words">
+                  <div className="text-ink-soft break-words">
                     {flag.reason}
                     {flag.notes ? ` — ${flag.notes}` : ''}
                   </div>
-                  <div className="text-[11px] text-[#615E57] tabular-nums">
+                  <div className="text-[11px] text-ink-muted tabular-nums">
                     {formatDate(flag.createdAt, true)}
                   </div>
                 </div>
@@ -768,8 +768,8 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                   <span
                     className={`px-2.5 py-1 rounded-full text-[11px] font-sans-display font-semibold ${
                       flag.status === 'resolved'
-                        ? 'bg-[#E5F0EA] text-[#1D6346]'
-                        : 'bg-[#FDF0E2] text-[#A35116]'
+                        ? 'bg-mastered-bg text-mastered-text'
+                        : 'bg-shell text-ink'
                     }`}
                   >
                     {flag.status === 'resolved' ? t('settings.flagResolved') : t('settings.flagOpen')}
@@ -779,7 +779,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                       type="button"
                       onClick={() => setWithdrawTarget(flag)}
                       aria-label={t('settings.flagWithdrawAria', { id: flag.questionId })}
-                      className="px-2.5 py-1 rounded-[8px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-[11px] font-sans-display font-semibold text-[#113C36] cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97]"
+                      className="min-h-11 px-3 rounded-[8px] border border-line-strong bg-white hover:bg-shell text-[12px] font-sans-display font-semibold text-ink cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97]"
                     >
                       {t('settings.flagWithdraw')}
                     </button>
@@ -792,58 +792,58 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
       </section>
 
       {/* 4. Replay Guided Walkthrough */}
-      <section className="rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] p-5 flex flex-wrap items-center justify-between gap-4">
+      <section className="rounded-[16px] bg-canvas border border-line p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-[10px] bg-[#E5F0EA] text-[#113C36] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-[10px] bg-select text-ink flex items-center justify-center shrink-0">
             <Compass className="w-4 h-4" />
           </div>
           <div className="space-y-0.5 min-w-0">
-            <h2 className="font-sans-display font-semibold text-[15px] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[15px] text-ink">
               {t('settings.tourTitle')}
             </h2>
-            <p className="text-xs text-[#4A5955]">{t('settings.tourSub')}</p>
+            <p className="text-xs text-ink-soft">{t('settings.tourSub')}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onReplayTour}
-          className="px-4 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-xs font-sans-display font-semibold text-[#113C36] cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap shrink-0"
+          className="min-h-11 px-4 rounded-[10px] border border-line-strong bg-white hover:bg-shell text-xs font-sans-display font-semibold text-ink cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap shrink-0"
         >
           {t('settings.replayTour')}
         </button>
       </section>
 
       {/* 5. Account & Delete Account */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5DFD5]">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-line">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-[#F3EFE8] text-[#113C36] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-full bg-shell text-ink flex items-center justify-center shrink-0">
               <UserRound className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs text-[#615E57]">{t('settings.accountSignedInAs')}</div>
-              <div className="font-sans-display font-semibold text-sm text-[#113C36] truncate">
+              <div className="text-xs text-ink-muted">{t('settings.accountSignedInAs')}</div>
+              <div className="font-sans-display font-semibold text-sm text-ink truncate">
                 {data?.email || data?.studentId}
               </div>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-[#F3EFE8] text-xs font-medium text-[#4A5955]">
+          <span className="px-2.5 py-1 rounded-full bg-shell text-xs font-medium text-ink-soft">
             {data?.role === 'admin' ? t('learners.adminRoleTag') : t('learners.studentRoleTag')}
           </span>
         </div>
 
         <div className="space-y-3">
           <div className="space-y-1">
-            <h2 className="font-sans-display font-semibold text-[16px] text-[#B83A28]">
+            <h2 className="font-sans-display font-semibold text-[16px] text-repair-text">
               {t('settings.deleteAccountTitle')}
             </h2>
-            <p className="text-xs text-[#4A5955] leading-relaxed max-w-2xl">
+            <p className="text-xs text-ink-soft leading-relaxed max-w-2xl">
               {t('settings.deleteAccountSub')}
             </p>
           </div>
 
           {data?.isLocalPinAccount && (
-            <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3 text-xs text-[#4A5955] leading-relaxed">
+            <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 text-xs text-ink-soft leading-relaxed">
               {t('settings.localPinDeleteNote', { studentId: data.studentId })}
             </div>
           )}
@@ -851,7 +851,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
-            className="px-4 py-2 rounded-[10px] border border-[#B83A28]/35 bg-[#FDECEB] hover:bg-[#B83A28] hover:text-white text-[#B83A28] text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer"
+            className="min-h-11 px-4 rounded-[10px] border border-repair-text/35 bg-repair-bg hover:bg-repair-text hover:text-white text-repair-text text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{t('settings.deleteAccountBtn')}</span>
@@ -870,9 +870,9 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         onClose={() => setWithdrawTarget(null)}
       >
         {withdrawTarget && (
-          <div className="rounded-[12px] border border-[#E5DFD5] bg-[#FAF8F5] p-3 text-xs space-y-0.5">
-            <div className="font-mono-code font-semibold text-[#113C36] break-all">{withdrawTarget.questionId}</div>
-            <div className="text-[#4A5955] break-words">{withdrawTarget.reason}</div>
+          <div className="rounded-[12px] border border-line bg-canvas p-3 text-xs space-y-0.5">
+            <div className="font-mono-code font-semibold text-ink break-all">{withdrawTarget.questionId}</div>
+            <div className="text-ink-soft break-words">{withdrawTarget.reason}</div>
           </div>
         )}
       </ConfirmDialog>
@@ -892,13 +892,13 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
           setResetInput('');
         }}
       >
-        <div className="space-y-2 rounded-[12px] bg-[#FDECEB] border border-[#B83A28]/25 p-3.5">
-          <p className="text-xs text-[#B83A28] leading-relaxed">
+        <div className="space-y-2 rounded-[12px] bg-repair-bg border border-repair-text/25 p-3.5">
+          <p className="text-xs text-repair-text leading-relaxed">
             {t('data.resetConfirmPrefix')} <strong className="font-mono-code">RESET</strong>{' '}
             {t('data.resetConfirmSuffix')}
           </p>
           {error && (
-            <p role="alert" className="text-xs font-medium text-[#B83A28]">
+            <p role="alert" className="text-xs font-medium text-repair-text">
               {error}
             </p>
           )}
@@ -909,7 +909,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
             value={resetInput}
             onChange={(e) => setResetInput(e.target.value)}
             placeholder={t('data.resetPlaceholder')}
-            className="w-full px-3 py-2 rounded-[10px] border border-[#B83A28]/40 bg-white text-xs font-mono-code text-[#113C36] focus:outline-none focus:border-[#B83A28]"
+            className="w-full min-h-11 px-3 py-2 rounded-[10px] border border-repair-text/40 bg-white text-xs font-mono-code text-ink focus:outline-none focus:border-repair-text"
           />
         </div>
       </ConfirmDialog>
@@ -929,13 +929,13 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
           setDeleteInput('');
         }}
       >
-        <div className="space-y-2 rounded-[12px] bg-[#FDECEB] border border-[#B83A28]/25 p-3.5">
-          <p className="text-xs text-[#B83A28] leading-relaxed">
+        <div className="space-y-2 rounded-[12px] bg-repair-bg border border-repair-text/25 p-3.5">
+          <p className="text-xs text-repair-text leading-relaxed">
             {t('settings.deleteConfirmPrefix')} <strong className="font-mono-code">DELETE</strong>{' '}
             {t('settings.deleteConfirmSuffix')}
           </p>
           {error && (
-            <p role="alert" className="text-xs font-medium text-[#B83A28]">
+            <p role="alert" className="text-xs font-medium text-repair-text">
               {error}
             </p>
           )}
@@ -946,7 +946,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
             value={deleteInput}
             onChange={(e) => setDeleteInput(e.target.value)}
             placeholder={t('settings.deletePlaceholder')}
-            className="w-full px-3 py-2 rounded-[10px] border border-[#B83A28]/40 bg-white text-xs font-mono-code text-[#113C36] focus:outline-none focus:border-[#B83A28]"
+            className="w-full min-h-11 px-3 py-2 rounded-[10px] border border-repair-text/40 bg-white text-xs font-mono-code text-ink focus:outline-none focus:border-repair-text"
           />
         </div>
       </ConfirmDialog>

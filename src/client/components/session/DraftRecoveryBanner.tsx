@@ -10,8 +10,8 @@ interface DraftRecoveryBannerProps {
 export function DraftRecoveryBanner({ savedAtMs, onRestore, onDiscard }: DraftRecoveryBannerProps) {
   const { t, isZh } = useI18n();
   return (
-    <div className="border-b border-[#A35116]/25 bg-[#FDF0E2] px-6 py-2.5">
-      <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-[#A35116]">
+    <div className="border-b border-line-strong bg-shell px-6 py-2.5">
+      <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-ink">
         <span>
           {t('session.localDraftFound', {
             time: new Date(savedAtMs).toLocaleTimeString(isZh ? 'zh-CN' : 'en-AU'),
@@ -21,14 +21,14 @@ export function DraftRecoveryBanner({ savedAtMs, onRestore, onDiscard }: DraftRe
           <button
             type="button"
             onClick={onRestore}
-            className="px-3 py-1 rounded-[8px] bg-[#113C36] text-white font-sans-display font-semibold cursor-pointer whitespace-nowrap"
+            className="px-3 py-1 rounded-[8px] bg-ink text-white font-sans-display font-semibold cursor-pointer whitespace-nowrap"
           >
             {t('session.restoreDraft')}
           </button>
           <button
             type="button"
             onClick={onDiscard}
-            className="px-3 py-1 rounded-[8px] border border-[#A35116] font-sans-display font-semibold cursor-pointer whitespace-nowrap"
+            className="px-3 py-1 rounded-[8px] border border-ink font-sans-display font-semibold cursor-pointer whitespace-nowrap"
           >
             {t('session.discardDraft')}
           </button>
@@ -48,21 +48,21 @@ interface CheckpointConflictBannerProps {
 export function CheckpointConflictBanner({ currentRevision, onLoadServer, onKeepDevice }: CheckpointConflictBannerProps) {
   const { t } = useI18n();
   return (
-    <div role="alert" className="border-b border-[#B42318]/25 bg-[#FDECEB] px-6 py-2.5">
-      <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-[#B42318]">
+    <div role="alert" className="border-b border-repair-text/25 bg-repair-bg px-6 py-2.5">
+      <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-repair-text">
         <span>{t('session.conflictBanner', { rev: currentRevision })}</span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onLoadServer}
-            className="px-3 py-1 rounded-[8px] bg-[#113C36] text-white font-sans-display font-semibold cursor-pointer whitespace-nowrap"
+            className="px-3 py-1 rounded-[8px] bg-ink text-white font-sans-display font-semibold cursor-pointer whitespace-nowrap"
           >
             {t('session.loadLatestServer')}
           </button>
           <button
             type="button"
             onClick={onKeepDevice}
-            className="px-3 py-1 rounded-[8px] border border-[#B42318] font-sans-display font-semibold cursor-pointer whitespace-nowrap"
+            className="px-3 py-1 rounded-[8px] border border-repair-text font-sans-display font-semibold cursor-pointer whitespace-nowrap"
           >
             {t('session.keepDeviceAnswers')}
           </button>

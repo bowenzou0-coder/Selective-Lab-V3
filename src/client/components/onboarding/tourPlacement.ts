@@ -34,6 +34,8 @@ export interface TourPlacement {
   caretOffset: number;
   /** True when the card widens into a landscape shape to fit tighter vertical space without scrolling. */
   compactWide?: boolean;
+  /** Set when the card floats over a tall target instead of docking beside it. */
+  floating?: 'top' | 'bottom';
 }
 
 /** Breathing room between the card and the viewport edge. */
@@ -211,7 +213,8 @@ export function computeTourPlacement(
   // (or top if the target sits flush at the bottom) so the learner NEVER has to scroll inside the box.
   const floatWidth = Math.max(cardWidth, wideWidth);
   const left = alignedStart(centerX, floatWidth, viewport.w);
-  const pinTop = target.top > viewport.h * 0.45 && spaceAbove >= spaceBelow;
+  // Phones keep the card at the bottom so the sticky header and pane switcher stay usable.
+  const pinTop = viewport.w >= SIDEBAR_BREAKPOINT && target.top > viewport.h * 0.45 && spaceAbove >= spaceBelow;
   return {
     style: pinTop
       ? { top: TOUR_EDGE, left, width: floatWidth, transform: 'none' }
@@ -220,5 +223,6 @@ export function computeTourPlacement(
     caretSide: null,
     caretOffset: 0,
     compactWide: true,
+    floating: pinTop ? 'top' : 'bottom',
   };
 }

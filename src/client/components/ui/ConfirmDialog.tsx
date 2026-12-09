@@ -137,7 +137,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         // Only a press that starts on the backdrop closes (not a text-selection drag out of the panel).
         if (e.target === e.currentTarget && !busy && open) latestRef.current.onClose();
       }}
-      className={`fixed inset-0 z-50 m-0 flex items-center justify-center bg-[#113C36]/35 p-4 backdrop-blur-[2px] transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+      className={`fixed inset-0 z-50 m-0 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px] transition-opacity duration-150 ease-out motion-reduce:transition-none ${
         closing ? 'pointer-events-none opacity-0' : 'opacity-100 starting:opacity-0'
       }`}
     >
@@ -148,13 +148,13 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`w-full ${widthClassName} space-y-5 rounded-[18px] border border-[#E5DFD5] bg-white p-6 text-[#113C36] shadow-[0_18px_40px_rgba(17,60,54,0.16)] outline-none transition-[opacity,transform,translate,scale] duration-[180ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${motion}`}
+        className={`w-full ${widthClassName} space-y-5 rounded-[18px] border border-line bg-white p-6 text-ink shadow-[0_18px_40px_rgba(31,30,29,0.16)] outline-none transition-[opacity,transform,translate,scale] duration-[180ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${motion}`}
       >
         <div className={icon ? 'flex items-start gap-3' : undefined}>
           {icon && (
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                isDanger ? 'bg-[#FDECEB] text-[#B83A28]' : 'bg-[#E5F0EA] text-[#113C36]'
+                isDanger ? 'bg-repair-bg text-repair-text' : 'bg-select text-ink'
               }`}
               aria-hidden="true"
             >
@@ -162,15 +162,15 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             </div>
           )}
           <div className="min-w-0 space-y-1">
-            {eyebrow && <p className="font-sans-display text-xs font-medium text-[#615E57]">{eyebrow}</p>}
+            {eyebrow && <p className="font-sans-display text-xs font-medium text-ink-muted">{eyebrow}</p>}
             <h2
               id={titleId}
-              className="font-sans-display text-xl font-semibold tracking-[-0.015em] text-[#113C36]"
+              className="font-sans-display text-xl font-semibold tracking-[-0.015em] text-ink"
             >
               {title}
             </h2>
             {description && (
-              <p id={descId} className="text-xs leading-relaxed text-[#4A5955]">
+              <p id={descId} className="text-xs leading-relaxed text-ink-soft">
                 {description}
               </p>
             )}
@@ -179,13 +179,13 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
 
         {children}
 
-        <div className="flex items-center justify-end gap-2.5 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
           <button
             ref={cancelRef}
             type="button"
             disabled={busy}
             onClick={() => latestRef.current.onClose()}
-            className="cursor-pointer rounded-[10px] border border-[#CFC6B9] bg-white px-4 py-2 font-sans-display text-xs font-semibold text-[#4A5955] transition-[background-color,transform,translate,scale] duration-150 ease-out hover:bg-[#FAF8F5] active:scale-[0.97] disabled:opacity-50"
+            className="min-h-11 cursor-pointer rounded-[10px] border border-line-strong bg-white px-4 font-sans-display text-xs font-semibold text-ink-soft transition-[background-color,transform,translate,scale] duration-150 ease-out hover:bg-canvas active:scale-[0.97] disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -194,10 +194,10 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             type="button"
             disabled={busy || confirmDisabled}
             onClick={() => latestRef.current.onConfirm()}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] px-5 py-2 font-sans-display text-xs font-semibold text-white transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] ${
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-5 font-sans-display text-xs font-semibold text-white transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] ${
               isDanger
-                ? 'bg-[#B83A28] hover:bg-[#962D1E] disabled:opacity-40'
-                : 'bg-[#113C36] hover:bg-[#0B2B26] disabled:opacity-60'
+                ? 'bg-repair-text hover:bg-[#8F2A25] disabled:opacity-40'
+                : 'bg-ink hover:bg-ink-hover disabled:opacity-60'
             }`}
           >
             {confirmIcon}

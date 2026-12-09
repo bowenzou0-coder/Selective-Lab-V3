@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import type {
-  ImportBatchRecord,
   MediaAssetRecord,
   QuestionFlagRecord,
   QuestionItem,

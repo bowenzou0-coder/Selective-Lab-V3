@@ -47,8 +47,8 @@ const DataAndDesignPanel = lazy(() =>
 function TabFallback() {
   return (
     <div aria-hidden="true" className="space-y-3">
-      <div className="h-24 animate-pulse rounded-[16px] bg-[#F3EFE8]" />
-      <div className="h-64 animate-pulse rounded-[16px] bg-[#F3EFE8]" />
+      <div className="h-24 animate-pulse rounded-[16px] bg-shell" />
+      <div className="h-64 animate-pulse rounded-[16px] bg-shell" />
     </div>
   );
 }
@@ -161,11 +161,11 @@ function LearnerScopeBar({
   return (
     <section
       aria-label={t('admin.learnerScopeTitle')}
-      className="rounded-[14px] border border-[#E5DFD5] bg-[#FAF8F5] px-4 py-3 space-y-2.5"
+      className="rounded-[16px] border border-line bg-white px-4 py-2.5 space-y-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-          <span className="text-xs font-sans-display font-semibold text-[#4A5955] whitespace-nowrap">
+        <div className="flex min-w-0 flex-[1_1_22rem] flex-wrap items-center gap-2">
+          <span className="text-[13px] font-sans-display font-semibold text-ink-soft whitespace-nowrap">
             {t('admin.viewingProgressFor')}:
           </span>
 
@@ -179,10 +179,10 @@ function LearnerScopeBar({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectLearner(l.uid)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-sans-display font-semibold cursor-pointer transition-tactile whitespace-nowrap ${
+                className={`inline-flex min-h-11 max-w-full items-center gap-1.5 px-3.5 rounded-full border text-[13px] font-sans-display font-semibold cursor-pointer transition-tactile whitespace-nowrap ${
                   isSelected
-                    ? 'bg-[#113C36] border-[#113C36] text-white'
-                    : 'bg-white border-[#D8D1C6] text-[#113C36] hover:border-[#113C36]/50'
+                    ? 'bg-white border-ink text-ink shadow-[inset_0_0_0_1px_var(--text-primary)]'
+                    : 'bg-white border-line-strong text-ink-soft hover:text-ink hover:bg-canvas'
                 }`}
               >
                 {isPrimary ? (
@@ -190,12 +190,10 @@ function LearnerScopeBar({
                 ) : (
                   <UserRound className="w-3 h-3 shrink-0 opacity-75" aria-hidden="true" />
                 )}
-                <span>{getLearnerDisplayName(l)}</span>
+                <span className="truncate">{getLearnerDisplayName(l)}</span>
                 {isYou && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
-                      isSelected ? 'bg-white/20 text-white' : 'bg-[#EFEAE0] text-[#4A5955]'
-                    }`}
+                    className="px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-shell text-ink-soft"
                   >
                     {t('admin.youTag')}
                   </span>
@@ -207,7 +205,7 @@ function LearnerScopeBar({
           {/* Inline Search Bar for All Other Learners & Catalog Mode */}
           <div ref={searchWrapRef} className="relative flex-1 min-w-[190px] max-w-[280px]">
             <Search
-              className="w-3.5 h-3.5 text-[#615E57] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -220,21 +218,21 @@ function LearnerScopeBar({
               }}
               placeholder={t('admin.searchLearnersPlaceholder', { count: learners.length })}
               aria-label={t('admin.searchLearnersPlaceholder', { count: learners.length })}
-              className="w-full rounded-full border border-[#D8D1C6] bg-white py-1.5 pl-8 pr-7 text-xs text-[#113C36] placeholder:text-[#615E57] focus:border-[#113C36] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+              className="h-11 w-full rounded-full border border-line-strong bg-white pl-8 pr-11 text-[13px] text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label={t('learners.clearFiltersBtn')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#615E57] hover:text-[#113C36] cursor-pointer p-0.5"
+                className="absolute right-0 top-0 grid size-11 place-items-center rounded-full text-ink-muted hover:text-ink cursor-pointer"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </button>
             )}
 
             {searchOpen && (
-              <div className="absolute left-0 top-[calc(100%+6px)] z-30 w-[min(22rem,calc(100vw-2rem))] rounded-[14px] border border-[#E5DFD5] bg-white shadow-[0_14px_34px_rgba(17,60,54,0.14)] p-2 space-y-1.5">
+              <div className="absolute left-0 top-[calc(100%+6px)] z-30 w-full rounded-[14px] border border-line bg-white shadow-[0_14px_34px_rgba(31,30,29,0.14)] p-2 space-y-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -242,20 +240,20 @@ function LearnerScopeBar({
                     setSearchOpen(false);
                     setSearchQuery('');
                   }}
-                  className={`w-full px-3 py-2 rounded-[10px] text-left flex items-center justify-between gap-2 text-xs cursor-pointer transition-tactile ${
-                    isCatalogMode ? 'bg-[#E5F0EA]/70 text-[#113C36] font-semibold' : 'hover:bg-[#FAF8F5] text-[#4A5955]'
+                  className={`min-h-11 w-full px-3 py-2 rounded-[10px] text-left flex items-center justify-between gap-2 text-xs cursor-pointer transition-tactile ${
+                    isCatalogMode ? 'bg-select/70 text-ink font-semibold' : 'hover:bg-canvas text-ink-soft'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
                     <Library className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{t('admin.noLearnerCatalogPill')}</span>
                   </span>
-                  {isCatalogMode && <Check className="w-3.5 h-3.5 text-[#113C36] shrink-0" />}
+                  {isCatalogMode && <Check className="w-3.5 h-3.5 text-ink shrink-0" />}
                 </button>
 
-                <div className="max-h-60 overflow-y-auto divide-y divide-[#F2EDE4] rounded-[10px] border border-[#EFEAE0]">
+                <div className="max-h-60 overflow-y-auto divide-y divide-shell rounded-[10px] border border-shell">
                   {visibleSearchLearners.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-[#615E57]">
+                    <div className="px-3 py-4 text-center text-xs text-ink-muted">
                       {t('admin.pickerNoMatches')}
                     </div>
                   ) : (
@@ -272,37 +270,37 @@ function LearnerScopeBar({
                             setSearchOpen(false);
                             setSearchQuery('');
                           }}
-                          className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2.5 cursor-pointer transition-tactile ${
-                            isSelected ? 'bg-[#E5F0EA]/65' : 'hover:bg-[#FAF8F5]'
+                          className={`min-h-11 w-full px-3 py-2 text-left flex items-center justify-between gap-2.5 cursor-pointer transition-tactile ${
+                            isSelected ? 'bg-select/65' : 'hover:bg-canvas'
                           }`}
                         >
                           <div className="flex items-start gap-2 min-w-0">
                             {isPrimary ? (
-                              <Star className="w-3.5 h-3.5 text-[#113C36] fill-current shrink-0 mt-0.5" aria-hidden="true" />
+                              <Star className="w-3.5 h-3.5 text-ink fill-current shrink-0 mt-0.5" aria-hidden="true" />
                             ) : (
-                              <UserRound className="w-3.5 h-3.5 text-[#4A5955] shrink-0 mt-0.5" aria-hidden="true" />
+                              <UserRound className="w-3.5 h-3.5 text-ink-soft shrink-0 mt-0.5" aria-hidden="true" />
                             )}
                             <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-sans-display font-semibold text-[#113C36]">
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-sans-display font-semibold text-ink">
                                 <span className="truncate">{getLearnerDisplayName(l)}</span>
                                 {isYou && (
-                                  <span className="px-1.5 py-0.5 rounded-full bg-[#EFEAE0] text-[10px] font-medium text-[#4A5955]">
+                                  <span className="px-1.5 py-0.5 rounded-full bg-shell text-[10px] font-medium text-ink-soft">
                                     {t('admin.youTag')}
                                   </span>
                                 )}
                               </div>
                               {l.email && (
-                                <div className="text-[11px] text-[#615E57] truncate">{l.email}</div>
+                                <div className="text-[11px] text-ink-muted truncate">{l.email}</div>
                               )}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             {l.sessionsCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-[#F3EFE8] text-[10px] font-medium text-[#4A5955] tabular-nums">
+                              <span className="px-1.5 py-0.5 rounded-full bg-shell text-[10px] font-medium text-ink-soft tabular-nums">
                                 {l.sessionsCount}
                               </span>
                             )}
-                            {isSelected && <Check className="w-3.5 h-3.5 text-[#113C36]" />}
+                            {isSelected && <Check className="w-3.5 h-3.5 text-ink" />}
                           </div>
                         </button>
                       );
@@ -311,7 +309,7 @@ function LearnerScopeBar({
                 </div>
 
                 {filteredSearchLearners.length > LEARNER_PICKER_RESULT_LIMIT && (
-                  <p className="text-[11px] text-[#615E57] px-1">
+                  <p className="text-[11px] text-ink-muted px-1">
                     {t('admin.pickerTruncatedHint', {
                       shown: LEARNER_PICKER_RESULT_LIMIT,
                       total: filteredSearchLearners.length,
@@ -323,8 +321,8 @@ function LearnerScopeBar({
           </div>
 
           {isCatalogMode && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#113C36] text-white text-[11px] font-sans-display font-semibold whitespace-nowrap">
-              <Library className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span className="inline-flex h-10 items-center gap-1.5 px-3.5 rounded-full border border-ink bg-white text-ink text-[13px] font-sans-display font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--text-primary)]">
+              <Library className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{t('admin.noLearnerCatalogPill')}</span>
             </span>
           )}
@@ -333,18 +331,18 @@ function LearnerScopeBar({
         <button
           type="button"
           onClick={onOpenLearnersTab}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border text-xs font-sans-display font-semibold cursor-pointer transition-tactile whitespace-nowrap shrink-0 ${
+          className={`inline-flex min-h-11 items-center gap-1.5 px-3.5 rounded-[10px] border text-[13px] font-sans-display font-semibold cursor-pointer transition-tactile whitespace-nowrap shrink-0 ${
             activeTab === 'learners'
-              ? 'border-[#113C36] bg-[#E5F0EA] text-[#113C36]'
-              : 'border-[#CFC6B9] bg-white text-[#113C36] hover:bg-[#F3EFE8]'
+              ? 'border-ink bg-white text-ink'
+              : 'border-line-strong bg-white text-ink hover:bg-canvas'
           }`}
         >
-          <Users className="w-3.5 h-3.5" />
+          <Users className="w-4 h-4" />
           <span>{t('admin.compareAllBtn', { count: learners.length })}</span>
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A5955]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-muted">
         <span>
           {isCatalogMode
             ? t('admin.scopeCatalogHint')
@@ -368,10 +366,10 @@ function LearnerScopeBar({
             type="button"
             disabled={pinningPrimary}
             onClick={() => onSetPrimary(isPrimarySelected ? null : selectedLearner.uid)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] border text-[11px] font-sans-display font-semibold cursor-pointer transition-tactile disabled:opacity-50 whitespace-nowrap ${
+            className={`inline-flex min-h-11 items-center gap-1.5 px-3 rounded-[8px] border text-[13px] font-sans-display font-semibold cursor-pointer transition-tactile disabled:opacity-50 whitespace-nowrap ${
               isPrimarySelected
-                ? 'border-[#113C36]/30 bg-[#E5F0EA] text-[#113C36]'
-                : 'border-[#D8D1C6] bg-white text-[#4A5955] hover:text-[#113C36]'
+                ? 'border-ink bg-white text-ink'
+                : 'border-line-strong bg-white text-ink-soft hover:text-ink'
             }`}
           >
             <Star className={`w-3 h-3 shrink-0 ${isPrimarySelected ? 'fill-current' : ''}`} aria-hidden="true" />
@@ -526,29 +524,27 @@ export function AdminView({ onOpenSession, currentUserId }: AdminViewProps) {
   }, []);
 
   return (
-    <main className="px-4 sm:px-7 lg:px-9 py-8 space-y-6 max-w-[1220px] mx-auto">
+    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-6 max-w-[1240px] mx-auto">
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <h1 className="font-sans-display font-semibold text-[26px] sm:text-[30px] tracking-[-0.025em] text-[#113C36] leading-tight">
+          <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
             {t('admin.title')}
           </h1>
-          <p className="text-[14px] text-[#4A5955]">
+          <p className="text-[16px] leading-6 text-ink-soft">
             {t('admin.subtitle')}
           </p>
         </div>
 
         {status && (
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:justify-end">
-            <span className="px-3 py-1 rounded-full bg-[#F3EFE8] text-[#113C36] font-medium tabular-nums whitespace-nowrap">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] sm:justify-end">
+            <span className="text-ink-soft font-medium tabular-nums whitespace-nowrap">
               {t('admin.inBank', { count: status.totalQuestions })}
             </span>
             {(status.holdoutQuestionCount > 0 || !status.holdoutIsolationOk) && (
               <span
-                className={`px-3 py-1 rounded-full font-medium inline-flex items-center gap-1 whitespace-nowrap ${
-                  status.holdoutIsolationOk
-                    ? 'bg-[#E5F0EA] text-[#113C36]'
-                    : 'bg-[#FDECEB] text-[#B83A28]'
+                className={`font-medium inline-flex items-center gap-1 whitespace-nowrap ${
+                  status.holdoutIsolationOk ? 'text-ink-soft' : 'text-repair-text'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -563,7 +559,7 @@ export function AdminView({ onOpenSession, currentUserId }: AdminViewProps) {
               <button
                 type="button"
                 onClick={() => setTab('data')}
-                className="px-3 py-1 rounded-full bg-[#FDF0E2] text-[#A35116] font-medium cursor-pointer whitespace-nowrap"
+                className="min-h-11 text-ink font-medium underline underline-offset-4 decoration-line-strong hover:decoration-ink cursor-pointer whitespace-nowrap"
               >
                 {status.openFlagsCount === 1
                   ? t('admin.openFlagOne')
@@ -600,11 +596,11 @@ export function AdminView({ onOpenSession, currentUserId }: AdminViewProps) {
       <nav
         ref={tabsRef}
         aria-label={t('admin.sectionsAria')}
-        className="relative isolate flex w-fit max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain rounded-[14px] border border-[#E5DFD5] bg-[#F3EFE8] p-1.5 [scrollbar-width:thin]"
+        className="relative isolate flex w-fit max-w-full flex-wrap items-center gap-1 rounded-[12px] border border-line bg-shell p-1"
       >
         <span
           aria-hidden="true"
-          className="sliding-indicator pointer-events-none absolute left-0 top-0 -z-10 rounded-[10px] bg-white shadow-[0_1px_2px_rgba(17,60,54,0.08)]"
+          className="sliding-indicator pointer-events-none absolute left-0 top-0 -z-10 rounded-[9px] bg-white shadow-[0_0_0_1px_var(--border-hairline),0_1px_2px_rgba(31,30,29,0.06)]"
           style={tabIndicator.style}
         />
         {STUDIO_TABS.map((tabItem) => {
@@ -620,13 +616,13 @@ export function AdminView({ onOpenSession, currentUserId }: AdminViewProps) {
               }}
               aria-current={active ? 'page' : undefined}
               data-indicator-active={active ? 'true' : undefined}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3.5 py-2 font-sans-display text-xs font-semibold transition-[color,background-color,scale] duration-150 ${
+              className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[9px] px-4 font-sans-display text-[14px] font-semibold transition-[color,background-color,scale] duration-150 ${
                 active
-                  ? `text-[#113C36] ${tabIndicator.visible ? '' : 'bg-white shadow-[0_1px_2px_rgba(17,60,54,0.08)]'}`
-                  : 'text-[#4A5955] hover:text-[#113C36]'
+                  ? `text-ink ${tabIndicator.visible ? '' : 'bg-white shadow-[0_0_0_1px_var(--border-hairline),0_1px_2px_rgba(31,30,29,0.06)]'}`
+                  : 'text-ink-soft hover:text-ink'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-4 w-4" />
               <span>{t(tabItem.labelKey)}</span>
             </button>
           );

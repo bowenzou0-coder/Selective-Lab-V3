@@ -1,4 +1,4 @@
-/* Selective Lab V4 — Sunlit Editorial Studio & Quiet Exam Room Design System */
+/* Selective Lab — Tinted Paper & Quiet Exam Room design system */
 
 /* --------------------------------------------------------------------------
    Custom Anthropic typography (WOFF2, served from /fonts/*.woff2 with immutable caching)
@@ -131,50 +131,72 @@
   --font-sans: var(--font-sans-text);
   --font-serif: var(--font-serif-text);
 
-  /* Studio Shell & Quiet Exam Surfaces */
-  --bg-shell: #F3EFE8;
-  --bg-canvas: #FAF8F5;
-  --bg-surface: #F3EFE8;
+  /* Tinted paper surfaces: warm white with a faint tint */
+  --bg-shell: #F3F2EE;
+  --bg-canvas: #FAF9F7;
+  --bg-surface: #F3F2EE;
   --bg-elevated: #FFFFFF;
-  --bg-hover: #EAE4DA;
+  --bg-hover: #ECEAE5;
+  --meter-track: #ECEAE5;
+  --seen-fill: #B4B0A8;
 
-  /* Botanical Pine & Quiet Ink Hierarchy */
-  --text-primary: #113C36;
-  --text-secondary: #4A5955;
-  /* Quiet metadata: warm charcoal-taupe, >= 4.5:1 on white, canvas, shell and hover stone */
-  --text-muted: #615E57;
+  /* Ink hierarchy (muted >= 4.5:1 on white, canvas, shell and hover stone) */
+  --text-primary: #1F1E1D;
+  --text-secondary: #5E5C57;
+  --text-muted: #696761;
 
-  --border-hairline: #E5DFD5;
-  --border-strong: #CFC6B9;
+  --border-hairline: #E8E6E1;
+  --border-strong: #D9D6CF;
+  /* Outline for controls whose edge alone identifies them (>= 3:1 non-text contrast) */
+  --control-edge: #87847D;
 
-  /* Primary Interactive Pine & Soft Eucalyptus Selection */
-  --accent-primary: #113C36;
-  --accent-primary-hover: #0B2B26;
-  --accent-soft: #E5F0EA;
+  /* Primary interactive ink and neutral selection */
+  --accent-primary: #1F1E1D;
+  --accent-primary-hover: #383633;
+  --accent-soft: #F3F2EE;
 
-  /* Editorial Studio Hero Blocks */
-  --studio-apricot: #F9CAA7;
-  --studio-stone: #ECE8E1;
-  --studio-coral: #F29A63;
-  --studio-coral-hover: #E6874C;
-  --studio-eucalyptus: #E5F0EA;
-  --reading-highlight: #FDE8D7;
+  /* The spectrum. Each hue has exactly one job; fills carry a label, text passes AA on its tint and on white. */
+  --repair-fill: #D9453E;
+  --repair-text: #AB332D;
+  --repair-bg: #FFEEEA;
+  --section-reading-fill: #ED8032;
+  --section-reading-text: #9D4700;
+  --section-reading-bg: #FFEFE5;
+  --section-maths-fill: #EFBC3A;
+  --section-maths-text: #7D5600;
+  --section-maths-bg: #FBF3E1;
+  --mastered-fill: #3FA362;
+  --mastered-text: #217541;
+  --mastered-bg: #E8F9EB;
+  --section-thinking-fill: #4083DB;
+  --section-thinking-text: #2C63AA;
+  --section-thinking-bg: #E9F5FF;
+  --section-writing-fill: #8D5DCA;
+  --section-writing-text: #734BA5;
+  --section-writing-bg: #F6F0FF;
 
-  /* Semantic Status Tokens */
-  --status-success: #1D6346;
-  --status-success-bg: #E5F3EC;
-  --status-warn: #A35116;
-  --status-warn-bg: #FDF0E2;
-  --status-error: #B42318;
-  --status-error-bg: #FDECEB;
+  --reading-highlight: #ECEAE5;
 
-  /* Loading skeletons: warm stone base with a soft sheet-white sweep */
-  --skeleton-base: #ECE6DC;
+  /* Learning-outcome aliases (correct/mastered = green, wrong/needs repair = red) */
+  --status-success: #217541;
+  --status-success-bg: #E8F9EB;
+  --status-error: #AB332D;
+  --status-error-bg: #FFEEEA;
+  /* System notices are neutral: ink text on a quiet surface */
+  --status-warn: #1F1E1D;
+  --status-warn-bg: #F3F2EE;
+
+  /* Loading skeletons */
+  --skeleton-base: #ECEAE5;
   --skeleton-highlight: rgba(255, 255, 255, 0.62);
 
-  /* Keyboard focus ring (pine on light surfaces; see :focus-visible below) */
-  --focus-ring: #113C36;
-  --focus-ring-on-dark: #F9CAA7;
+  /* Keyboard focus ring (ink on light surfaces; white on ink) */
+  --focus-ring: #1F1E1D;
+  --focus-ring-on-dark: #FFFFFF;
+
+  /* Sidebar widths */
+  --sidebar-open: 228px;
+  --sidebar-rail: 68px;
 
   /* Motion */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -183,7 +205,7 @@
 
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 18px;
+  --radius-lg: 20px;
 }
 
 * {
@@ -256,7 +278,7 @@ body {
 }
 
 .skeleton-on-tint {
-  --skeleton-base: rgba(17, 60, 54, 0.1);
+  --skeleton-base: rgba(31, 30, 29, 0.1);
   --skeleton-highlight: rgba(255, 255, 255, 0.35);
 }
 
@@ -293,7 +315,7 @@ body {
 /* Text fields already turn their border pine on focus (and match :focus-visible on click),
    so they get a soft halo hugging the field instead of a second hard ring. */
 :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea):focus-visible {
-  outline: 3px solid rgba(17, 60, 54, 0.2);
+  outline: 3px solid rgba(31, 30, 29, 0.18);
   outline-offset: 0;
 }
 
@@ -312,7 +334,7 @@ body {
   outline: none;
 }
 
-/* Controls sitting on pine surfaces swap to an apricot ring so it never disappears. */
+/* Controls sitting on ink surfaces swap to a white ring so it never disappears. */
 .on-dark.on-dark :focus-visible,
 .on-dark.on-dark:focus-visible {
   outline-color: var(--focus-ring-on-dark);
@@ -409,7 +431,7 @@ select:not([multiple]):not([size]) {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23615E57' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23696761' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.8rem center;
   background-size: 0.95rem 0.95rem;
@@ -423,5 +445,5 @@ select:not([multiple]):not([size])[data-select='compact'] {
 }
 
 select:not([multiple]):not([size]):disabled {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239B968D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23B4B0A8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }

@@ -1,4 +1,3 @@
-import path from 'node:path';
 import express, { type Express } from 'express';
 import { clearAuthCookie, clearGoogleNonce, getAdminPassword, getGoogleNonce, getStudentPin, isLocalDevPinAuthEnabled, requireStudentOrAdmin, setAuthCookie, setGoogleNonce, signSessionToken, type AuthenticatedRequest, type UserIdentity } from '../auth.ts';
 import { getGoogleClientId, getGoogleStudentId, isGoogleAdminEmail, verifyGoogleCredential } from '../authGoogle.ts';

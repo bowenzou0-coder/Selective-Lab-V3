@@ -87,8 +87,8 @@ function RouteFallback({ label }: { label: string }) {
   return (
     <div role="status" aria-live="polite" className="w-full py-24 flex items-center justify-center">
       <span className="sr-only">{label}</span>
-      <span aria-hidden="true" className="h-1 w-24 overflow-hidden rounded-full bg-[#E5DFD5]">
-        <span className="block h-full w-1/3 rounded-full bg-[#113C36]/60 animate-[route-progress_1s_ease-in-out_infinite]" />
+      <span aria-hidden="true" className="h-1 w-24 overflow-hidden rounded-full bg-track">
+        <span className="block h-full w-1/3 rounded-full bg-ink/60 animate-[route-progress_1s_ease-in-out_infinite]" />
       </span>
     </div>
   );
@@ -387,7 +387,7 @@ export default function App() {
 
   if (loadingAuth) {
     content = (
-      <div className="min-h-screen flex items-center justify-center bg-[#F3EFE8] text-sm text-[#4A5955] font-sans-text">
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-sm text-ink-muted font-sans-text">
         {t('app.loading')}
       </div>
     );
@@ -422,9 +422,9 @@ export default function App() {
     }
   } else if (isTutorialExamRoute) {
     // Interactive Guided Sample Exam + Review walkthrough (100% sandboxed, zero stats touched)
+    // Full-viewport exam rooms skip the demo banner so the pinned footer stays on screen.
     content = (
       <>
-        {demoBanner}
         <ErrorBoundary resetKey={effectivePath} fullPage>
           <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
             <GuidedSampleExamView
@@ -439,7 +439,6 @@ export default function App() {
     // Quiet Exam Room — drop the Oat Studio sidebar completely during active sessions
     content = (
       <>
-        {demoBanner}
         <ErrorBoundary resetKey={effectivePath} fullPage>
           <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
             <SessionPlayerView

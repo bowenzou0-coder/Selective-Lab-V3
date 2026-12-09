@@ -50,9 +50,9 @@ test('PIN student tours all four tabs, completes calibration and reads worked ex
   }
   await page.getByRole('button', { name: 'Finish test', exact: true }).first().click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
-  await expect(page.getByText('3 / 3', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^3\s*\/\s*3$/)).toBeVisible();
   for (const n of [1, 2]) {
-    await page.getByRole('button', { name: `Review item ${n} Correct` }).click();
+    await page.getByRole('button', { name: `${n}, Correct`, exact: true }).click();
     await expect(page.getByText(/^Worked Explanation/).first()).toBeVisible();
     await expect(page.getByText(/directly elaborates on the speed|Therefore the answer is B/).first()).toBeVisible();
   }

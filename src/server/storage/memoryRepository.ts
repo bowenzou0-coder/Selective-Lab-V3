@@ -18,7 +18,6 @@ import type {
   SessionCheckpoint,
   SessionQuestionSnapshot,
   SessionRecord,
-  SessionSectionState,
   SkillState,
   StimulusGroup,
   VisualSpec,

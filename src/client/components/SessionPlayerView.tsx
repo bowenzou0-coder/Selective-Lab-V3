@@ -12,6 +12,7 @@ import type {
   StudentQuestionView,
 } from '../../shared/contracts';
 import { useI18n } from '../i18n';
+import { sessionDisplayTitle } from '../i18n/sessionLabels';
 import { QuestionWorkspace } from './QuestionWorkspace';
 import { createSessionClock, useClockValue } from '../sessionClock';
 import { AdminInspectorDrawer } from './session/AdminInspectorDrawer';
@@ -20,6 +21,7 @@ import { CheckpointConflictBanner, DraftRecoveryBanner } from './session/DraftRe
 import { clearLocalDraft, getDraftStorageKey, readLocalDraft, writeLocalDraft, type LocalDraftRecord } from './session/localDraft';
 import { SessionHeaderBar, type SaveStatus } from './session/SessionHeaderBar';
 import { SessionNavigatorDrawer } from './session/SessionNavigatorDrawer';
+import { ExamProgressStrip } from './session/ExamProgressStrip';
 import { SubmitConfirmDialog } from './session/SubmitConfirmDialog';
 import {
   hasOpenModal,
@@ -972,6 +974,7 @@ export function SessionPlayerView({
           ? {
               ...prev,
               status: 'submitted',
+              checkpoint: res.checkpoint,
               correctSlots: res.correctSlots,
               totalSlots: res.totalSlots,
               completedAt: res.completedAt || new Date().toISOString(),
@@ -1200,12 +1203,12 @@ export function SessionPlayerView({
       ? t('session.finishSectionBtn', { section: sectionLabel(activeSection.section) })
       : t('session.finishTest');
   const footerNav = useMemo(() => (
-    <div className="pt-4 border-t border-[#E5DFD5] flex items-center justify-between gap-3">
+    <div className="flex w-full items-center justify-between gap-3">
       <button
         type="button"
         disabled={currentIndex <= sectionStart}
         onClick={() => handleGoIndex(currentIndex - 1)}
-        className="px-4 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-sm font-sans-display font-medium text-[#113C36] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer transition-tactile"
+        className="h-11 px-4 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[14px] font-sans-display font-medium text-ink inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-tactile"
       >
         <ArrowLeft className="w-4 h-4" />
         <span>{t('session.previous')}</span>
@@ -1217,7 +1220,7 @@ export function SessionPlayerView({
             type="button"
             disabled={!currentQuestionAllAnswered || coachChecking}
             onClick={() => void handleCoachCheck()}
-            className="px-4 py-2 rounded-[10px] border border-[#1D6346]/40 bg-[#E5F0EA] hover:bg-[#d6e8de] text-[#113C36] text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer transition-tactile"
+            className="h-11 px-4 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-ink text-[14px] font-sans-display font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer transition-tactile"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>{coachChecking ? t('session.coachChecking') : t('session.coachCheckBtn')}</span>
@@ -1227,7 +1230,7 @@ export function SessionPlayerView({
           <button
             type="button"
             onClick={() => handleGoIndex(currentIndex + 1)}
-            className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-tactile"
+            className="h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-[14px] font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-tactile"
           >
             <span>{t('session.next')}</span>
             <ArrowRight className="w-4 h-4" />
@@ -1237,7 +1240,7 @@ export function SessionPlayerView({
             type="button"
             disabled={submitting}
             onClick={() => setSubmitConfirmOpen(true)}
-            className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold cursor-pointer disabled:opacity-60 transition-tactile"
+            className="h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-[14px] font-sans-display font-semibold inline-flex items-center cursor-pointer disabled:opacity-60 transition-tactile"
           >
             {finishBtnLabel}
           </button>
@@ -1319,10 +1322,7 @@ export function SessionPlayerView({
     );
   }
 
-  const displayTitle =
-    session.mode === 'repair_drill'
-      ? t('repair.sessionTitle', { count: session.plannedQuestionIds.length })
-      : session.title || session.mode.replace(/_/g, ' ');
+  const displayTitle = sessionDisplayTitle({ ...session, plannedQuestionCount: session.plannedQuestionIds.length }, t);
 
   if (isOnSectionBreak && sectionState) {
     return (
@@ -1354,7 +1354,7 @@ export function SessionPlayerView({
 
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#FAF8F5] text-[#113C36]">
+    <div className="min-h-dvh min-[860px]:h-dvh min-[860px]:overflow-hidden flex flex-col bg-canvas text-ink">
       <SessionHeaderBar
         title={displayTitle}
         isLockedStudentSession={isLockedStudentSession}
@@ -1391,6 +1391,15 @@ export function SessionPlayerView({
         onFinish={() => setSubmitConfirmOpen(true)}
         shortcutsOpen={shortcutsOpen}
         onShortcutsOpenChange={setShortcutsOpen}
+        progress={
+          <ExamProgressStrip
+            questions={sectionQuestions}
+            currentIndex={Math.max(0, currentIndex - sectionStart)}
+            answersByPartId={answersByPartId}
+            flaggedQuestionIds={flaggedQuestionIds}
+            writingResponse={navigatorWritingResponse}
+          />
+        }
         navigator={
           <SessionNavigatorDrawer
             open={navOpen}
@@ -1452,7 +1461,7 @@ export function SessionPlayerView({
       {isTimeUp && (
         <div
           role="status"
-          className="border-b border-[#B42318]/25 bg-[#FDECEB] px-6 py-2.5 text-center text-xs font-medium text-[#B42318]"
+          className="border-b border-repair-text/25 bg-repair-bg px-6 py-2.5 text-center text-xs font-medium text-repair-text"
         >
           {t('session.timeEnded')}
         </div>
@@ -1460,7 +1469,7 @@ export function SessionPlayerView({
 
       {error && (
         <div role="alert" className="max-w-[1440px] mx-auto w-full px-6 pt-4">
-          <div className="p-3 rounded-[10px] bg-[#FDECEB] text-[#B42318] text-xs font-medium">
+          <div className="p-3 rounded-[10px] bg-repair-bg text-repair-text text-xs font-medium">
             {error}
           </div>
         </div>

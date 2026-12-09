@@ -129,7 +129,7 @@ export function GoogleSignInButton({
     <div>
       <div ref={buttonRef} className="flex justify-center" inert={disabled || signingIn} />
       {status === 'loading' || signingIn ? (
-        <p role="status" className="mt-2 text-center text-sm text-[#4A5955]">
+        <p role="status" className="mt-2 text-center text-sm text-ink-soft">
           {signingIn ? t('auth.googleSigningIn') : t('auth.googleLoading')}
         </p>
       ) : null}
@@ -141,7 +141,7 @@ export function GoogleSignInButton({
       {status === 'failed' ? (
         <button
           type="button"
-          className="text-sm text-[#113C36] underline cursor-pointer"
+          className="text-sm text-ink underline cursor-pointer"
           onClick={() => {
             setStatus('loading');
             setAttempt((prev) => prev + 1);

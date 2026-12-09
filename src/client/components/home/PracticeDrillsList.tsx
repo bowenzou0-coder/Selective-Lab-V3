@@ -93,95 +93,76 @@ export function buildDrillLaunchSpec(
   };
 }
 
+interface DrillControlsProps {
+  difficulty: DifficultyPreset;
+  coachMode: boolean;
+  onChangeDifficulty: (difficulty: DifficultyPreset) => void;
+  onChangeCoachMode: (enabled: boolean) => void;
+}
+
+/** Coach mode and difficulty, set once for every section drill (sits beside the Home tabs). */
+export function DrillControls({ difficulty, coachMode, onChangeDifficulty, onChangeCoachMode }: DrillControlsProps) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2.5">
+      <label className="inline-flex min-h-11 items-center gap-2 text-[14px] text-ink-soft cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={coachMode}
+          onChange={(e) => onChangeCoachMode(e.target.checked)}
+          className="h-4 w-4 accent-ink"
+        />
+        <span>{t('coach.toggleLabel')}</span>
+      </label>
+      <SegmentedControl<DifficultyPreset>
+        ariaLabel={t('home.difficultyLabel')}
+        className="bg-shell border-line"
+        segmentClassName="px-3.5 min-h-11 text-[13.5px]"
+        value={difficulty}
+        onChange={onChangeDifficulty}
+        options={[
+          { value: 'easy', label: t('home.diffEasy') },
+          { value: 'medium', label: t('home.diffMedium') },
+          { value: 'hard', label: t('home.diffHard') },
+        ]}
+      />
+    </div>
+  );
+}
+
 interface PracticeDrillsListProps {
   data: DashboardResponse | null;
   drillCounts: DrillCounts;
-  difficulty: DifficultyPreset;
-  coachMode: boolean;
   launching: string | null;
   onChangeCount: (section: DrillCountSection, count: number) => void;
-  onChangeDifficulty: (difficulty: DifficultyPreset) => void;
-  onChangeCoachMode: (enabled: boolean) => void;
   onRequestDrill: (drill: SectionDrill) => void;
 }
 
-/** Hairline-divided section drills with a 5/10/15 question picker and blended difficulty selector. */
-export function PracticeDrillsList({
-  data,
-  drillCounts,
-  difficulty,
-  coachMode,
-  launching,
-  onChangeCount,
-  onChangeDifficulty,
-  onChangeCoachMode,
-  onRequestDrill,
-}: PracticeDrillsListProps) {
+/** One white list of section drills: spectrum tile, name and line, quantity, minutes, Start. */
+export function PracticeDrillsList({ data, drillCounts, launching, onChangeCount, onRequestDrill }: PracticeDrillsListProps) {
   const { t } = useI18n();
   return (
-    <section id="practice-drills" data-tour="section-drills" className="space-y-4 scroll-mt-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="font-sans-display font-semibold text-[24px] sm:text-[26px] tracking-[-0.02em] text-[#113C36] leading-tight">
-            {t('home.drillsTitle')}
-          </h2>
-          <p className="text-[14px] text-[#4A5955]">
-            {t('home.sectionDrillsLead')}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <label className="inline-flex items-center gap-1.5 text-xs font-sans-display font-medium text-[#4A5955] cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={coachMode}
-              onChange={(e) => onChangeCoachMode(e.target.checked)}
-              className="accent-[#113C36]"
-            />
-            <span>{t('coach.toggleLabel')}</span>
-          </label>
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-sans-display font-semibold text-[#4A5955]">
-              {t('home.difficultyLabel')}
-            </span>
-            <SegmentedControl<DifficultyPreset>
-              ariaLabel={t('home.difficultyLabel')}
-              className="bg-[#F3EFE8] border-[#E5DFD5]"
-              segmentClassName="px-3 py-1"
-              value={difficulty}
-              onChange={onChangeDifficulty}
-              options={[
-                { value: 'easy', label: t('home.diffEasy') },
-                { value: 'medium', label: t('home.diffMedium') },
-                { value: 'hard', label: t('home.diffHard') },
-              ]}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="border-t border-b border-[#E5DFD5] divide-y divide-[#E5DFD5]">
+    <section
+      id="practice-drills"
+      data-tour="section-drills"
+      aria-label={t('home.drillsTitle')}
+      className="@container scroll-mt-6 rounded-[20px] bg-white border border-line px-4 sm:px-6"
+    >
+      <ul className="divide-y divide-line">
         {SECTION_DRILLS.map((drill) => {
           const { qCount, maxCount, mins } = resolveDrillSize(drill, drillCounts, data);
           const drillLabel = t(drill.labelKey);
           return (
-            <div
-              key={drill.code}
-              className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
+            <li key={drill.code} className="py-4 flex flex-col @[620px]:flex-row @[620px]:items-center justify-between gap-3">
+              <div className="flex items-center gap-4 min-w-0">
                 <SectionThumbnail kind={drill.code} />
                 <div className="min-w-0">
-                  <div className="font-sans-display font-semibold text-[16px] text-[#113C36]">
-                    {drillLabel}
-                  </div>
-                  <p className="text-[13.5px] text-[#4A5955] truncate sm:whitespace-normal">
-                    {t(drill.detailKey)}
-                  </p>
+                  <div className="font-sans-display font-semibold text-[17px] leading-[22px] text-ink">{drillLabel}</div>
+                  <p className="mt-0.5 text-[14px] text-ink-soft">{t(drill.detailKey)}</p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-[50px] sm:pl-0">
+              <div className="flex items-center justify-end gap-3 shrink-0 pl-[54px] @[620px]:pl-0">
                 {drill.code !== 'WRIT' ? (
                   <NumericInput
                     id={`drill-count-${drill.code}`}
@@ -194,15 +175,13 @@ export function PracticeDrillsList({
                     compact
                     suffix={t('home.questionsUnitShort')}
                     label={`${drillLabel} ${t('home.modalQuestions')}`}
-                    className="!w-[116px]"
+                    className="!w-[148px]"
                     onCommit={(next) => onChangeCount(drill.code as DrillCountSection, next)}
                   />
                 ) : (
-                  <span className="px-2.5 py-1 rounded-full bg-[#F3EFE8] text-xs font-medium text-[#4A5955] whitespace-nowrap">
-                    {t('home.oneTask')}
-                  </span>
+                  <span className="w-[148px] text-right text-[14px] text-ink-soft whitespace-nowrap">{t('home.oneTask')}</span>
                 )}
-                <span className="px-2.5 py-1 rounded-full bg-[#F3EFE8] text-xs font-medium text-[#4A5955] tabular-nums whitespace-nowrap">
+                <span className="w-[64px] text-right text-[14px] text-ink-soft tabular-nums whitespace-nowrap">
                   {t('home.minShort', { min: mins })}
                 </span>
                 <button
@@ -211,15 +190,15 @@ export function PracticeDrillsList({
                   onPointerEnter={warmSessionPlayer}
                   onFocus={warmSessionPlayer}
                   onClick={() => onRequestDrill(drill)}
-                  className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#113C36] hover:text-white hover:border-[#113C36] text-xs font-sans-display font-semibold text-[#113C36] transition-tactile cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  className="min-h-11 px-4 rounded-[10px] border border-line-strong bg-white hover:bg-shell text-[14px] font-sans-display font-semibold text-ink transition-tactile cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
                   {launching === `drill_${drill.code}` ? t('home.preparing') : t('home.startDrill')}
                 </button>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 }

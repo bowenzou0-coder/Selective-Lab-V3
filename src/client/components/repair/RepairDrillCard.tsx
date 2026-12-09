@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SECTION_TONE } from '../../sectionTheme';
 import { RotateCcw } from 'lucide-react';
 import type { BankMasterySummary, SectionCode } from '../../../shared/contracts';
 import { useI18n } from '../../i18n';
@@ -28,36 +29,37 @@ export function RepairDrillCard({ summary, onLaunched }: RepairDrillCardProps) {
   return (
     <section
       aria-labelledby="repair-drill-title"
-      className="p-5 sm:p-6 rounded-[16px] border border-[#E5DFD5] bg-white flex flex-col md:flex-row md:items-center gap-5"
+      className="p-5 sm:p-7 rounded-[20px] border border-line bg-white flex flex-col md:flex-row md:items-center gap-5 sm:gap-6"
     >
       <div
         aria-hidden
-        className={`shrink-0 w-[68px] h-[68px] rounded-[14px] flex items-center justify-center font-serif-display font-extrabold text-[34px] leading-none tabular-nums ${
-          hasRepairs ? 'bg-[#FDF0E2] text-[#A35116]' : 'bg-[#F3EFE8] text-[#615E57]'
+        className={`shrink-0 w-[68px] h-[68px] rounded-[16px] flex items-center justify-center font-serif-display font-normal text-[36px] leading-none tabular-nums ${
+          hasRepairs ? 'bg-repair-bg text-repair-text' : 'bg-shell text-ink-muted'
         }`}
       >
         {count}
       </div>
 
       <div className="min-w-0 flex-1 space-y-1.5">
-        <h2 id="repair-drill-title" className="font-sans-display font-semibold text-[18px] tracking-[-0.01em] text-[#113C36]">
+        <h2 id="repair-drill-title" className="font-sans-display font-semibold text-[18px] tracking-[-0.01em] text-ink">
           {t('repair.title')}
         </h2>
-        <p className="text-[13.5px] text-[#4A5955] leading-relaxed max-w-[62ch]">{lead}</p>
+        <p className="text-[15px] leading-6 text-ink-soft max-w-[62ch]">{lead}</p>
         {hasRepairs && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[13px] tabular-nums">
             {OBJECTIVE_SECTIONS.filter((sec) => summary.bySection[sec].needsRepair > 0).map((sec) => (
-              <span key={sec} className="px-2 py-0.5 rounded-full bg-[#F3EFE8] text-[#4A5955] font-medium">
+              <span key={sec} className="inline-flex items-center gap-1.5 text-ink-soft font-medium">
+                <span aria-hidden className={`h-2 w-2 rounded-full ${SECTION_TONE[sec].fill}`} />
                 {t('repair.sectionChip', { section: sectionShortLabel(sec), count: summary.bySection[sec].needsRepair })}
               </span>
             ))}
             {count > REPAIR_DRILL_CAP && (
-              <span className="text-[#615E57]">{t('repair.capNote', { cap: REPAIR_DRILL_CAP })}</span>
+              <span className="text-ink-muted">{t('repair.capNote', { cap: REPAIR_DRILL_CAP })}</span>
             )}
           </div>
         )}
         {error && (
-          <p role="alert" className="text-xs text-[#B42318] pt-1">
+          <p role="alert" className="text-[13px] text-repair-text pt-1">
             {error}
           </p>
         )}
@@ -68,22 +70,22 @@ export function RepairDrillCard({ summary, onLaunched }: RepairDrillCardProps) {
           type="button"
           disabled={!hasRepairs || launching}
           onClick={() => void launch({ mode: 'repair_drill', coachMode })}
-          className={`w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] text-sm font-sans-display font-semibold whitespace-nowrap transition-[background-color,transform,translate,scale] duration-150 ease-out ${
+          className={`w-full sm:w-auto justify-center inline-flex h-11 items-center gap-2 px-5 rounded-[10px] text-[14px] font-sans-display font-semibold whitespace-nowrap transition-[background-color,transform,translate,scale] duration-150 ease-out ${
             hasRepairs
-              ? 'bg-[#113C36] hover:bg-[#0B2B26] text-white cursor-pointer active:scale-[0.98] disabled:opacity-70 disabled:cursor-default'
-              : 'bg-[#F3EFE8] text-[#615E57] cursor-default'
+              ? 'bg-ink hover:bg-ink-hover text-white cursor-pointer active:scale-[0.98] disabled:opacity-70 disabled:cursor-default'
+              : 'bg-shell text-ink-muted cursor-default'
           }`}
         >
           <RotateCcw className="w-4 h-4 shrink-0" aria-hidden />
           <span>{launching ? t('repair.starting') : t('repair.startBtn')}</span>
         </button>
         {hasRepairs && (
-          <label className="inline-flex items-center gap-1.5 text-xs text-[#4A5955] cursor-pointer select-none">
+          <label className="inline-flex min-h-11 items-center gap-2 text-[13px] text-ink-soft cursor-pointer select-none">
             <input
               type="checkbox"
               checked={coachMode}
               onChange={(e) => setCoachMode(e.target.checked)}
-              className="accent-[#113C36]"
+              className="h-4 w-4 accent-ink"
             />
             <span>{t('coach.toggleLabel')}</span>
           </label>

@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { StudentQuestionView } from '../../../shared/contracts';
+import { Flag } from 'lucide-react';
 import { useI18n } from '../../i18n';
 
 interface QuestionNavigatorProps {
@@ -27,27 +28,28 @@ export const QuestionNavigator = memo(function QuestionNavigator({
   const { t } = useI18n();
   const flagged = new Set(flaggedQuestionIds);
   return (
-    <div className="border-t border-[#E5DFD5] bg-[#FAF8F5] px-6 py-4">
-      <div className="mx-auto max-w-[1440px] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A5955]">
+    <div className="border-t border-line bg-canvas px-4 sm:px-5 py-4">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-ink-soft">
           <span className="font-medium tabular-nums">
             {t('session.slotsAnsweredSummary', { answered: answeredSlots, total: totalSlots, questions: questions.length })}
           </span>
-          <div className="flex items-center gap-3 text-[11px] text-[#615E57]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-muted">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-xs bg-[#113C36]" /> {t('session.legendCurrent')}
+              <span className="h-3 w-3 rounded-[4px] bg-ink" /> {t('session.legendCurrent')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-xs border border-[#1D6346]/50 bg-[#E5F0EA]" /> {t('session.legendAnswered')}
+              <span className="h-3 w-3 rounded-[4px] bg-seen" /> {t('session.legendAnswered')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#A35116]" /> {t('session.legendFlagged')}
+              <span className="h-3 w-3 rounded-[4px] border-[1.5px] border-ink bg-white" /> {t('session.legendFlagged')}
             </span>
           </div>
         </div>
-        <div className="flex max-w-[840px] flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {questions.map((q, idx) => {
             const isCurrent = idx === currentIndex;
+            const isFlagged = flagged.has(q.questionId);
             const answered =
               q.formatType === 'WRIT_TYPED_TASK'
                 ? writingResponse.trim().length > 0
@@ -58,20 +60,22 @@ export const QuestionNavigator = memo(function QuestionNavigator({
                 type="button"
                 aria-current={isCurrent ? 'step' : undefined}
                 aria-label={`${t('session.qOfTotal', { current: idx + 1, total: questions.length })}${
-                  flagged.has(q.questionId) ? `, ${t('session.flagged')}` : ''
-                }`}
+                  answered ? `, ${t('session.legendAnswered')}` : ''
+                }${isFlagged ? `, ${t('session.flagged')}` : ''}`}
                 onClick={() => onGoIndex(idx)}
-                className={`relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border font-sans-display text-xs font-semibold tabular-nums transition-tactile ${
+                className={`relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] font-sans-display text-[14px] font-semibold tabular-nums transition-tactile ${
                   isCurrent
-                    ? 'border-[#113C36] bg-[#113C36] text-white'
-                    : answered
-                      ? 'border-[#1D6346]/45 bg-[#E5F0EA] text-[#113C36]'
-                      : 'border-[#CFC6B9] bg-white text-[#113C36] hover:bg-[#F3EFE8]'
+                    ? 'bg-ink text-white'
+                    : isFlagged
+                      ? 'border-[1.5px] border-ink bg-white text-ink hover:bg-canvas'
+                      : answered
+                        ? 'border border-seen bg-seen/35 text-ink hover:bg-seen/50'
+                        : 'border border-line-strong bg-white text-ink-soft hover:bg-canvas hover:text-ink'
                 }`}
               >
                 {idx + 1}
-                {flagged.has(q.questionId) && (
-                  <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-[#A35116]" />
+                {isCurrent && isFlagged && (
+                  <Flag aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5" fill="currentColor" />
                 )}
               </button>
             );

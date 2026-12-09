@@ -272,31 +272,31 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
     <section
       id="mock-simulator"
       data-tour="section-mocks"
-      className="rounded-[18px] bg-[#FAF8F5] border border-[#E5DFD5] p-6 sm:p-8 space-y-6 scroll-mt-6"
+      className="rounded-[20px] bg-white border border-line p-6 sm:p-8 space-y-6 scroll-mt-6"
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <h2 className="font-sans-display font-semibold text-[24px] sm:text-[26px] tracking-[-0.02em] text-[#113C36] leading-tight">
+          <h2 className="font-sans-display font-semibold text-[24px] sm:text-[26px] tracking-[-0.02em] text-ink leading-tight">
             {t('home.mockSectionTitle')}
           </h2>
-          <p className="text-[14px] text-[#4A5955]">
+          <p className="text-[14px] text-ink-soft">
             {t('home.sectionMocksLead')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div
-            className="inline-flex items-center p-1 rounded-[12px] bg-[#F3EFE8] border border-[#E5DFD5] w-fit shrink-0"
+            className="inline-flex items-center p-1 rounded-[12px] bg-shell border border-line w-fit shrink-0"
             role="group"
             aria-label={t('home.mockSectionTitle')}
           >
             <button
               type="button"
               onClick={() => setMockMode('pool')}
-              className={`px-3 py-1.5 rounded-[9px] text-xs font-sans-display font-semibold cursor-pointer transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap ${
+              className={`min-h-11 px-3.5 rounded-[9px] text-[13px] font-sans-display font-semibold cursor-pointer transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap ${
                 mockMode === 'pool'
-                  ? 'bg-white text-[#113C36] shadow-[0_1px_2px_rgba(17,60,54,0.08)]'
-                  : 'text-[#4A5955] hover:text-[#113C36]'
+                  ? 'bg-white text-ink shadow-[0_1px_2px_rgba(31,30,29,0.08)]'
+                  : 'text-ink-soft hover:text-ink'
               }`}
             >
               {t('home.freshPoolMock')}
@@ -304,10 +304,10 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
             <button
               type="button"
               onClick={() => setMockMode('batch')}
-              className={`px-3 py-1.5 rounded-[9px] text-xs font-sans-display font-semibold cursor-pointer transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap ${
+              className={`min-h-11 px-3.5 rounded-[9px] text-[13px] font-sans-display font-semibold cursor-pointer transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap ${
                 mockMode === 'batch'
-                  ? 'bg-white text-[#113C36] shadow-[0_1px_2px_rgba(17,60,54,0.08)]'
-                  : 'text-[#4A5955] hover:text-[#113C36]'
+                  ? 'bg-white text-ink shadow-[0_1px_2px_rgba(31,30,29,0.08)]'
+                  : 'text-ink-soft hover:text-ink'
               }`}
             >
               {t('home.specificPaperBatch')}
@@ -317,7 +317,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
             <button
               type="button"
               onClick={() => onNavigate('/benchmarks')}
-              className="px-3.5 py-2 rounded-[10px] border border-[#C5DDD1] bg-[#E5F0EA]/65 hover:bg-[#E5F0EA] text-xs font-sans-display font-semibold cursor-pointer transition-[background-color,border-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap text-[#1D6346] inline-flex items-center gap-1.5"
+              className="min-h-11 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-shell text-[13px] font-sans-display font-semibold cursor-pointer transition-[background-color,border-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap text-ink inline-flex items-center gap-1.5"
             >
               <Award className="w-3.5 h-3.5 shrink-0" />
               <span>{t('home.goBenchmarks')}</span>
@@ -330,7 +330,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
         <div className="min-w-0">
           <label
             htmlFor="mock-scope-select"
-            className="block text-xs font-sans-display font-semibold text-[#4A5955] mb-1.5"
+            className="block text-xs font-sans-display font-semibold text-ink-soft mb-1.5"
           >
             {t('home.testScope')}
           </label>
@@ -338,7 +338,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
             id="mock-scope-select"
             value={mockScope}
             onChange={(e) => handleScopeChange(e.target.value as 'ALL' | SectionCode)}
-            className="w-full px-3 py-2.5 rounded-[10px] border border-[#CFC6B9] bg-white text-sm text-[#113C36] focus:outline-none focus:border-[#113C36]"
+            className="w-full h-11 px-3 rounded-[10px] border border-line-strong bg-white text-sm text-ink focus:outline-none focus:border-ink"
           >
             <option value="READ">{t('home.scopeREAD')}</option>
             <option value="MATH">{t('home.scopeMATH')}</option>
@@ -352,12 +352,12 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
           <div className="min-w-0 space-y-2">
             <label
               htmlFor="pool-mock-count"
-              className="block text-xs font-sans-display font-semibold text-[#4A5955]"
+              className="block text-xs font-sans-display font-semibold text-ink-soft"
             >
               {t('home.questionsToPull')}
             </label>
             {mockScope === 'WRIT' ? (
-              <div className="w-full px-3 py-2.5 rounded-[10px] border border-[#CFC6B9] bg-[#F3EFE8] text-sm text-[#615E57]">
+              <div className="w-full px-3 py-2.5 rounded-[10px] border border-line-strong bg-shell text-sm text-ink-muted">
                 {t('home.writingPromptCount')}
               </div>
             ) : (
@@ -372,7 +372,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
                   stepper
                   showRange
                   label={t('home.questionsToPull')}
-                  className="h-[42px]"
+                  className="h-11"
                   onCommit={setPoolMockCount}
                 />
                 {visiblePresets.length > 0 && (
@@ -386,8 +386,8 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
                           onClick={() => setPoolMockCount(preset.value)}
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-sans-display font-semibold tabular-nums cursor-pointer transition-tactile border ${
                             active
-                              ? 'bg-[#113C36] border-[#113C36] text-white'
-                              : 'bg-white border-[#CFC6B9] text-[#4A5955] hover:border-[#113C36] hover:text-[#113C36]'
+                              ? 'bg-ink border-ink text-white'
+                              : 'bg-white border-line-strong text-ink-soft hover:border-ink hover:text-ink'
                           }`}
                         >
                           {preset.isFull
@@ -405,7 +405,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
           <div className="min-w-0">
             <label
               htmlFor="mock-batch-select"
-              className="block text-xs font-sans-display font-semibold text-[#4A5955] mb-1.5"
+              className="block text-xs font-sans-display font-semibold text-ink-soft mb-1.5"
             >
               {t('home.paperOrBatch', { count: allPaperOptions.length })}
             </label>
@@ -415,7 +415,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
                 value={paperSearch}
                 onChange={(e) => setPaperSearch(e.target.value)}
                 placeholder={t('home.searchPapers')}
-                className="w-full mb-1.5 px-3 py-1.5 rounded-[8px] border border-[#CFC6B9] bg-white text-xs text-[#113C36]"
+                className="w-full mb-1.5 px-3 h-11 rounded-[8px] border border-line-strong bg-white text-[13px] text-ink"
               />
             )}
             <select
@@ -423,7 +423,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
               disabled={filteredPaperOptions.length === 0}
               value={selectedPaper?.key || ''}
               onChange={(e) => setSelectedPaperKey(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-[10px] border border-[#CFC6B9] bg-white text-sm text-[#113C36] focus:outline-none focus:border-[#113C36] disabled:bg-[#F3EFE8]"
+              className="w-full h-11 px-3 rounded-[10px] border border-line-strong bg-white text-sm text-ink focus:outline-none focus:border-ink disabled:bg-shell"
             >
               {filteredPaperOptions.length === 0 ? (
                 <option value="">{t('home.noPracticeBatches')}</option>
@@ -441,7 +441,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
         <div className="min-w-0">
           <label
             htmlFor="mock-timer-select"
-            className="block text-xs font-sans-display font-semibold text-[#4A5955] mb-1.5"
+            className="block text-xs font-sans-display font-semibold text-ink-soft mb-1.5"
           >
             {t('home.timerSetting')}
           </label>
@@ -450,7 +450,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
               id="mock-timer-select"
               value={timerPreset}
               onChange={(e) => setTimerPreset(e.target.value as typeof timerPreset)}
-              className="flex-1 min-w-0 px-3 py-2.5 rounded-[10px] border border-[#CFC6B9] bg-white text-sm text-[#113C36] focus:outline-none focus:border-[#113C36]"
+              className="flex-1 min-w-0 h-11 px-3 rounded-[10px] border border-line-strong bg-white text-sm text-ink focus:outline-none focus:border-ink"
             >
               <option value="1.0">
                 {baseOfficialMinutes > 0
@@ -482,7 +482,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
                 integer
                 suffix={t('home.minutesUnitShort')}
                 label={t('home.timerCustom')}
-                className="!w-[96px] h-[42px]"
+                className="!w-[96px] h-11"
                 onCommit={setCustomMinutes}
               />
             )}
@@ -491,12 +491,12 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
       </div>
 
       {mockMode === 'pool' && mockScope !== 'WRIT' && (
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#E5DFD5]/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-line/80">
           <div className="space-y-0.5">
-            <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
+            <div className="text-xs font-sans-display font-semibold text-ink-soft">
               {t('home.difficultyLabel')}
             </div>
-            <p className="text-xs text-[#615E57]">
+            <p className="text-xs text-ink-muted">
               {poolDifficulty === 'easy'
                 ? t('home.diffEasyHint')
                 : poolDifficulty === 'hard'
@@ -506,8 +506,8 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
           </div>
           <SegmentedControl<DifficultyPreset>
             ariaLabel={t('home.difficultyLabel')}
-            className="bg-[#F3EFE8] border-[#E5DFD5]"
-            segmentClassName="px-3.5 py-1.5"
+            className="bg-shell border-line"
+            segmentClassName="px-3.5 min-h-11"
             value={poolDifficulty}
             onChange={setPoolDifficulty}
             options={[
@@ -520,8 +520,8 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-        <div className="flex items-start gap-2 text-xs text-[#4A5955] min-w-0 flex-1">
-          <Clock className="w-3.5 h-3.5 text-[#615E57] shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2 text-xs text-ink-soft min-w-0 flex-1">
+          <Clock className="w-3.5 h-3.5 text-ink-muted shrink-0 mt-0.5" />
           <div className="space-y-0.5 min-w-0">
             <div>
               {mockMode === 'pool'
@@ -531,7 +531,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
                   : t('home.batchCountHintMany', { count: batchQuestionCount })}
             </div>
             {mockMode === 'pool' && mockScope === 'ALL' && fullMockMixSummary && (
-              <div className="text-[11px] text-[#615E57] tabular-nums">
+              <div className="text-[11px] text-ink-muted tabular-nums">
                 {t('home.mockMixPreview', { mix: fullMockMixSummary })}
               </div>
             )}
@@ -541,7 +541,7 @@ export function MockSimulatorCard({ data, launching, onRequestLaunch, onNavigate
           type="button"
           disabled={launching !== null || mockQuestionCount === 0}
           onClick={handleLaunchMock}
-          className="px-5 py-2.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold transition-tactile disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          className="h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-sm font-sans-display font-semibold transition-tactile disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
         >
           {launching === 'mock'
             ? t('home.startingMock')

@@ -223,6 +223,17 @@ type UndoItem =
   | { kind: 'eliminate'; partId: string; prev: string[]; next: string[] }
   | { kind: 'flag'; questionId: string; prev: boolean; next: boolean };
 
+/** Which stacked pane holds each exam-step target, so phones reveal it before the spotlight measures. */
+const PANE_BY_SELECTOR: Record<string, 'stimulus' | 'answer'> = {
+  '[data-tour="exam-passage"]': 'stimulus',
+  '[data-tour="exam-answer-panel"]': 'answer',
+  '[data-tour="exam-eliminate-first"]': 'answer',
+  '[data-tour="exam-options"]': 'answer',
+  '[data-tour="exam-writing-editor"]': 'answer',
+};
+/** Below this width the workspace stacks its panes and the page scrolls. */
+const STACKED_MAX_W = 860;
+
 function findSpotlightRect(selector: string | undefined, viewport: { w: number; h: number }): TourRect | null {
   if (!selector || typeof document === 'undefined') return null;
   const nodes = Array.from(document.querySelectorAll(selector));
@@ -439,16 +450,31 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
       setViewport((prev) => (prev.w === nextVp.w && prev.h === nextVp.h ? prev : nextVp));
       setSpotlightRect(findSpotlightRect(sel, nextVp));
     };
-    const el = document.querySelector(sel);
-    if (el) {
+    const ensureVisible = () => {
+      const el = Array.from(document.querySelectorAll(sel)).find((node) => node.getBoundingClientRect().height > 0);
+      if (!el) return;
       const r = el.getBoundingClientRect();
+      if (window.innerWidth < STACKED_MAX_W && PANE_BY_SELECTOR[sel]) {
+        // Stacked phone layout: bring the target's top just under the sticky header + pane switcher,
+        // leaving the bottom of the screen for the docked coach card.
+        const railH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--exam-rail-h')) || 0;
+        const topSafe = railH + 72;
+        if (r.top < topSafe - 4 || r.top > window.innerHeight * 0.4) {
+          window.scrollBy({ top: r.top - topSafe, behavior: 'auto' });
+        }
+        return;
+      }
       if (r.top < 12 || r.bottom > window.innerHeight - 12) {
         el.scrollIntoView({ behavior: 'auto', block: 'nearest' });
       }
-    }
+    };
+    ensureVisible();
     measure();
     const raf = window.requestAnimationFrame(measure);
-    const t1 = window.setTimeout(measure, 160);
+    const t1 = window.setTimeout(() => {
+      ensureVisible();
+      measure();
+    }, 160);
     const t2 = window.setTimeout(measure, 360);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
@@ -695,12 +721,12 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
     activeStep.id === 'exam_coach_check' && !answersByPartId[mathPartId] && !isCurrentCoachChecked;
 
   const footerNav = (
-    <div className="pt-4 border-t border-[#E5DFD5] flex items-center justify-between gap-3 pb-10">
+    <div className="flex items-center justify-between gap-3">
       <button
         type="button"
         disabled={currentIndex <= 0}
         onClick={() => goQuestion(currentIndex - 1)}
-        className="px-4 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-sm font-sans-display font-medium text-[#113C36] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer transition-tactile"
+        className="px-4 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-shell text-sm font-sans-display font-medium text-ink inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer transition-tactile"
       >
         <ArrowLeft className="w-4 h-4" />
         <span>{t('session.previous')}</span>
@@ -713,7 +739,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
             data-tour="exam-coach-check"
             disabled={!currentAllAnswered}
             onClick={handleCoachCheck}
-            className="px-4 py-2 rounded-[10px] border border-[#1D6346]/40 bg-[#E5F0EA] hover:bg-[#d6e8de] text-[#113C36] text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer transition-tactile"
+            className="px-4 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-stone text-ink text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer transition-tactile"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>{t('session.coachCheckBtn')}</span>
@@ -723,7 +749,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
           <button
             type="button"
             onClick={() => goQuestion(currentIndex + 1)}
-            className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-tactile"
+            className="px-5 py-2 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-tactile"
           >
             <span>{t('session.next')}</span>
             <ArrowRight className="w-4 h-4" />
@@ -732,7 +758,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
           <button
             type="button"
             onClick={() => setSubmitConfirmOpen(true)}
-            className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-sm font-sans-display font-semibold cursor-pointer transition-tactile"
+            className="px-5 py-2 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-sm font-sans-display font-semibold cursor-pointer transition-tactile"
           >
             {t('session.finishTest')}
           </button>
@@ -756,6 +782,21 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
     ? { bottom: 16, left: 16, width: Math.min(410, viewport.w - 32), transform: 'none' }
     : placement.style;
   const caretSide = navOpen ? null : placement.caretSide;
+  // Phones: the card docks at the bottom over a tall pane. Reserve that strip (a spacer lets the
+  // page scroll content above it) and keep the spotlight to the part the learner can still reach.
+  const phoneDock =
+    phase === 'exam' && viewport.w < STACKED_MAX_W && !navOpen && !isCenteredCard && placement.floating === 'bottom';
+  const dockReserve = phoneDock ? (measuredCardHeight ?? 300) + 32 : 0;
+  const shownSpotlight: TourRect | null =
+    phoneDock && spotlightRect
+      ? {
+          ...spotlightRect,
+          height: Math.max(
+            0,
+            Math.min(spotlightRect.top + spotlightRect.height, viewport.h - dockReserve) - spotlightRect.top
+          ),
+        }
+      : spotlightRect;
   const caretOffsetPx = placement.caretOffset;
 
   const interactiveTourOverlay =
@@ -763,7 +804,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
       ? createPortal(
           <>
             {/* Click-through SVG spotlight mask (dims surrounding UI slightly while keeping the real target 100% clickable) */}
-            {(activeStep.centered || (spotlightRect && !navOpen)) && (
+            {(activeStep.centered || (shownSpotlight && !navOpen)) && (
               <svg
                 className={`fixed inset-0 w-full h-full z-30 ${
                   activeStep.centered ? 'pointer-events-auto' : 'pointer-events-none'
@@ -773,12 +814,12 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                 <defs>
                   <mask id="selective-lab-sample-tour-mask">
                     <rect x="0" y="0" width="100%" height="100%" fill="white" />
-                    {spotlightRect && !activeStep.centered && (
+                    {shownSpotlight && !activeStep.centered && (
                       <rect
-                        x={spotlightRect.left}
-                        y={spotlightRect.top}
-                        width={spotlightRect.width}
-                        height={spotlightRect.height}
+                        x={shownSpotlight.left}
+                        y={shownSpotlight.top}
+                        width={shownSpotlight.width}
+                        height={shownSpotlight.height}
                         rx={12}
                         ry={12}
                         fill="black"
@@ -795,25 +836,25 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                   y="0"
                   width="100%"
                   height="100%"
-                  fill={activeStep.centered ? 'rgba(17, 60, 54, 0.44)' : 'rgba(17, 60, 54, 0.22)'}
+                  fill={activeStep.centered ? 'rgba(31,30,29, 0.44)' : 'rgba(31,30,29, 0.22)'}
                   mask="url(#selective-lab-sample-tour-mask)"
                 />
               </svg>
             )}
 
             {/* Pulsing Apricot Spotlight Ring around the live interactive control */}
-            {spotlightRect && !activeStep.centered && !navOpen && (
+            {shownSpotlight && !activeStep.centered && !navOpen && (
               <div
                 aria-hidden="true"
-                className="fixed z-30 pointer-events-none rounded-[13px] border-2 border-[#F29A63] shadow-[0_0_0_4px_rgba(242,154,99,0.26)] tour-spotlight-ring"
+                className="fixed z-30 pointer-events-none rounded-[13px] border-2 border-ink shadow-[0_0_0_4px_rgba(31,30,29,0.10)] tour-spotlight-ring"
                 style={{
-                  top: spotlightRect.top,
-                  left: spotlightRect.left,
-                  width: spotlightRect.width,
-                  height: spotlightRect.height,
+                  top: shownSpotlight.top,
+                  left: shownSpotlight.left,
+                  width: shownSpotlight.width,
+                  height: shownSpotlight.height,
                 }}
               >
-                <span className="absolute -inset-1 rounded-[15px] border-2 border-[#F9CAA7]/80 tour-beacon-halo" />
+                <span className="absolute -inset-1 rounded-[15px] border-2 border-stone/80 tour-beacon-halo" />
               </div>
             )}
 
@@ -821,34 +862,34 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
             <aside
               aria-label={t('sampleTour.dockAria')}
               style={cardStyle}
-              className="fixed z-40 rounded-[20px] bg-white border border-[#113C36]/20 shadow-[0_22px_54px_rgba(17,60,54,0.24)] text-[#113C36] tour-card-glide"
+              className="fixed z-40 rounded-[20px] bg-white border border-ink/20 shadow-[0_22px_54px_rgba(31,30,29,0.24)] text-ink tour-card-glide"
             >
               {caretSide === 'left' && (
                 <span
                   aria-hidden="true"
                   style={{ top: caretOffsetPx }}
-                  className="absolute -left-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-b border-[#113C36]/20"
+                  className="absolute -left-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-b border-ink/20"
                 />
               )}
               {caretSide === 'right' && (
                 <span
                   aria-hidden="true"
                   style={{ top: caretOffsetPx }}
-                  className="absolute -right-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-t border-[#113C36]/20"
+                  className="absolute -right-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-t border-ink/20"
                 />
               )}
               {caretSide === 'bottom' && (
                 <span
                   aria-hidden="true"
                   style={{ left: caretOffsetPx }}
-                  className="absolute -bottom-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-b border-[#113C36]/20"
+                  className="absolute -bottom-[7px] w-3.5 h-3.5 rotate-45 bg-white border-r border-b border-ink/20"
                 />
               )}
               {caretSide === 'top' && (
                 <span
                   aria-hidden="true"
                   style={{ left: caretOffsetPx }}
-                  className="absolute -top-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-t border-[#113C36]/20"
+                  className="absolute -top-[7px] w-3.5 h-3.5 rotate-45 bg-white border-l border-t border-ink/20"
                 />
               )}
 
@@ -861,13 +902,13 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                 {/* Top bar: phase label, progress pips, Skip tour + close */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E5F0EA] text-[11px] font-sans-display font-semibold text-[#113C36] whitespace-nowrap">
-                      <Compass className="w-3 h-3 text-[#1D6346]" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-select text-[11px] font-sans-display font-semibold text-ink whitespace-nowrap">
+                      <Compass className="w-3 h-3 text-ink-soft" />
                       <span>
                         {phase === 'exam' ? t('sampleTour.examPhaseLabel') : t('sampleTour.reviewPhaseLabel')}
                       </span>
                     </span>
-                    <span className="text-[11px] font-sans-display font-medium text-[#615E57] tabular-nums whitespace-nowrap">
+                    <span className="text-[11px] font-sans-display font-medium text-ink-muted tabular-nums whitespace-nowrap">
                       {coachStepIdx + 1}/{steps.length}
                     </span>
                   </div>
@@ -877,7 +918,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                       type="button"
                       disabled={launchingCalibration}
                       onClick={onExitStudio}
-                      className="px-2 py-1 rounded-[8px] text-xs font-sans-display font-medium text-[#615E57] hover:text-[#113C36] hover:bg-[#FAF8F5] transition-tactile cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                      className="relative h-8 inline-flex items-center px-2.5 rounded-[8px] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] text-xs font-sans-display font-medium text-ink-muted hover:text-ink hover:bg-canvas transition-tactile cursor-pointer disabled:opacity-40 whitespace-nowrap"
                     >
                       {t('tour.skip')}
                     </button>
@@ -886,7 +927,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                       disabled={launchingCalibration}
                       onClick={onExitStudio}
                       aria-label={t('tour.skip')}
-                      className="p-1 rounded-[8px] text-[#615E57] hover:text-[#113C36] hover:bg-[#FAF8F5] transition-tactile cursor-pointer disabled:opacity-40"
+                      className="relative size-8 inline-flex items-center justify-center rounded-[8px] before:absolute before:-inset-1.5 before:content-[''] text-ink-muted hover:text-ink hover:bg-canvas transition-tactile cursor-pointer disabled:opacity-40"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -896,26 +937,23 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                 {/* Progress pips */}
                 <div className="flex items-center gap-1.5">
                   {steps.map((s, idx) => (
-                    <button
+                    <span
                       key={s.id}
-                      type="button"
-                      disabled={launchingCalibration}
-                      onClick={() => handleStepTo(idx)}
-                      aria-label={t('tour.stepOf', { current: idx + 1, total: steps.length })}
-                      className={`h-1.5 rounded-full transition-[width,background-color] duration-200 cursor-pointer disabled:opacity-40 ${
+                      aria-hidden="true"
+                      className={`h-1.5 rounded-full transition-[width,background-color] duration-200 ${
                         idx === coachStepIdx
-                          ? 'w-6 bg-[#113C36]'
+                          ? 'w-6 bg-ink'
                           : idx < coachStepIdx
-                            ? 'w-2.5 bg-[#113C36]/45'
-                            : 'w-2 bg-[#E5DFD5]'
+                            ? 'w-2.5 bg-ink/45'
+                            : 'w-2 bg-line'
                       }`}
                     />
                   ))}
                 </div>
 
                 {activeStep.centered && (
-                  <div className="rounded-[14px] bg-[#E5F0EA] border border-[#E5DFD5]/80 px-5 py-3.5 flex items-center justify-between gap-4">
-                    <span className="text-xs font-sans-display font-semibold text-[#113C36]/85">
+                  <div className="rounded-[14px] bg-select border border-line/80 px-5 py-3.5 flex items-center justify-between gap-4">
+                    <span className="text-xs font-sans-display font-semibold text-ink/85">
                       {t('sampleTour.completeBadge')}
                     </span>
                     <div className="tour-illustration-float">
@@ -925,10 +963,10 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                 )}
 
                 <div className="space-y-1.5">
-                  <h2 className="font-sans-display font-semibold text-[17px] tracking-[-0.015em] text-[#113C36] leading-snug">
+                  <h2 className="font-sans-display font-semibold text-[17px] tracking-[-0.015em] text-ink leading-snug">
                     {t(activeStep.titleKey)}
                   </h2>
-                  <p className="text-[13.5px] text-[#4A5955] leading-relaxed">{t(activeStep.bodyKey)}</p>
+                  <p className="text-[13.5px] text-ink-soft leading-relaxed">{t(activeStep.bodyKey)}</p>
                 </div>
 
                 {/* Live Interactive Action Pill (reacts in real time when the learner tries the UI!) */}
@@ -936,14 +974,14 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                   <div
                     className={`px-3 py-2 rounded-[11px] border text-xs flex items-start gap-2 leading-relaxed transition-colors ${
                       isStepCompleted
-                        ? 'bg-[#E5F3EC] border-[#1D6346]/35 text-[#1D6346]'
-                        : 'bg-[#FAF8F5] border-[#E5DFD5] text-[#113C36]'
+                        ? 'bg-mastered-bg border-line-strong text-mastered-text'
+                        : 'bg-canvas border-line text-ink'
                     }`}
                   >
                     {isStepCompleted ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#1D6346] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-mastered-text shrink-0 mt-0.5" />
                     ) : (
-                      <MousePointerClick className="w-4 h-4 text-[#A35116] shrink-0 mt-0.5" />
+                      <MousePointerClick className="w-4 h-4 text-ink shrink-0 mt-0.5" />
                     )}
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <span className="block font-medium">
@@ -958,7 +996,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                               responseText: prev.responseText || SAMPLE_WRITING_SNIPPET,
                             }))
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] border border-[#113C36]/25 bg-white hover:bg-[#F3EFE8] text-[11px] font-sans-display font-semibold text-[#113C36] cursor-pointer transition-tactile"
+                          className="inline-flex min-h-11 items-center gap-1.5 px-3 rounded-[9px] border border-ink/25 bg-white hover:bg-shell text-xs font-sans-display font-semibold text-ink cursor-pointer transition-tactile"
                         >
                           <PenLine className="w-3 h-3" />
                           <span>{t('sampleTour.fillSampleEssay')}</span>
@@ -968,7 +1006,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                         <button
                           type="button"
                           onClick={() => handleSelectAnswer(mathPartId, 'C')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] border border-[#113C36]/25 bg-white hover:bg-[#F3EFE8] text-[11px] font-sans-display font-semibold text-[#113C36] cursor-pointer transition-tactile"
+                          className="inline-flex min-h-11 items-center gap-1.5 px-3 rounded-[9px] border border-ink/25 bg-white hover:bg-shell text-xs font-sans-display font-semibold text-ink cursor-pointer transition-tactile"
                         >
                           <span>{t('sampleTour.pickQuickOption')}</span>
                         </button>
@@ -980,7 +1018,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                 {calibrationError && (
                   <div
                     role="alert"
-                    className="px-3 py-2 rounded-[10px] bg-[#FDECEB] text-[#B83A28] text-xs font-medium"
+                    className="px-3 py-2 rounded-[10px] bg-repair-bg text-repair-text text-xs font-medium"
                   >
                     {calibrationError}
                   </div>
@@ -992,7 +1030,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                     type="button"
                     disabled={coachStepIdx === 0 || launchingCalibration}
                     onClick={() => handleStepTo(coachStepIdx - 1)}
-                    className="px-3 py-1.5 rounded-[9px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer transition-tactile"
+                    className="h-11 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer transition-tactile"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>{t('tour.back')}</span>
@@ -1003,7 +1041,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                       <button
                         type="button"
                         onClick={handleSubmitSample}
-                        className="px-4 py-1.5 rounded-[9px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-tactile"
+                        className="h-11 px-4 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-tactile"
                       >
                         <span>{t('sampleTour.submitAndTourReview')}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
@@ -1014,7 +1052,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                           type="button"
                           disabled={launchingCalibration}
                           onClick={onExitStudio}
-                          className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] cursor-pointer disabled:opacity-50 transition-tactile"
+                          className="h-11 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft cursor-pointer disabled:opacity-50 transition-tactile"
                         >
                           {t('tour.finishSkipBtn')}
                         </button>
@@ -1031,7 +1069,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                               setLaunchingCalibration(false);
                             }
                           }}
-                          className="px-4 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-tactile"
+                          className="h-11 px-4 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-tactile"
                         >
                           {launchingCalibration ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1047,10 +1085,10 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
                       <button
                         type="button"
                         onClick={() => handleStepTo(coachStepIdx + 1)}
-                        className={`px-4 py-1.5 rounded-[9px] text-xs font-sans-display font-semibold inline-flex items-center gap-1 cursor-pointer transition-tactile ${
+                        className={`h-11 px-4 rounded-[10px] text-xs font-sans-display font-semibold inline-flex items-center gap-1 cursor-pointer transition-tactile ${
                           isStepCompleted || activeStep.id === 'review_timing'
-                            ? 'bg-[#113C36] hover:bg-[#0B2B26] text-white'
-                            : 'border border-[#113C36]/30 bg-[#E5F0EA] hover:bg-[#d6e8de] text-[#113C36]'
+                            ? 'bg-ink hover:bg-ink-hover text-white'
+                            : 'border border-ink/30 bg-select hover:bg-stone text-ink'
                         }`}
                       >
                         <span>{t('tour.next')}</span>
@@ -1067,13 +1105,13 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
       : null;
 
   const tutorialBanner = (
-    <div className="border-b border-[#D4E4DC] bg-[#E5F0EA] px-4 py-1.5 flex items-center justify-between gap-3 text-xs text-[#113C36]">
+    <div className="border-b border-stone bg-select px-4 py-1.5 flex items-center justify-between gap-3 text-xs text-ink">
       <span className="font-sans-display font-medium">{t('sampleTour.sandboxBanner')}</span>
       <button
         type="button"
         disabled={launchingCalibration}
         onClick={onExitStudio}
-        className="font-sans-display font-semibold underline underline-offset-2 hover:text-[#0B2B26] cursor-pointer whitespace-nowrap disabled:opacity-40"
+        className="font-sans-display font-semibold underline underline-offset-2 hover:text-ink-hover cursor-pointer whitespace-nowrap disabled:opacity-40"
       >
         {t('tour.skip')}
       </button>
@@ -1102,6 +1140,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
           }}
           onDoneHome={onExitStudio}
           onViewProgress={onExitStudio}
+          allowSimilarPractice={false}
         />
         {interactiveTourOverlay}
       </>
@@ -1109,7 +1148,7 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
   }
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#FAF8F5] text-[#113C36]">
+    <div className="min-h-dvh min-[860px]:h-dvh min-[860px]:overflow-hidden flex flex-col bg-canvas text-ink">
       {tutorialBanner}
 
       <SessionHeaderBar
@@ -1180,7 +1219,9 @@ export function GuidedSampleExamView({ onExitStudio, onStartCalibration }: Guide
         activeEvidenceRef={isCurrentCoachChecked ? coachEvidenceRef : null}
         onSelectEvidenceRef={isCurrentCoachChecked ? setCoachEvidenceRef : undefined}
         footerNav={footerNav}
+        mobilePane={activeStep.spotlightSelector ? PANE_BY_SELECTOR[activeStep.spotlightSelector] : undefined}
       />
+      {dockReserve > 0 && <div aria-hidden="true" className="min-[860px]:hidden shrink-0" style={{ height: dockReserve }} />}
 
       <SubmitConfirmDialog
         open={submitConfirmOpen}

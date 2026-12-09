@@ -4,7 +4,7 @@ import { DEFAULT_LEARNING_CONFIG, type PartAttemptRecord, type QuestionItem, typ
 import { computeSectionDifficultyCalibration, deriveOverallZpdOffset } from './difficultyCalibration.ts';
 import { selectPracticeSession } from './engine.ts';
 import { getSydneyDateString, getSydneyDayUtcRange, shiftDateString } from './sydneyDate.ts';
-import { computeStreakWithShield } from '../server/sessionLifecycle.ts';
+import { computeStreakWithShield, computeWeekActivity } from '../server/sessionLifecycle.ts';
 
 function makeSkillState(
   skillId: string,
@@ -197,4 +197,12 @@ test('Sydney calendar date helpers handle UTC-to-Sydney rollover and Streak Shie
   assert.equal(summary.streakDays, 8);
   assert.equal(summary.shieldUsedRecently, true);
   assert.equal(summary.shieldAvailable, 0);
+
+  // Home streak bars: the last seven Sydney days, oldest first, with the missed day left empty.
+  assert.deepEqual(computeWeekActivity(sessions, '2026-11-30T08:00:00.000Z'), [true, true, true, true, false, true, true]);
+  // Sandbox runs never count as activity.
+  assert.deepEqual(
+    computeWeekActivity([{ ...makeSessionOnSydneyDay('2026-11-30'), isSandbox: true }], '2026-11-30T08:00:00.000Z'),
+    [false, false, false, false, false, false, false]
+  );
 });

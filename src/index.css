@@ -2,6 +2,41 @@
 @import "./client/styles/tokens.css";
 @import "./client/styles/onboarding.css";
 
+/* Design tokens as Tailwind colours (values live in client/styles/tokens.css). */
+@theme inline {
+  --color-ink: var(--text-primary);
+  --color-ink-soft: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-ink-hover: var(--accent-primary-hover);
+  --color-line: var(--border-hairline);
+  --color-line-strong: var(--border-strong);
+  --color-edge: var(--control-edge);
+  --color-shell: var(--bg-shell);
+  --color-canvas: var(--bg-canvas);
+  --color-stone: var(--bg-hover);
+  --color-track: var(--meter-track);
+  --color-seen: var(--seen-fill);
+  --color-select: var(--accent-soft);
+  --color-repair: var(--repair-fill);
+  --color-repair-text: var(--repair-text);
+  --color-repair-bg: var(--repair-bg);
+  --color-mastered: var(--mastered-fill);
+  --color-mastered-text: var(--mastered-text);
+  --color-mastered-bg: var(--mastered-bg);
+  --color-reading: var(--section-reading-fill);
+  --color-reading-text: var(--section-reading-text);
+  --color-reading-bg: var(--section-reading-bg);
+  --color-maths: var(--section-maths-fill);
+  --color-maths-text: var(--section-maths-text);
+  --color-maths-bg: var(--section-maths-bg);
+  --color-thinking: var(--section-thinking-fill);
+  --color-thinking-text: var(--section-thinking-text);
+  --color-thinking-bg: var(--section-thinking-bg);
+  --color-writing: var(--section-writing-fill);
+  --color-writing-text: var(--section-writing-text);
+  --color-writing-bg: var(--section-writing-bg);
+}
+
 @layer base {
   button,
   input,

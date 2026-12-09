@@ -114,22 +114,22 @@ export function Sheet({
         // Clicks on the ::backdrop land on the <dialog> element itself.
         if (modal && e.target === e.currentTarget) onCloseRef.current();
       }}
-      className={`${width} max-w-none bg-transparent p-0 text-[#113C36] backdrop:bg-[#113C36]/25 backdrop:backdrop-blur-[1px] ${
+      className={`${width} max-w-none bg-transparent p-0 text-ink backdrop:bg-ink/25 backdrop:backdrop-blur-[1px] ${
         isRight ? 'fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none' : 'm-auto max-h-[calc(100dvh-2rem)]'
       } ${modal ? '' : 'z-50'}`}
     >
       <div
-        className={`flex h-full flex-col bg-[#FAF8F5] shadow-[0_24px_48px_-16px_rgba(17,60,54,0.35)] transition-[opacity,transform,translate,scale] duration-[220ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
-          isRight ? 'border-l border-[#E5DFD5]' : 'max-h-[calc(100dvh-2rem)] rounded-[18px] border border-[#E5DFD5]'
+        className={`flex h-full flex-col bg-canvas shadow-[0_24px_48px_-16px_rgba(31,30,29,0.35)] transition-[opacity,transform,translate,scale] duration-[220ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          isRight ? 'border-l border-line' : 'max-h-[calc(100dvh-2rem)] rounded-[18px] border border-line'
         } ${motion}`}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-[#E5DFD5] px-5 py-4">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0 space-y-0.5">
-            <h2 id={titleId} className="font-sans-display text-[15px] font-semibold text-[#113C36]">
+            <h2 id={titleId} className="font-sans-display text-[15px] font-semibold text-ink">
               {title}
             </h2>
             {description && (
-              <p id={descId} className="text-xs leading-relaxed text-[#4A5955]">
+              <p id={descId} className="text-xs leading-relaxed text-ink-soft">
                 {description}
               </p>
             )}
@@ -138,13 +138,13 @@ export function Sheet({
             type="button"
             onClick={() => onCloseRef.current()}
             aria-label={closeLabel}
-            className="-mr-1 shrink-0 cursor-pointer rounded-[8px] p-1.5 text-[#4A5955] transition-[background-color,transform,translate,scale] duration-150 hover:bg-[#ECE8E1] hover:text-[#113C36] active:scale-[0.96]"
+            className="-my-2 -mr-3 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-ink-soft transition-[background-color,transform,translate,scale] duration-150 hover:bg-stone hover:text-ink active:scale-[0.96]"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
-        {footer && <footer className="border-t border-[#E5DFD5] px-5 py-3.5">{footer}</footer>}
+        {footer && <footer className="border-t border-line px-5 py-3.5">{footer}</footer>}
       </div>
     </dialog>,
     document.body

@@ -11,7 +11,6 @@ import {
   Lock,
   Play,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   TrendingDown,
   TrendingUp,
@@ -46,23 +45,23 @@ function bandIndex(band: NswPerformanceBand): number {
 }
 
 function bandChipClass(band: NswPerformanceBand): string {
-  if (band === 'top_10') return 'bg-[#E5F3EC] text-[#1D6346] border-[#1D6346]/30';
-  if (band === 'next_15') return 'bg-[#E5F0EA] text-[#113C36] border-[#113C36]/25';
-  if (band === 'next_25') return 'bg-[#F3EFE8] text-[#4A5955] border-[#CFC6B9]';
-  return 'bg-[#FDF0E2] text-[#A35116] border-[#A35116]/30';
+  if (band === 'top_10') return 'bg-mastered-bg text-mastered-text border-mastered/30';
+  if (band === 'next_15') return 'bg-select text-ink border-ink/25';
+  if (band === 'next_25') return 'bg-shell text-ink-soft border-line-strong';
+  return 'bg-shell text-ink border-line-strong';
 }
 
 function verdictHeroClass(tier: ReturnType<typeof buildParentVerdict>['tier']): string {
   if (tier === 'ruse_tier' || tier === 'top_selective') {
-    return 'bg-[#E5F0EA] border-[#C5DDD1]';
+    return 'bg-select border-line';
   }
   if (tier === 'selective_offer') {
-    return 'bg-[#EEF5F1] border-[#D4E4DC]';
+    return 'bg-canvas border-stone';
   }
   if (tier === 'reserve_range') {
-    return 'bg-[#FDF6EC] border-[#EED7B7]';
+    return 'bg-canvas border-line-strong';
   }
-  return 'bg-[#FAF8F5] border-[#E5DFD5]';
+  return 'bg-canvas border-line';
 }
 
 export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksViewProps) {
@@ -267,14 +266,10 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
 
   const header = (
     <header className="space-y-1.5">
-      <div className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#1D6346]">
-        <ShieldCheck className="w-4 h-4 shrink-0" />
-        <span>{t('bm.eyebrow')}</span>
-      </div>
-      <h1 className="font-sans-display font-semibold text-[28px] sm:text-[32px] tracking-[-0.025em] text-[#113C36] leading-tight">
+      <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
         {t('bm.title')}
       </h1>
-      <p className="text-[14px] text-[#4A5955] max-w-2xl leading-relaxed">
+      <p className="text-[14px] text-ink-soft max-w-2xl leading-relaxed">
         {t('bm.subtitle')}
       </p>
     </header>
@@ -282,18 +277,18 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
 
   if (loading && !hub) {
     return (
-      <main className="px-4 sm:px-7 lg:px-9 py-8 sm:py-9 space-y-10 max-w-[1160px] mx-auto text-[#113C36]">
+      <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-10 max-w-[1240px] mx-auto text-ink">
         {header}
         <SkeletonRegion label={t('bm.loading')} className="space-y-10">
           <section className="space-y-3">
-            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-ink">
               {t('bm.sitExamTitle')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[0, 1].map((card) => (
                 <div
                   key={card}
-                  className="p-5 rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] flex flex-col justify-between gap-4"
+                  className="p-5 rounded-[16px] bg-canvas border border-line flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -303,7 +298,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                     <Skeleton className="h-[20px] w-2/3" />
                     <Skeleton className="h-[12px] w-full" />
                   </div>
-                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E5DFD5]">
+                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-line">
                     <Skeleton className="h-[14px] w-28" />
                     <Skeleton className="h-[32px] w-32 rounded-[10px]" />
                   </div>
@@ -312,7 +307,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
             </div>
           </section>
           <section className="space-y-5">
-            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-ink">
               {t('bm.savedReportsTitle')}
             </h2>
             <div className="flex flex-wrap gap-2">
@@ -350,7 +345,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
       : null;
 
   return (
-    <main className="px-4 sm:px-7 lg:px-9 py-8 sm:py-9 space-y-10 max-w-[1160px] mx-auto text-[#113C36]">
+    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-10 max-w-[1240px] mx-auto text-ink">
       {/* Locked Official Benchmark Confirmation Modal */}
       <ConfirmDialog
         open={pendingBatch !== null}
@@ -365,22 +360,22 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
       >
         {pendingBatch && (
           <>
-            <dl className="grid grid-cols-2 gap-3 p-4 rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] text-xs">
+            <dl className="grid grid-cols-2 gap-3 p-4 rounded-[12px] bg-canvas border border-line text-xs">
               <div>
-                <dt className="text-[#615E57]">{t('home.modalQuestions')}</dt>
-                <dd className="mt-1 font-sans-display font-semibold text-sm text-[#113C36]">
+                <dt className="text-ink-muted">{t('home.modalQuestions')}</dt>
+                <dd className="mt-1 font-sans-display font-semibold text-sm text-ink">
                   {t('bm.fullPaperSummary', { count: pendingBatch.total })}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#615E57]">{t('home.modalTimeAllowed')}</dt>
-                <dd className="mt-1 font-sans-display font-semibold text-sm text-[#113C36]">
+                <dt className="text-ink-muted">{t('home.modalTimeAllowed')}</dt>
+                <dd className="mt-1 font-sans-display font-semibold text-sm text-ink">
                   {t('bm.lockedTimeLabel')}
                 </dd>
               </div>
             </dl>
 
-            <div className="p-3.5 rounded-[12px] bg-[#FDF0E2] border border-[#A35116]/20 text-xs text-[#A35116] flex items-start gap-2.5 leading-relaxed">
+            <div className="p-3.5 rounded-[12px] bg-shell border border-line-strong text-xs text-ink flex items-start gap-2.5 leading-relaxed">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{t('bm.lockedWarning')}</span>
             </div>
@@ -398,19 +393,19 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
           aria-label={t('bm.lockSectionAria')}
           className={`rounded-[16px] border p-5 space-y-3.5 ${
             benchmarkLock.isLocked
-              ? 'bg-[#FAF8F5] border-[#E5DFD5]'
-              : 'bg-[#E5F0EA]/70 border-[#C5DDD1]'
+              ? 'bg-canvas border-line'
+              : 'bg-select/70 border-line'
           }`}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
               {benchmarkLock.isLocked ? (
-                <Lock className="w-4 h-4 text-[#A35116] shrink-0 mt-0.5" />
+                <Lock className="w-4 h-4 text-ink shrink-0 mt-0.5" />
               ) : (
-                <Unlock className="w-4 h-4 text-[#1D6346] shrink-0 mt-0.5" />
+                <Unlock className="w-4 h-4 text-mastered-text shrink-0 mt-0.5" />
               )}
               <div className="space-y-0.5 min-w-0">
-                <div className="font-sans-display font-semibold text-sm text-[#113C36] tabular-nums">
+                <div className="font-sans-display font-semibold text-sm text-ink tabular-nums">
                   {benchmarkLock.isLocked
                     ? t('bm.lockProgressTitle', {
                         earned: benchmarkLock.earnedCorrect,
@@ -423,7 +418,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                           required: benchmarkLock.requiredCorrect,
                         })}
                 </div>
-                <p className="text-xs text-[#4A5955] leading-relaxed">
+                <p className="text-xs text-ink-soft leading-relaxed">
                   {benchmarkLock.isLocked
                     ? t('bm.lockProgressDesc', { remaining: benchmarkLock.remainingCorrect })
                     : benchmarkLock.adminUnlocked
@@ -440,7 +435,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                     type="button"
                     disabled={unlockBusy}
                     onClick={() => handleToggleAdminUnlock(true)}
-                    className="px-3.5 py-1.5 rounded-[10px] border border-[#113C36] bg-white hover:bg-[#E5F0EA] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer transition-tactile disabled:opacity-50 whitespace-nowrap"
+                    className="px-3.5 py-1.5 rounded-[10px] border border-ink bg-white hover:bg-select text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-tactile disabled:opacity-50 whitespace-nowrap"
                   >
                     <Unlock className="w-3.5 h-3.5" />
                     <span>{unlockBusy ? t('cfg.saving') : t('bm.adminUnlockBtn')}</span>
@@ -450,7 +445,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                     type="button"
                     disabled={unlockBusy}
                     onClick={() => handleToggleAdminUnlock(false)}
-                    className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] inline-flex items-center gap-1.5 cursor-pointer transition-tactile disabled:opacity-50 whitespace-nowrap"
+                    className="px-3 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft inline-flex items-center gap-1.5 cursor-pointer transition-tactile disabled:opacity-50 whitespace-nowrap"
                   >
                     <Lock className="w-3.5 h-3.5" />
                     <span>{unlockBusy ? t('cfg.saving') : t('bm.adminRelockBtn')}</span>
@@ -467,11 +462,11 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
               aria-valuemin={0}
               aria-valuemax={benchmarkLock.requiredCorrect}
               aria-valuenow={Math.min(benchmarkLock.earnedCorrect, benchmarkLock.requiredCorrect)}
-              className="h-2.5 w-full rounded-full bg-[#E5DFD5] overflow-hidden"
+              className="h-2.5 w-full rounded-full bg-line overflow-hidden"
             >
               <div
                 className={`h-full rounded-full transition-[width] duration-300 ease-out ${
-                  benchmarkLock.isLocked ? 'bg-[#113C36]' : 'bg-[#1D6346]'
+                  benchmarkLock.isLocked ? 'bg-ink' : 'bg-mastered-text'
                 }`}
                 style={{
                   width: `${Math.min(
@@ -481,7 +476,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                 }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-[#615E57] tabular-nums">
+            <div className="flex items-center justify-between text-[11px] text-ink-muted tabular-nums">
               <span>
                 {t('bm.lockSinceDate', { date: formatDate(benchmarkLock.lastBenchmarkCompletedAtIso) })}
               </span>
@@ -496,18 +491,18 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
       {/* Section 1: Available Unseen Official & Holdout Benchmark Papers */}
       <section className="space-y-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36]">
+          <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-ink">
             {t('bm.sitExamTitle')}
           </h2>
-          <span className="text-xs text-[#615E57]">{t('bm.sitExamSub')}</span>
+          <span className="text-xs text-ink-muted">{t('bm.sitExamSub')}</span>
         </div>
 
         {batches.length === 0 ? (
-          <div className="p-5 rounded-[14px] bg-[#FAF8F5] border border-[#E5DFD5] text-sm text-[#4A5955]">
+          <div className="p-5 rounded-[14px] bg-canvas border border-line text-sm text-ink-soft">
             {t('bm.noHoldoutBatches')}
           </div>
         ) : unseenBatches.length === 0 ? (
-          <div className="p-5 rounded-[14px] bg-[#E5F0EA]/55 border border-[#C5DDD1] text-sm text-[#113C36]">
+          <div className="p-5 rounded-[14px] bg-select/55 border border-line text-sm text-ink">
             {t('bm.allPapersCompleted')}
           </div>
         ) : (
@@ -518,19 +513,19 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
               return (
                 <div
                   key={b.batchId}
-                  className="p-5 rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] flex flex-col justify-between gap-4"
+                  className="p-5 rounded-[16px] bg-canvas border border-line flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#615E57]">
-                      <span className="font-medium text-[#1D6346]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span className="font-medium text-mastered-text">
                         {isOfficial ? t('bm.officialPaperTag') : t('bm.paperBadge', { num: idx + 1 })}
                       </span>
-                      <span className="font-medium text-[#4A5955]">{tierLabel}</span>
+                      <span className="font-medium text-ink-soft">{tierLabel}</span>
                     </div>
-                    <h3 className="font-sans-display font-semibold text-[17px] text-[#113C36]">
+                    <h3 className="font-sans-display font-semibold text-[17px] text-ink">
                       {displayBatchTitle(b.batchLabel)}
                     </h3>
-                    <p className="text-xs text-[#4A5955] leading-relaxed">
+                    <p className="text-xs text-ink-soft leading-relaxed">
                       {t('bm.paperBreakdown', {
                         read: b.counts.READ,
                         math: b.counts.MATH,
@@ -540,16 +535,16 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5DFD5]">
-                    <div className="flex items-center gap-2 text-xs text-[#4A5955] tabular-nums">
-                      <Clock className="w-3.5 h-3.5 text-[#615E57]" />
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line">
+                    <div className="flex items-center gap-2 text-xs text-ink-soft tabular-nums">
+                      <Clock className="w-3.5 h-3.5 text-ink-muted" />
                       <span>{t('bm.lockedTimeShort')}</span>
                     </div>
                     <button
                       type="button"
                       disabled={isBenchmarkLocked}
                       onClick={() => setPendingBatch(b)}
-                      className="px-4 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-tactile disabled:opacity-45 disabled:cursor-not-allowed"
+                      className="px-4 py-2 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-tactile disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       {isBenchmarkLocked ? (
                         <Lock className="w-3.5 h-3.5" />
@@ -570,15 +565,15 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
       {completedBatches.length > 0 && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-ink">
               {t('bm.completedPapersTitle')}
             </h2>
-            <span className="text-xs text-[#615E57] tabular-nums">
+            <span className="text-xs text-ink-muted tabular-nums">
               {t('bm.completedPapersCount', { count: completedBatches.length })}
             </span>
           </div>
 
-          <div className="border-t border-b border-[#E5DFD5] divide-y divide-[#E5DFD5]">
+          <div className="border-t border-b border-line divide-y divide-line">
             {completedBatches.map(({ batch: b, count, latestReport }) => {
               return (
                 <div
@@ -587,20 +582,20 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#1D6346] shrink-0" />
-                      <span className="font-sans-display font-semibold text-sm text-[#113C36]">
+                      <CheckCircle2 className="w-4 h-4 text-mastered-text shrink-0" />
+                      <span className="font-sans-display font-semibold text-sm text-ink">
                         {displayBatchTitle(b.batchLabel)}
                       </span>
-                      <span className="text-xs text-[#615E57] tabular-nums">
+                      <span className="text-xs text-ink-muted tabular-nums">
                         {t('bm.completedTimes', { count })}
                       </span>
                     </div>
-                    <div className="pl-6 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#4A5955] tabular-nums">
+                    <div className="pl-6 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-soft tabular-nums">
                       <span>{displayTierLabel(b)}</span>
                       {latestReport && (
                         <>
                           <span>{formatDate(latestReport.completedAtIso)}</span>
-                          <span className="font-sans-display font-semibold text-[#113C36]">
+                          <span className="font-sans-display font-semibold text-ink">
                             {latestReport.scaledScore120.toFixed(1)} / 120
                           </span>
                         </>
@@ -616,7 +611,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                           setSelectedSessionId(latestReport.sessionId);
                           document.getElementById('saved-benchmark-reports')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }}
-                        className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] cursor-pointer whitespace-nowrap transition-tactile"
+                        className="px-3 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink cursor-pointer whitespace-nowrap transition-tactile"
                       >
                         {t('bm.viewReportBtn')}
                       </button>
@@ -625,7 +620,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                       type="button"
                       disabled={isBenchmarkLocked}
                       onClick={() => setPendingBatch(b)}
-                      className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-[#FAF8F5] hover:bg-[#F3EFE8] text-xs font-sans-display font-semibold text-[#4A5955] hover:text-[#113C36] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-tactile disabled:opacity-45 disabled:cursor-not-allowed"
+                      className="px-3 py-1.5 rounded-[10px] border border-line-strong bg-canvas hover:bg-shell text-xs font-sans-display font-semibold text-ink-soft hover:text-ink inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-tactile disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       {isBenchmarkLocked && <Lock className="w-3 h-3" />}
                       <span>{t('bm.resitPaperBtn')}</span>
@@ -641,21 +636,21 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
       {/* Section 2 & 3: Saved Reports Archive + Official NSW Selective Report Card */}
       <section id="saved-benchmark-reports" className="space-y-5 scroll-mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-[#113C36]">
+          <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-ink">
             {t('bm.savedReportsTitle')}
           </h2>
-          <span className="text-xs text-[#615E57] tabular-nums">
+          <span className="text-xs text-ink-muted tabular-nums">
             {t('bm.savedReportsCount', { count: reports.length })}
           </span>
         </div>
 
         {reports.length === 0 ? (
-          <div className="p-7 rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] text-center space-y-2">
-            <Award className="w-7 h-7 text-[#1D6346] mx-auto opacity-80" />
-            <div className="font-sans-display font-semibold text-base text-[#113C36]">
+          <div className="p-7 rounded-[16px] bg-canvas border border-line text-center space-y-2">
+            <Award aria-hidden="true" className="w-7 h-7 text-ink-soft mx-auto" />
+            <div className="font-sans-display font-semibold text-base text-ink">
               {t('bm.emptyReportsTitle')}
             </div>
-            <p className="text-xs text-[#4A5955] max-w-md mx-auto leading-relaxed">
+            <p className="text-xs text-ink-soft max-w-md mx-auto leading-relaxed">
               {t('bm.emptyReportsDesc')}
             </p>
           </div>
@@ -672,15 +667,15 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                     onClick={() => setSelectedSessionId(rep.sessionId)}
                     className={`px-3.5 py-2.5 rounded-[12px] border text-left transition-[background-color,border-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] cursor-pointer ${
                       isSelected
-                        ? 'bg-[#113C36] border-[#113C36] text-white shadow-[0_2px_8px_rgba(17,60,54,0.14)]'
-                        : 'bg-white border-[#E5DFD5] text-[#113C36] hover:border-[#CFC6B9]'
+                        ? 'bg-ink border-ink text-white shadow-[0_2px_8px_rgba(31,30,29,0.14)]'
+                        : 'bg-white border-line text-ink hover:border-line-strong'
                     }`}
                   >
                     <div className="flex items-center gap-2 text-xs font-sans-display font-semibold tabular-nums">
                       <span>{displayBatchTitle(rep.batchLabel)}</span>
                       <span
                         className={`px-1.5 py-0.5 rounded text-[11px] ${
-                          isSelected ? 'bg-white/15 text-white' : 'bg-[#E5F0EA] text-[#1D6346]'
+                          isSelected ? 'bg-white/15 text-white' : 'bg-mastered-bg text-mastered-text'
                         }`}
                       >
                         {rep.scaledScore120.toFixed(1)} / 120
@@ -688,7 +683,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                     </div>
                     <div
                       className={`mt-1 text-[11px] tabular-nums flex items-center gap-2 ${
-                        isSelected ? 'text-white/80' : 'text-[#615E57]'
+                        isSelected ? 'text-white/80' : 'text-ink-muted'
                       }`}
                     >
                       <span>{formatDate(rep.completedAtIso)}</span>
@@ -697,8 +692,8 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                           isSelected
                             ? 'bg-white/15 text-white'
                             : rep.writingStatus === 'graded'
-                              ? 'bg-[#E5F3EC] text-[#1D6346]'
-                              : 'bg-[#FDF0E2] text-[#A35116]'
+                              ? 'bg-mastered-bg text-mastered-text'
+                              : 'bg-shell text-ink'
                         }`}
                       >
                         {rep.writingStatus === 'graded'
@@ -713,42 +708,42 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
 
             {/* Official NSW Selective Report Card */}
             {activeReport && evaluatedActive && verdict && (
-              <article className="rounded-[18px] bg-white border border-[#E5DFD5] shadow-[0_2px_10px_rgba(17,60,54,0.04)] overflow-hidden">
+              <article className="rounded-[18px] bg-white border border-line shadow-[0_2px_10px_rgba(31,30,29,0.04)] overflow-hidden">
                 {/* Top Parent Verdict Hero */}
                 <div className={`p-6 sm:p-7 border-b ${verdictHeroClass(verdict.tier)} space-y-5`}>
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                     <div className="space-y-2 max-w-2xl">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#4A5955] tabular-nums">
-                        <span className="px-2.5 py-0.5 rounded-full bg-white/85 border border-[#C5DDD1] font-sans-display font-semibold text-[#1D6346] text-[11px]">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft tabular-nums">
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/85 border border-line font-sans-display font-semibold text-mastered-text text-[11px]">
                           {t('bm.officialReportBadge')}
                         </span>
-                        <span className="font-medium text-[#113C36]">{displayBatchTitle(activeReport.batchLabel)}</span>
-                        <span className="text-[#615E57]">{formatDate(activeReport.completedAtIso, true)}</span>
+                        <span className="font-medium text-ink">{displayBatchTitle(activeReport.batchLabel)}</span>
+                        <span className="text-ink-muted">{formatDate(activeReport.completedAtIso, true)}</span>
                         {activeReport.writingStatus === 'pending' && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#FDF0E2] border border-[#A35116]/25 text-[#A35116] font-sans-display font-semibold text-[11px]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-shell border border-line-strong text-ink font-sans-display font-semibold text-[11px]">
                             {t('bm.writingPendingPill')}
                           </span>
                         )}
                       </div>
-                      <h3 className="font-serif-display font-bold text-[24px] sm:text-[28px] leading-[1.2] tracking-[-0.02em] text-[#113C36]">
+                      <h3 className="font-serif-display font-normal text-[24px] sm:text-[28px] leading-[1.2] tracking-[-0.02em] text-ink">
                         {isZh ? verdict.headlineZh : verdict.headlineEn}
                       </h3>
-                      <p className="text-[13px] text-[#4A5955] leading-relaxed">
+                      <p className="text-[13px] text-ink-soft leading-relaxed">
                         {isZh ? verdict.sublineZh : verdict.sublineEn}
                       </p>
                     </div>
 
                     {/* Single /120 Score Block + Trend + Gender Filter */}
                     <div className="flex flex-col sm:items-end gap-3 shrink-0">
-                      <div className="flex max-w-full flex-wrap items-baseline gap-x-2.5 gap-y-1.5 bg-white px-4 py-3 rounded-[14px] border border-[#E5DFD5]">
-                        <span className="font-serif-display font-extrabold text-[40px] leading-none tracking-[-0.03em] text-[#113C36] tabular-nums">
+                      <div className="flex max-w-full flex-wrap items-baseline gap-x-2.5 gap-y-1.5 bg-white px-4 py-3 rounded-[14px] border border-line">
+                        <span className="font-serif-display font-normal text-[40px] leading-none tracking-[-0.03em] text-ink tabular-nums">
                           {evaluatedActive.scaledScore120.toFixed(1)}
                         </span>
                         <div className="space-y-0.5 tabular-nums">
-                          <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
+                          <div className="text-xs font-sans-display font-semibold text-ink-soft">
                             / 120 (±{evaluatedActive.uncertaintyHalfWidth120})
                           </div>
-                          <div className="text-[11px] text-[#615E57]">
+                          <div className="text-[11px] text-ink-muted">
                             {t('bm.rankCompact', {
                               rank: evaluatedActive.estimatedStateRank.toLocaleString(),
                               topPct: Math.max(0.1, 100 - evaluatedActive.estimatedPercentile).toFixed(1),
@@ -759,8 +754,8 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                           <span
                             className={`ml-1 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-sans-display font-semibold tabular-nums ${
                               scoreDelta >= 0
-                                ? 'bg-[#E5F3EC] text-[#1D6346]'
-                                : 'bg-[#FDECEB] text-[#B42318]'
+                                ? 'bg-mastered-bg text-mastered-text'
+                                : 'bg-repair-bg text-repair-text'
                             }`}
                           >
                             {scoreDelta >= 0 ? (
@@ -775,8 +770,8 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
 
                       <SegmentedControl<ApplicantGenderFilter>
                         ariaLabel={t('bench.genderFilterLabel')}
-                        className="bg-white/85 border-[#E5DFD5]"
-                        segmentClassName="px-3 py-1"
+                        className="bg-white/85 border-line"
+                        segmentClassName="px-3 min-h-11"
                         value={genderFilter}
                         onChange={setGenderFilter}
                         options={[
@@ -793,10 +788,10 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                   {/* Official NSW 4-Section Performance Report (4-Band Bars + Accuracies + Unanswered) */}
                   <section className="space-y-3.5">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h4 className="font-sans-display font-semibold text-base text-[#113C36]">
+                      <h4 className="font-sans-display font-semibold text-base text-ink">
                         {t('bm.sectionReportTitle')}
                       </h4>
-                      <span className="text-xs text-[#615E57]">{t('bm.sectionReportSub')}</span>
+                      <span className="text-xs text-ink-muted">{t('bm.sectionReportSub')}</span>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
@@ -806,14 +801,14 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                         return (
                           <div
                             key={sec}
-                            className="p-4 rounded-[14px] bg-[#FAF8F5] border border-[#E5DFD5] space-y-3 tabular-nums"
+                            className="p-4 rounded-[14px] bg-canvas border border-line space-y-3 tabular-nums"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="font-sans-display font-semibold text-sm text-[#113C36]">
+                                <div className="font-sans-display font-semibold text-sm text-ink">
                                   {sectionLabel(sec)}
                                 </div>
-                                <div className="text-xs text-[#4A5955] mt-0.5">
+                                <div className="text-xs text-ink-soft mt-0.5">
                                   {sec === 'WRIT'
                                     ? snap.isAssumed
                                       ? t('bm.writAssumedMeta', { score: snap.correct, total: snap.total })
@@ -848,20 +843,20 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                                       key={b}
                                       className={`h-2.5 rounded-full transition-colors ${
                                         isHit
-                                          ? 'bg-[#113C36]'
+                                          ? 'bg-ink'
                                           : isBelow
-                                            ? 'bg-[#113C36]/25'
-                                            : 'bg-[#E5DFD5]'
+                                            ? 'bg-ink/25'
+                                            : 'bg-line'
                                       }`}
                                     />
                                   );
                                 })}
                               </div>
-                              <div className="grid grid-cols-4 gap-1.5 text-[10px] text-[#615E57] text-center">
+                              <div className="grid grid-cols-4 gap-1.5 text-[10px] text-ink-muted text-center">
                                 <span>{t('bench.bandLowest50')}</span>
                                 <span>{t('bench.bandNext25')}</span>
                                 <span>{t('bench.bandNext15')}</span>
-                                <span className="font-semibold text-[#1D6346]">{t('bench.bandTop10')}</span>
+                                <span className="font-semibold text-mastered-text">{t('bench.bandTop10')}</span>
                               </div>
                             </div>
                           </div>
@@ -873,22 +868,22 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                   {/* Grouped School Placement Tiers (Compact Horizontal Bands — Zero Empty Voids) */}
                   <section className="space-y-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h4 className="font-sans-display font-semibold text-base text-[#113C36]">
+                      <h4 className="font-sans-display font-semibold text-base text-ink">
                         {t('bm.schoolTiersTitle')}
                       </h4>
-                      <span className="text-xs text-[#615E57]">{t('bm.schoolTiersSub')}</span>
+                      <span className="text-xs text-ink-muted">{t('bm.schoolTiersSub')}</span>
                     </div>
 
                     <div className="space-y-3.5">
                       {/* Tier 1: Above First-Round Cutoff (strictly delta >= 0) */}
-                      <div className="p-4 rounded-[14px] bg-[#E5F3EC]/50 border border-[#C5DDD1] space-y-3">
+                      <div className="p-4 rounded-[14px] bg-mastered-bg/50 border border-line space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="inline-flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-[#1D6346]">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-sans-display font-semibold text-mastered-text">
                               <CheckCircle2 className="w-4 h-4 shrink-0" />
                               <span>{t('bm.tierAboveTitle')}</span>
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-white/90 border border-[#C5DDD1] text-[11px] font-sans-display font-semibold text-[#1D6346] tabular-nums">
+                            <span className="px-2 py-0.5 rounded-full bg-white/90 border border-line text-[11px] font-sans-display font-semibold text-mastered-text tabular-nums">
                               {aboveCutoffSchools.length}
                             </span>
                           </div>
@@ -896,7 +891,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                             <button
                               type="button"
                               onClick={() => setShowAllAboveCutoff((v) => !v)}
-                              className="px-2.5 py-1 rounded-full bg-white border border-[#C5DDD1] hover:bg-[#FAF8F5] text-[11px] font-sans-display font-semibold text-[#113C36] cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98]"
+                              className="px-2.5 py-1 rounded-full bg-white border border-line hover:bg-canvas text-[11px] font-sans-display font-semibold text-ink cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98]"
                             >
                               {showAllAboveCutoff
                                 ? t('bm.showTopCount', { count: 6 })
@@ -905,26 +900,26 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                           )}
                         </div>
                         {aboveCutoffSchools.length === 0 ? (
-                          <p className="text-xs text-[#4A5955]">{t('bm.tierOfferEmpty')}</p>
+                          <p className="text-xs text-ink-soft">{t('bm.tierOfferEmpty')}</p>
                         ) : (
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                             {visibleAboveSchools.map((s) => (
                               <div
                                 key={s.school.id}
-                                className="px-3.5 py-2.5 rounded-[10px] bg-white border border-[#D4E4DC] flex items-center justify-between gap-2 text-xs tabular-nums"
+                                className="px-3.5 py-2.5 rounded-[10px] bg-white border border-stone flex items-center justify-between gap-2 text-xs tabular-nums"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-sans-display font-semibold leading-snug text-[#113C36] [overflow-wrap:anywhere]">
+                                  <div className="font-sans-display font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
                                     {s.school.shortName}
                                   </div>
-                                  <div className="text-[11px] text-[#615E57] mt-0.5">
+                                  <div className="text-[11px] text-ink-muted mt-0.5">
                                     {t('bm.schoolSpotsLine', {
                                       cutoff: s.firstRoundCutoff120.toFixed(1),
                                       gen: s.estimatedGeneralSpots,
                                     })}
                                   </div>
                                 </div>
-                                <span className="font-sans-display font-semibold text-[#1D6346] shrink-0">
+                                <span className="font-sans-display font-semibold text-mastered-text shrink-0">
                                   +{s.deltaFromFirstRound.toFixed(1)}
                                 </span>
                               </div>
@@ -935,13 +930,13 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
 
                       {/* Tier 2: On the Line & Reserve-List Range (strictly negative delta, warm amber) */}
                       {onLineAndReserveSchools.length > 0 && (
-                        <div className="p-4 rounded-[14px] bg-[#FDF6EC] border border-[#EED7B7] space-y-3">
+                        <div className="p-4 rounded-[14px] bg-canvas border border-line-strong space-y-3">
                           <div className="flex items-center justify-between gap-2">
                             <div className="inline-flex items-center gap-2">
-                              <span className="text-xs font-sans-display font-semibold text-[#A35116]">
+                              <span className="text-xs font-sans-display font-semibold text-ink">
                                 {t('bm.tierLineReserveTitle')}
                               </span>
-                              <span className="px-2 py-0.5 rounded-full bg-white/90 border border-[#EED7B7] text-[11px] font-sans-display font-semibold text-[#A35116] tabular-nums">
+                              <span className="px-2 py-0.5 rounded-full bg-white/90 border border-line-strong text-[11px] font-sans-display font-semibold text-ink tabular-nums">
                                 {onLineAndReserveSchools.length}
                               </span>
                             </div>
@@ -950,27 +945,27 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                             {onLineAndReserveSchools.map((s) => (
                               <div
                                 key={s.school.id}
-                                className="px-3.5 py-2.5 rounded-[10px] bg-white border border-[#EED7B7] flex items-center justify-between gap-2 text-xs tabular-nums"
+                                className="px-3.5 py-2.5 rounded-[10px] bg-white border border-line-strong flex items-center justify-between gap-2 text-xs tabular-nums"
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5 min-w-0">
-                                    <span className="font-sans-display font-semibold leading-snug text-[#113C36] [overflow-wrap:anywhere]">
+                                    <span className="font-sans-display font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
                                       {s.school.shortName}
                                     </span>
-                                    <span className="px-1.5 py-0.5 rounded bg-[#FDF0E2] text-[#A35116] text-[10px] font-medium shrink-0">
+                                    <span className="px-1.5 py-0.5 rounded bg-shell text-ink text-[10px] font-medium shrink-0">
                                       {s.status === 'borderline_offer'
                                         ? t('bm.tagOnLine')
                                         : t('bm.tagReserve')}
                                     </span>
                                   </div>
-                                  <div className="text-[11px] text-[#615E57] mt-0.5">
+                                  <div className="text-[11px] text-ink-muted mt-0.5">
                                     {t('bm.schoolReserveLine', {
                                       cutoff: s.firstRoundCutoff120.toFixed(1),
                                       reserve: s.reserveCutoff120.toFixed(1),
                                     })}
                                   </div>
                                 </div>
-                                <span className="font-sans-display font-semibold text-[#A35116] shrink-0">
+                                <span className="font-sans-display font-semibold text-ink shrink-0">
                                   {s.deltaFromFirstRound.toFixed(1)}
                                 </span>
                               </div>
@@ -981,12 +976,12 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
 
                       {/* Tier 3: Next Reach Targets */}
                       {reachSchools.length > 0 && (
-                        <div className="p-4 rounded-[14px] bg-[#FAF8F5] border border-[#E5DFD5] space-y-3">
+                        <div className="p-4 rounded-[14px] bg-canvas border border-line space-y-3">
                           <div className="inline-flex items-center gap-2">
-                            <span className="text-xs font-sans-display font-semibold text-[#4A5955]">
+                            <span className="text-xs font-sans-display font-semibold text-ink-soft">
                               {t('bm.tierReachTitle')}
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5DFD5] text-[11px] font-sans-display font-semibold text-[#4A5955] tabular-nums">
+                            <span className="px-2 py-0.5 rounded-full bg-white border border-line text-[11px] font-sans-display font-semibold text-ink-soft tabular-nums">
                               {reachSchools.length}
                             </span>
                           </div>
@@ -994,20 +989,20 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                             {reachSchools.map((s) => (
                               <div
                                 key={s.school.id}
-                                className="px-3.5 py-2.5 rounded-[10px] bg-white border border-[#E5DFD5] flex items-center justify-between gap-2 text-xs tabular-nums"
+                                className="px-3.5 py-2.5 rounded-[10px] bg-white border border-line flex items-center justify-between gap-2 text-xs tabular-nums"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-sans-display font-semibold leading-snug text-[#113C36] [overflow-wrap:anywhere]">
+                                  <div className="font-sans-display font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
                                     {s.school.shortName}
                                   </div>
-                                  <div className="text-[11px] text-[#615E57] mt-0.5">
+                                  <div className="text-[11px] text-ink-muted mt-0.5">
                                     {t('bm.schoolSpotsLine', {
                                       cutoff: s.firstRoundCutoff120.toFixed(1),
                                       gen: s.estimatedGeneralSpots,
                                     })}
                                   </div>
                                 </div>
-                                <span className="font-sans-display font-semibold text-[#4A5955] shrink-0">
+                                <span className="font-sans-display font-semibold text-ink-soft shrink-0">
                                   {s.deltaFromFirstRound.toFixed(1)}
                                 </span>
                               </div>
@@ -1019,15 +1014,15 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                   </section>
 
                   {/* Hybrid AI Coaching Brief (Decisions 1 + Flash Lite + Deterministic Fallback) */}
-                  <section className="p-5 rounded-[14px] bg-[#FAF8F5] border border-[#E5DFD5] space-y-4">
+                  <section className="p-5 rounded-[14px] bg-canvas border border-line space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-[#1D6346] shrink-0" />
-                        <h4 className="font-sans-display font-semibold text-sm text-[#113C36]">
+                        <Sparkles className="w-4 h-4 text-mastered-text shrink-0" />
+                        <h4 className="font-sans-display font-semibold text-sm text-ink">
                           {t('bm.aiBriefTitle')}
                         </h4>
                         {activeReport.aiCoaching && (
-                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5DFD5] text-[10px] font-medium text-[#615E57]">
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-line text-[10px] font-medium text-ink-muted">
                             {activeReport.aiCoaching.source === 'hybrid_gemini'
                               ? t('bm.aiBadgeHybrid')
                               : t('bm.aiBadgeFormula')}
@@ -1040,7 +1035,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                           type="button"
                           disabled={analyzingId === activeReport.sessionId}
                           onClick={() => runAnalysis(activeReport.sessionId, true)}
-                          className="px-3 py-1.5 rounded-[8px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98]"
+                          className="px-3 py-1.5 rounded-[8px] border border-line-strong bg-white hover:bg-shell text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98]"
                         >
                           {analyzingId === activeReport.sessionId ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1052,7 +1047,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                         <button
                           type="button"
                           onClick={() => onOpenSession(activeReport.sessionId, false)}
-                          className="px-3.5 py-1.5 rounded-[8px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98]"
+                          className="px-3.5 py-1.5 rounded-[8px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98]"
                         >
                           <FileText className="w-3.5 h-3.5" />
                           <span>{t('bm.openQuestionReview')}</span>
@@ -1061,19 +1056,19 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                     </div>
 
                     {analyzeError && (
-                      <p role="alert" className="text-xs text-[#B42318]">
+                      <p role="alert" className="text-xs text-repair-text">
                         {analyzeError}
                       </p>
                     )}
 
                     {analyzingId === activeReport.sessionId && !activeReport.aiCoaching ? (
-                      <div className="flex items-center gap-2 text-xs text-[#4A5955] py-2">
-                        <Loader2 className="w-4 h-4 animate-spin text-[#113C36]" />
+                      <div className="flex items-center gap-2 text-xs text-ink-soft py-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-ink" />
                         <span>{t('bm.analyzingBrief')}</span>
                       </div>
                     ) : activeReport.aiCoaching ? (
                       <div className="space-y-4">
-                        <p className="text-[13.5px] text-[#113C36] leading-relaxed">
+                        <p className="text-[13.5px] text-ink leading-relaxed">
                           {isZh
                             ? activeReport.aiCoaching.parentSummaryZh
                             : activeReport.aiCoaching.parentSummaryEn}
@@ -1084,15 +1079,15 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                             {activeReport.aiCoaching.rankedPriorities.map((p, idx) => (
                               <div
                                 key={`${p.skillId}_${idx}`}
-                                className="p-3 rounded-[10px] bg-white border border-[#E5DFD5] space-y-1"
+                                className="p-3 rounded-[10px] bg-white border border-line space-y-1"
                               >
-                                <div className="text-[11px] font-sans-display font-semibold text-[#1D6346]">
+                                <div className="text-[11px] font-sans-display font-semibold text-mastered-text">
                                   {t('bm.priorityNum', { num: idx + 1 })}
                                 </div>
-                                <div className="text-xs font-sans-display font-semibold text-[#113C36]">
+                                <div className="text-xs font-sans-display font-semibold text-ink">
                                   {p.label}
                                 </div>
-                                <p className="text-[11px] text-[#4A5955] leading-snug">
+                                <p className="text-[11px] text-ink-soft leading-snug">
                                   {isZh ? p.reasonZh : p.reasonEn}
                                 </p>
                               </div>
@@ -1101,16 +1096,16 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                         )}
 
                         <div className="space-y-1.5">
-                          <div className="text-xs font-sans-display font-semibold text-[#4A5955]">
+                          <div className="text-xs font-sans-display font-semibold text-ink-soft">
                             {t('bm.actionPlanTitle')}
                           </div>
-                          <ul className="space-y-1.5 text-xs text-[#113C36]">
+                          <ul className="space-y-1.5 text-xs text-ink">
                             {(isZh
                               ? activeReport.aiCoaching.actionPlanZh
                               : activeReport.aiCoaching.actionPlanEn
                             ).map((step, i) => (
                               <li key={i} className="flex items-start gap-2 leading-relaxed">
-                                <span className="w-4 h-4 rounded-full bg-[#113C36] text-white text-[10px] font-sans-display font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">
+                                <span className="w-4 h-4 rounded-full bg-ink text-white text-[10px] font-sans-display font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">
                                   {i + 1}
                                 </span>
                                 <span>{step}</span>
@@ -1122,7 +1117,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                     ) : null}
                   </section>
 
-                  <div className="flex items-start gap-2 text-[11px] text-[#615E57] leading-relaxed">
+                  <div className="flex items-start gap-2 text-[11px] text-ink-muted leading-relaxed">
                     <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>{t('bench.disclaimer')}</span>
                   </div>

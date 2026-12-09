@@ -7,6 +7,7 @@ import test from 'node:test';
 import { SKILLS_TAXONOMY } from '../shared/skills.ts';
 import { MESSAGES_EN, type MessageKey } from './i18n/en.ts';
 import { loadZhMessages, translateMessage } from './i18n/messages.ts';
+import { formatDurationCompact, sessionDisplayTitle } from './i18n/sessionLabels.ts';
 import { MESSAGES_ZH } from './i18n/zh.ts';
 import { SKILL_FAMILY_LABELS_ZH, SKILL_NAMES_ZH } from './i18n/skillsZh.ts';
 
@@ -48,6 +49,20 @@ test('translateMessage interpolates placeholders cleanly in both locales', async
     translateMessage('zh-CN', 'home.todayPlanLine', { total: 13, mix: '阅读 4、数学 7' }),
     '今日共规划 13 题：阅读 4、数学 7。'
   );
+});
+
+test('saved stock sessions and elapsed times use the active locale while named papers keep their title', async () => {
+  await loadZhMessages();
+  const zh = (key: MessageKey, vars?: Record<string, string | number>) => translateMessage('zh-CN', key, vars);
+  const en = (key: MessageKey, vars?: Record<string, string | number>) => translateMessage('en', key, vars);
+  const drill = { mode: 'section_drill' as const, title: 'MATH Practice Drill (1 Qs)' };
+  assert.equal(sessionDisplayTitle(drill, zh), '数学专项练习（1 题）');
+  assert.equal(sessionDisplayTitle({ ...drill, title: 'Spring Practice Drill (Invitational)' }, zh), 'Spring Practice Drill (Invitational)');
+  assert.equal(sessionDisplayTitle({ mode: 'daily_adaptive', title: "Today's Adaptive Practice" }, zh), '今日自适应练习');
+  assert.equal(formatDurationCompact(7, zh, true), '0分 07秒');
+  assert.equal(formatDurationCompact(7, zh), '7秒');
+  assert.equal(formatDurationCompact(60, zh), '1分');
+  assert.equal(formatDurationCompact(67, en), '1m 07s');
 });
 
 test('Every dictionary key has a reference in application source', () => {

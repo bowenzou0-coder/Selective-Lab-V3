@@ -806,7 +806,9 @@ test('Postgres bank cache revalidates on out-of-band writes and slim queries mat
     `UPDATE questions SET qc_status = 'retired', data = data || '{"qcStatus":"retired"}'::jsonb WHERE question_id = $1`,
     [target.questionId]
   );
-  await new Promise((resolve) => setTimeout(resolve, 1100));
+  // Advance past the cache's fingerprint window without sleeping in the integration suite.
+  const afterRevalidation = Date.now() + 60_000;
+  t.mock.method(Date, 'now', () => afterRevalidation);
   const refreshed = (await repo.listQuestions()).find((q) => q.questionId === target.questionId);
   assert.equal(refreshed?.qcStatus, 'retired');
   assert.equal((await repo.getQuestionWithStimulus(target.questionId))?.question.qcStatus, 'retired');

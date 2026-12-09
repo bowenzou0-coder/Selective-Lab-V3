@@ -62,15 +62,15 @@ const SAMPLE_WRIT_STIMULUS: StimulusGroup = {
 };
 
 const SAMPLE_MATH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 170" width="320" height="170" role="img" aria-label="L-shaped courtyard garden with outer width 10 m, outer height 8 m, and a 4 m by 3 m corner cut out">
-  <rect x="0" y="0" width="320" height="170" fill="#FAF8F5" rx="10" />
-  <path d="M 60 30 L 180 30 L 180 75 L 260 75 L 260 140 L 60 140 Z" fill="#E5F0EA" stroke="#113C36" stroke-width="2.2" stroke-linejoin="round" />
-  <line x1="180" y1="30" x2="260" y2="30" stroke="#9B968D" stroke-width="1.4" stroke-dasharray="4 4" />
-  <line x1="260" y1="30" x2="260" y2="75" stroke="#9B968D" stroke-width="1.4" stroke-dasharray="4 4" />
-  <text x="160" y="158" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="13" font-weight="600" fill="#113C36">10 m</text>
-  <text x="42" y="90" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="13" font-weight="600" fill="#113C36">8 m</text>
-  <text x="220" y="24" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="12" fill="#4A5955">4 m</text>
-  <text x="278" y="56" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="12" fill="#4A5955">3 m</text>
-  <text x="160" y="12" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="10.5" fill="#615E57">[Diagram not to scale]</text>
+  <rect x="0" y="0" width="320" height="170" fill="#FAF9F7" rx="10" />
+  <path d="M 60 30 L 180 30 L 180 75 L 260 75 L 260 140 L 60 140 Z" fill="#F3F2EE" stroke="#1F1E1D" stroke-width="2.2" stroke-linejoin="round" />
+  <line x1="180" y1="30" x2="260" y2="30" stroke="#B4B0A8" stroke-width="1.4" stroke-dasharray="4 4" />
+  <line x1="260" y1="30" x2="260" y2="75" stroke="#B4B0A8" stroke-width="1.4" stroke-dasharray="4 4" />
+  <text x="160" y="158" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="13" font-weight="600" fill="#1F1E1D">10 m</text>
+  <text x="42" y="90" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="13" font-weight="600" fill="#1F1E1D">8 m</text>
+  <text x="220" y="24" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="12" fill="#5E5C57">4 m</text>
+  <text x="278" y="56" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="12" fill="#5E5C57">3 m</text>
+  <text x="160" y="12" text-anchor="middle" font-family="AnthropicSansText, sans-serif" font-size="10.5" fill="#696761">[Diagram not to scale]</text>
 </svg>`;
 
 const QUOTE_STEP_1 = 'the sandstone steps behind the old boatshed emerged from the harbour mist.';

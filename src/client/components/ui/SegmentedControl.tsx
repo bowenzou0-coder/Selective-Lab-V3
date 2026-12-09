@@ -16,12 +16,12 @@ interface SegmentedControlProps<T extends string> {
   className?: string;
   /** Per-segment padding/size. */
   segmentClassName?: string;
-  /** `pine`: dark pill, white label. `paper`: white pill on a stone track (filters). */
-  tone?: 'pine' | 'paper';
+  /** `paper` (default): white pill on the shell track. `ink`: dark pill, white label (rare emphasis). */
+  tone?: 'ink' | 'paper';
 }
 
 /**
- * Connected toggle (e.g. Auto-calibrate / Manual counts) with a pine pill that slides to the
+ * Connected toggle (e.g. Auto-calibrate / Manual counts) with a white pill that slides to the
  * pressed segment. Segments are `aria-pressed` buttons inside a labelled group.
  */
 export function SegmentedControl<T extends string>({
@@ -30,12 +30,12 @@ export function SegmentedControl<T extends string>({
   onChange,
   ariaLabel,
   disabled = false,
-  className = 'bg-white border-[#CFC6B9]',
-  segmentClassName = 'px-3.5 py-1.5',
-  tone = 'pine',
+  className = 'bg-shell border-line',
+  segmentClassName = 'px-3.5 min-h-11',
+  tone = 'paper',
 }: SegmentedControlProps<T>) {
-  const pill = tone === 'pine' ? 'bg-[#113C36]' : 'bg-white shadow-[0_1px_2px_rgba(17,60,54,0.08)]';
-  const activeText = tone === 'pine' ? 'text-white' : 'text-[#113C36]';
+  const pill = tone === 'ink' ? 'bg-ink' : 'bg-white shadow-[0_0_0_1px_var(--border-hairline),0_1px_2px_rgba(31,30,29,0.06)]';
+  const activeText = tone === 'ink' ? 'text-white' : 'text-ink';
   const ref = useRef<HTMLDivElement>(null);
   const indicator = useSlidingIndicator(ref, value);
 
@@ -68,7 +68,7 @@ export function SegmentedControl<T extends string>({
             className={`${segmentClassName} cursor-pointer whitespace-nowrap rounded-[9px] font-sans-display text-xs font-semibold transition-[color,background-color,scale] duration-150 ease-out disabled:cursor-not-allowed ${
               active
                 ? `${activeText} ${indicator.visible ? '' : pill}`
-                : 'text-[#4A5955] hover:text-[#113C36] disabled:opacity-55'
+                : 'text-ink-soft hover:text-ink disabled:opacity-55'
             }`}
           >
             {option.label}

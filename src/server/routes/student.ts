@@ -1,11 +1,11 @@
 import type { Express } from 'express';
 import { requireStudentOrAdmin, type AuthenticatedRequest } from '../auth.ts';
 import { getOrCreateDailyFocusPlan } from '../geminiPlanner.ts';
-import { resolveEffectiveLearningConfig, type SessionRecord } from '../../shared/contracts.ts';
+import { resolveEffectiveLearningConfig, type SectionCode, type SessionRecord } from '../../shared/contracts.ts';
 import type { AppContext } from '../context.ts';
 import { toSessionSummary } from '../../shared/sessionSummary.ts';
 import { getSydneyDateString } from '../../shared/sydneyDate.ts';
-import { computeStreakWithShield, isSessionPastGrace, resolveOrExpireSession } from '../sessionLifecycle.ts';
+import { computeStreakWithShield, computeWeekActivity, isSessionPastGrace, resolveOrExpireSession } from '../sessionLifecycle.ts';
 
 const RECENT_SESSIONS_LIMIT = 8;
 
@@ -72,11 +72,15 @@ export function registerStudentRoutes(app: Express, ctx: AppContext): void {
         }),
       ]);
 
-      const todayMinutes = Math.round(
-        sessionSummaries
-          .filter((s) => getSydneyDateString(s.startedAt) === todayPrefix)
-          .reduce((acc, s) => acc + s.elapsedSec, 0) / 60
-      );
+      const todaySessions = sessionSummaries.filter((s) => getSydneyDateString(s.startedAt) === todayPrefix);
+      const todayMinutes = Math.round(todaySessions.reduce((acc, s) => acc + s.elapsedSec, 0) / 60);
+      // Single-section drills credit their section; mixed sets (daily practice, mocks) count as MIXED.
+      const todaySecondsBySection: Partial<Record<SectionCode | 'MIXED', number>> = {};
+      for (const s of todaySessions) {
+        if (s.elapsedSec <= 0) continue;
+        const key = s.sectionFilter ?? 'MIXED';
+        todaySecondsBySection[key] = (todaySecondsBySection[key] ?? 0) + s.elapsedSec;
+      }
 
       const activeInProgress = activeSessions[0] || null;
       const autoCalEnabled = Boolean(effectiveConfig.autoCalibrate?.enabled);
@@ -100,6 +104,8 @@ export function registerStudentRoutes(app: Express, ctx: AppContext): void {
         sectionDrillQuestionCount: effectiveConfig.sessionDefaults.sectionDrillQuestionCount ?? 10,
         sectionDrillTimeMinutes: effectiveConfig.sessionDefaults.sectionDrillTimeMinutes ?? 8,
         todayMinutes,
+        todaySecondsBySection,
+        weekActivity: computeWeekActivity(sessionSummaries),
         todaySlotsAttempted: todayCounts.attempted,
         todaySlotsCorrect: todayCounts.correct,
         dailyLimits: effectiveDailyLimits,

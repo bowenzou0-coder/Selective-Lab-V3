@@ -14,6 +14,7 @@ import type {
   MarkingResult,
   MediaAssetRecord,
   MockTestBatch,
+  PracticeVariantsResponse,
   QuestionFlagRecord,
   QuestionItem,
   RecurringTrapStat,
@@ -82,6 +83,10 @@ export interface DashboardResponse {
   sectionDrillQuestionCount: number;
   sectionDrillTimeMinutes: number;
   todayMinutes: number;
+  /** Seconds practised today by single-section drills; mixed sets (daily practice, mocks) count as MIXED. */
+  todaySecondsBySection?: Partial<Record<SectionCode | 'MIXED', number>>;
+  /** Last seven Sydney days, oldest first: true when a session was finished that day. */
+  weekActivity?: boolean[];
   todaySlotsAttempted: number;
   todaySlotsCorrect: number;
   dailyLimits: Record<SectionCode, number>;
@@ -798,6 +803,17 @@ export const api = {
       `/api/student/writing/${encodeURIComponent(submissionId)}/evaluate`,
       { method: 'POST' }
     ), ['progress']),
+  generatePracticeVariants: (
+    sessionId: string,
+    payload: { questionId: string; count?: number; avoidPrompts?: string[] }
+  ) =>
+    request<PracticeVariantsResponse>(
+      `/api/student/sessions/${encodeURIComponent(sessionId)}/practice-variants`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
   flagQuestion: (payload: { questionId: string; sessionId: string; reason: string; notes?: string }) =>
     invalidating(request<{ flag: QuestionFlagRecord }>('/api/student/flags', {
       method: 'POST',

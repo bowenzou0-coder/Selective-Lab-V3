@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DAILY_PLAN_LIMITS } from '../src/shared/contracts';
 import { clearPinStudent, openLearnerSettings, seedLearners, studentLogin } from './demo';
 
 async function confirmDelete(page: Page) {
@@ -23,7 +24,7 @@ test('PIN student saves clamped settings, recalibrates, resets study data and si
   await page.goto('/settings');
   const count = page.getByLabel('Min questions / day', { exact: true });
   await count.fill('999');
-  await expect(count).toHaveValue('30');
+  await expect(count).toHaveValue(String(DAILY_PLAN_LIMITS.minDailyQuestionsMax));
   await expect(page.getByText('Unsaved changes')).toBeVisible();
   await count.fill('1');
   await count.blur();

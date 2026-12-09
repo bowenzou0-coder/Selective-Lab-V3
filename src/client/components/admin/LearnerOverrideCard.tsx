@@ -271,24 +271,24 @@ export function LearnerOverrideCard({
     <section
       className={`rounded-[16px] border p-6 space-y-5 transition-colors ${
         learnerForm.autoCalibrate.enabled
-          ? 'bg-[#E5F0EA]/75 border-[#C5DDD1]'
-          : 'bg-white border-[#E5DFD5]'
+          ? 'bg-select/75 border-line'
+          : 'bg-white border-line'
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <UserCog className="w-4 h-4 text-[#113C36] shrink-0" />
-            <h2 className="font-sans-display font-semibold text-[18px] text-[#113C36]">
+            <UserCog className="w-4 h-4 text-ink shrink-0" />
+            <h2 className="font-sans-display font-semibold text-[18px] text-ink">
               {t('admin.overrideTitle', { name: learnerName || monitoredLearner.uid })}
             </h2>
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-sans-display font-semibold ${
                 learnerLocked
-                  ? 'bg-[#FDF0E2] text-[#A35116] border border-[#A35116]/20'
+                  ? 'bg-shell text-ink border border-line-strong'
                   : hasLearnerCustom
-                    ? 'bg-white text-[#113C36] border border-[#C5DDD1]'
-                    : 'bg-[#F3EFE8] text-[#4A5955]'
+                    ? 'bg-white text-ink border border-line'
+                    : 'bg-shell text-ink-soft'
               }`}
             >
               {learnerLocked && <Lock className="w-3 h-3" />}
@@ -301,12 +301,12 @@ export function LearnerOverrideCard({
               </span>
             </span>
           </div>
-          <p className="text-xs text-[#4A5955]">{t('admin.overrideSub')}</p>
+          <p className="text-xs text-ink-soft">{t('admin.overrideSub')}</p>
         </div>
 
         <SegmentedControl
           ariaLabel={t('cfg.title')}
-          segmentClassName="px-3 py-1.5"
+          segmentClassName="px-3 min-h-11"
           value={learnerForm.autoCalibrate.enabled ? 'auto' : 'manual'}
           onChange={(mode) => updateLearnerAuto({ enabled: mode === 'auto' })}
           options={[
@@ -317,14 +317,14 @@ export function LearnerOverrideCard({
       </div>
 
       {loadingLearner ? (
-        <div className="py-6 text-xs text-[#615E57]">{t('cfg.loading')}</div>
+        <div className="py-6 text-xs text-ink-muted">{t('cfg.loading')}</div>
       ) : (
         <>
           {learnerForm.autoCalibrate.enabled ? (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div className="rounded-[12px] bg-white border border-[#C5DDD1] p-3.5 space-y-1.5">
-                  <label htmlFor="ov-min-q" className="block text-xs font-sans-display font-semibold text-[#113C36]">
+                <div className="rounded-[12px] bg-white border border-line p-3.5 space-y-1.5">
+                  <label htmlFor="ov-min-q" className="block text-xs font-sans-display font-semibold text-ink">
                     {t('cfg.minDailyQ')}
                   </label>
                   <NumericInput
@@ -338,8 +338,8 @@ export function LearnerOverrideCard({
                     onCommit={(v) => updateLearnerAuto({ minDailyQuestions: v })}
                   />
                 </div>
-                <div className="rounded-[12px] bg-white border border-[#C5DDD1] p-3.5 space-y-1.5">
-                  <label htmlFor="ov-max-q" className="block text-xs font-sans-display font-semibold text-[#113C36]">
+                <div className="rounded-[12px] bg-white border border-line p-3.5 space-y-1.5">
+                  <label htmlFor="ov-max-q" className="block text-xs font-sans-display font-semibold text-ink">
                     {t('cfg.maxDailyQ')}
                   </label>
                   <NumericInput
@@ -353,16 +353,16 @@ export function LearnerOverrideCard({
                     onCommit={(v) => updateLearnerAuto({ maxDailyQuestions: v })}
                   />
                 </div>
-                <div className="rounded-[12px] bg-white border border-[#C5DDD1] p-3.5 flex flex-col justify-between gap-2">
-                  <span className="text-xs font-sans-display font-semibold text-[#113C36]">
+                <div className="rounded-[12px] bg-white border border-line p-3.5 flex flex-col justify-between gap-2">
+                  <span className="text-xs font-sans-display font-semibold text-ink">
                     {t('cfg.writingScheduling')}
                   </span>
-                  <label className="inline-flex items-center gap-2 text-xs text-[#4A5955] cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
                     <input
                       type="checkbox"
                       checked={learnerForm.autoCalibrate.includeWriting}
                       onChange={(e) => updateLearnerAuto({ includeWriting: e.target.checked })}
-                      className="accent-[#113C36]"
+                      className="accent-ink"
                     />
                     <span>{t('cfg.includeWriting')}</span>
                   </label>
@@ -370,23 +370,23 @@ export function LearnerOverrideCard({
               </div>
 
               {/* Live Today's Mix for this Learner */}
-              <div className="rounded-[14px] bg-white border border-[#C5DDD1] p-4 space-y-3">
+              <div className="rounded-[14px] bg-white border border-line p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-sans-display font-semibold text-[#113C36]">
+                    <div className="text-xs font-sans-display font-semibold text-ink">
                       {t('cfg.learnerDecidedMixTitle', {
                         name: learnerName || monitoredLearner.uid,
                         total: decidedTotal,
                         minutes: todayPlan?.dailyGoalMinutes ?? learnerForm.dailyGoalMinutes,
                       })}
                     </div>
-                    <p className="text-[11px] text-[#615E57]">{t('cfg.personalPlanHint')}</p>
+                    <p className="text-[11px] text-ink-muted">{t('cfg.personalPlanHint')}</p>
                   </div>
                   <button
                     type="button"
                     disabled={recalibrating}
                     onClick={handleRecalibrateLearner}
-                    className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#113C36] text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-[10px] border border-line-strong bg-canvas hover:bg-shell text-ink text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${recalibrating ? 'animate-spin' : ''}`} />
                     <span>{recalibrating ? t('cfg.recalibratingBtn') : t('cfg.recalibrateBtn')}</span>
@@ -395,9 +395,9 @@ export function LearnerOverrideCard({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {(['READ', 'MATH', 'THINK', 'WRIT'] as SectionCode[]).map((sec) => (
-                    <div key={sec} className="rounded-[10px] bg-[#FAF8F5] border border-[#E5DFD5] px-3 py-2">
-                      <div className="text-[11px] text-[#615E57]">{sectionShortLabel(sec)}</div>
-                      <div className="font-serif-display font-extrabold text-[22px] text-[#113C36] tabular-nums">
+                    <div key={sec} className="rounded-[10px] bg-canvas border border-line px-3 py-2">
+                      <div className="text-[11px] text-ink-muted">{sectionShortLabel(sec)}</div>
+                      <div className="font-serif-display font-normal text-[22px] text-ink tabular-nums">
                         {decidedLimits[sec] ?? 0}
                       </div>
                     </div>
@@ -411,14 +411,14 @@ export function LearnerOverrideCard({
                         {todayPlan.focusSkillIds.map((sid) => (
                           <span
                             key={sid}
-                            className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-xs font-medium text-[#113C36]"
+                            className="px-2.5 py-0.5 rounded-full bg-shell text-xs font-medium text-ink"
                           >
                             {skillName(sid)}
                           </span>
                         ))}
                       </div>
                     )}
-                    <p className="text-xs text-[#4A5955] leading-relaxed">{todayPlan.rationale}</p>
+                    <p className="text-xs text-ink-soft leading-relaxed">{todayPlan.rationale}</p>
                   </div>
                 )}
               </div>
@@ -426,15 +426,15 @@ export function LearnerOverrideCard({
           ) : (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-[#4A5955]">{t('cfg.manualDesc')}</p>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#F3EFE8] text-xs font-medium text-[#113C36] tabular-nums">
+                <p className="text-xs text-ink-soft">{t('cfg.manualDesc')}</p>
+                <span className="px-2.5 py-0.5 rounded-full bg-shell text-xs font-medium text-ink tabular-nums">
                   {t('cfg.questionsPerDay', { count: learnerManualTotal })}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {(['READ', 'MATH', 'THINK', 'WRIT'] as SectionCode[]).map((sec) => (
                   <div key={sec} className="space-y-1">
-                    <label htmlFor={`ov-manual-${sec}`} className="block text-xs font-medium text-[#4A5955]">
+                    <label htmlFor={`ov-manual-${sec}`} className="block text-xs font-medium text-ink-soft">
                       {t('cfg.sectionPerDay', { section: sectionShortLabel(sec) })}
                     </label>
                     <NumericInput
@@ -450,7 +450,7 @@ export function LearnerOverrideCard({
                   </div>
                 ))}
                 <div className="space-y-1">
-                  <label htmlFor="ov-goal-min" className="block text-xs font-medium text-[#4A5955]">
+                  <label htmlFor="ov-goal-min" className="block text-xs font-medium text-ink-soft">
                     {t('cfg.dailyGoalMin')}
                   </label>
                   <NumericInput
@@ -468,9 +468,9 @@ export function LearnerOverrideCard({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#D4E4DC]/80">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-stone/80">
             <div className="space-y-1">
-              <label htmlFor="ov-drill-q" className="block text-xs font-medium text-[#4A5955]">
+              <label htmlFor="ov-drill-q" className="block text-xs font-medium text-ink-soft">
                 {t('cfg.drillCountLabel')}
               </label>
               <NumericInput
@@ -485,7 +485,7 @@ export function LearnerOverrideCard({
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="ov-drill-m" className="block text-xs font-medium text-[#4A5955]">
+              <label htmlFor="ov-drill-m" className="block text-xs font-medium text-ink-soft">
                 {t('cfg.drillMinutesLabel')}
               </label>
               <NumericInput
@@ -503,14 +503,14 @@ export function LearnerOverrideCard({
 
           <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#113C36] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
                 <input
                   type="checkbox"
                   checked={learnerLocked}
                   onChange={(e) => setLearnerLocked(e.target.checked)}
-                  className="accent-[#113C36]"
+                  className="accent-ink"
                 />
-                <Lock className="w-3.5 h-3.5 text-[#4A5955]" />
+                <Lock className="w-3.5 h-3.5 text-ink-soft" />
                 <span>{t('admin.overrideLockLabel')}</span>
               </label>
 
@@ -519,7 +519,7 @@ export function LearnerOverrideCard({
                   type="button"
                   disabled={savingLearner}
                   onClick={handleClearLearnerOverride}
-                  className="inline-flex items-center gap-1 text-xs font-sans-display font-semibold text-[#4A5955] hover:text-[#113C36] cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-xs font-sans-display font-semibold text-ink-soft hover:text-ink cursor-pointer disabled:opacity-50"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>{t('admin.overrideClearBtn')}</span>
@@ -528,9 +528,9 @@ export function LearnerOverrideCard({
             </div>
 
             {benchmarkLock && benchmarkLock.lastBenchmarkCompletedAtIso && benchmarkLock.requiredCorrect > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-canvas border border-line px-4 py-3">
                 <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-sans-display font-semibold text-[#113C36] tabular-nums">
+                  <div className="text-xs font-sans-display font-semibold text-ink tabular-nums">
                     {benchmarkLock.isLocked
                       ? t('bm.lockProgressTitle', {
                           earned: benchmarkLock.earnedCorrect,
@@ -543,7 +543,7 @@ export function LearnerOverrideCard({
                             required: benchmarkLock.requiredCorrect,
                           })}
                   </div>
-                  <p className="text-[11px] text-[#615E57]">
+                  <p className="text-[11px] text-ink-muted">
                     {t('admin.benchmarkOverrideHint')}
                   </p>
                 </div>
@@ -552,7 +552,7 @@ export function LearnerOverrideCard({
                     type="button"
                     disabled={togglingBmUnlock}
                     onClick={() => handleToggleBenchmarkUnlock(true)}
-                    className="px-3 py-1.5 rounded-[10px] border border-[#113C36] bg-white hover:bg-[#E5F0EA] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer transition-tactile disabled:opacity-50 shrink-0"
+                    className="px-3 py-1.5 rounded-[10px] border border-ink bg-white hover:bg-select text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-tactile disabled:opacity-50 shrink-0"
                   >
                     <Unlock className="w-3.5 h-3.5" />
                     <span>{togglingBmUnlock ? t('cfg.saving') : t('bm.adminUnlockBtn')}</span>
@@ -562,7 +562,7 @@ export function LearnerOverrideCard({
                     type="button"
                     disabled={togglingBmUnlock}
                     onClick={() => handleToggleBenchmarkUnlock(false)}
-                    className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-xs font-sans-display font-semibold text-[#4A5955] inline-flex items-center gap-1.5 cursor-pointer transition-tactile disabled:opacity-50 shrink-0"
+                    className="px-3 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-shell text-xs font-sans-display font-semibold text-ink-soft inline-flex items-center gap-1.5 cursor-pointer transition-tactile disabled:opacity-50 shrink-0"
                   >
                     <Lock className="w-3.5 h-3.5" />
                     <span>{togglingBmUnlock ? t('cfg.saving') : t('bm.adminRelockBtn')}</span>
@@ -572,9 +572,9 @@ export function LearnerOverrideCard({
             )}
 
             {learnerDirty && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-white border border-[#113C36]/25 px-4 py-3 shadow-[0_2px_10px_rgba(17,60,54,0.06)]">
-                <div className="inline-flex items-center gap-2 text-xs font-sans-display font-semibold text-[#113C36]">
-                  <span className="w-2 h-2 rounded-full bg-[#F29A63] shrink-0" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-white border border-ink/25 px-4 py-3 shadow-[0_2px_10px_rgba(31,30,29,0.06)]">
+                <div className="inline-flex items-center gap-2 text-xs font-sans-display font-semibold text-ink">
+                  <span className="w-2 h-2 rounded-full bg-ink shrink-0" aria-hidden="true" />
                   <span>{t('settings.unsavedChanges')}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -585,7 +585,7 @@ export function LearnerOverrideCard({
                       setLearnerForm(savedLearnerForm);
                       setLearnerLocked(savedLearnerLocked);
                     }}
-                    className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+                    className="px-3.5 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
                   >
                     {t('settings.discardChanges')}
                   </button>
@@ -593,7 +593,7 @@ export function LearnerOverrideCard({
                     type="button"
                     disabled={savingLearner}
                     onClick={handleSaveLearnerOverride}
-                    className="px-4 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
+                    className="px-4 py-2 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,transform,translate,scale] duration-150 ease-out active:scale-[0.98] disabled:opacity-50"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{savingLearner ? t('cfg.saving') : t('admin.overrideSaveBtn')}</span>

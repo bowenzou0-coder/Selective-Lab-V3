@@ -76,24 +76,33 @@ Keep the tone conversational: plain verbs, sentence case, no filler, with tone m
 
 Always pair the design constitution above with Selective Lab's established studio identity when modifying or adding screens:
 
-- **Palette**:
-  - Outer oat shell: `#F3EFE8`
-  - Floating studio sheet: `#FFFFFF` (hairline border `#E5DFD5`, `18px` radius)
-  - Subtle warm surface: `#FAF8F5`
-  - Deep pine ink & primary CTA: `#113C36` (hover `#0B2B26`)
-  - Secondary ink: `#4A5955` | Quiet metadata: `#615E57` (warm charcoal-taupe; was `#78756E`, darkened to clear WCAG AA 4.5:1 on `#FFFFFF` 6.5, `#FAF8F5` 6.1, `#F3EFE8` 5.6, `#EAE4DA` 5.1; checked in `src/client/pack5Helpers.test.ts`)
-  - Hero accents: Warm Apricot `#F9CAA7`, Warm Stone `#ECE8E1` + Coral CTA `#F29A63`, Soft Eucalyptus `#E5F0EA`
+- **Palette** (warm white "tinted paper"; tokens in `src/client/styles/tokens.css`, mapped to Tailwind colours in `src/index.css`):
+  - Sidebar shell `#F3F2EE` (`bg-shell`), page canvas `#FAF9F7` (`bg-canvas`), cards and exam panes `#FFFFFF`; hover/stone `#ECEAE5`.
+  - Ink `#1F1E1D` (`text-ink`, primary CTA, selected, current; hover `#383633`), secondary `#5E5C57` (`text-ink-soft`), muted `#696761` (`text-ink-muted`, ≥4.5:1 on every surface; checked in `src/client/pack5Helpers.test.ts`).
+  - Hairline `#E8E6E1` (`border-line`), strong `#D9D6CF` (`border-line-strong`), control edge `#87847D` (≥3:1). Meter track `#ECEAE5` (`bg-track`), seen/answered grey `#B4B0A8` (`bg-seen`).
+- **Spectrum: one job per hue** (fill / dark text / pale background; text-on-pale pairs pass AA):
+  - Red `#D9453E` / `#AB332D` / `#FFEEEA`: incorrect, needs repair, destructive (`repair-*`).
+  - Orange `#ED8032` / `#9D4700` / `#FFEFE5`: Reading (`reading-*`).
+  - Yellow `#EFBC3A` / `#7D5600` / `#FBF3E1`: Maths (`maths-*`).
+  - Green `#3FA362` / `#217541` / `#E8F9EB`: correct, mastered, streak days (`mastered-*`).
+  - Blue `#4083DB` / `#2C63AA` / `#E9F5FF`: Thinking (`thinking-*`).
+  - Purple `#8D5DCA` / `#734BA5` / `#F6F0FF`: Writing (`writing-*`).
+  - Ink means primary/selected/current, grey means seen/practised, an ink outline means flagged. Section hues appear as an 8px dot, a tile tint or a meter segment (`src/client/sectionTheme.ts`), never as button fills, and never inside the exam room, where sections carry no colour. No gradients, no other hues.
 - **Typography** (`/public/fonts/*.woff2`, `button, input, select, textarea { font-family: inherit; }`):
-  - `AnthropicSerifDisplay`: wordmark, expressive hero figures, writing headline
-  - `AnthropicSerifText`: reading passages (`17px`, `1.74` leading, `max-w-[65ch]`)
-  - `AnthropicSansDisplay`: headings, card titles, primary buttons
-  - `AnthropicSansText`: body copy, options, labels
-  - `AnthropicMono`: exam countdown clock and Admin IDs/JSON only
+  - `AnthropicSerifDisplay` 400: page h1 (44/50, 32/38 on phones), big stat figures (40/44), score fraction (30/36), passage titles (30/38), wordmark.
+  - `AnthropicSerifText`: reading passages and essays (19/31 prose, `max-w-[65ch]`).
+  - `AnthropicSansDisplay`: h2 24/30, h3 20/26, question stems 500 20/30, buttons and labels.
+  - `AnthropicSansText`: body 16/24, controls 14/20, meta 13/18.
+  - `AnthropicMono`: exam countdown (tabular) and Admin IDs/JSON only.
+- **Shape and size**: radii 8 (small controls), 10–12 (buttons, options, inputs), 20 (cards). Every target is at least 44px (`h-11`); dense pills keep a 30px visual inside a 44px hit area. Answer options are at least 52px with a 28px letter disc; selection is an ink outline plus a filled ink disc that keeps the letter.
+- **Shell**: retractable sidebar 228px open / 68px rail (`--sidebar-open`, `--sidebar-rail`), toggled by the panel button or ⌘B / Ctrl+B and remembered in `localStorage` (`selective-lab:sidebar`); rail is the default below 1200px and shows tooltips. Content max 1240px with 16/32/40px gutters.
+- **Meters**: `ui/UsageMeter.tsx` is the one composition bar (storage-meter style, 2px gaps, legend with swatches). Order learner status as Needs repair, Mastered, Practised, then the Unseen track.
 - **Loading states**: layout-matched `Skeleton` blocks (`components/ui/Skeleton.tsx`, `.skeleton` in `tokens.css`, static under reduced motion) instead of bare "Loading..." text; paint cached data immediately when it exists.
 - **Motion & press feedback** (`tokens.css`): every `button`, `[role=button]`, `[role=tab]`, `summary` and `.press` scales to `0.98` on `:active` via the composited `scale` property (never on `:disabled` / `aria-disabled="true"`, never under `prefers-reduced-motion: reduce`; opt out with `data-press="off"` on full-width rows). List `scale` in arbitrary transitions (`transition-[background-color,scale]`). Easing tokens: `--ease-out` `cubic-bezier(0.23, 1, 0.32, 1)` for enters/feedback, `--ease-move` `cubic-bezier(0.22, 1, 0.36, 1)` for on-screen movement; UI motion stays 150–280ms.
 - **Selection pills**: tabs and connected toggles use a measured sliding pill (`ui/useSlidingIndicator.ts`, `.sliding-indicator`): `TabList`, `SegmentedControl` (Auto-calibrate / Manual counts, gender filter, writing review modes) and the Admin section tabs. No transition on first paint; static under reduced motion.
 - **Disclosures**: expand/collapse with `ui/Collapsible.tsx` (`.collapsible` grid-rows `0fr` ↔ `1fr` + opacity, closed content `inert`) and `DisclosureChevron`; triggers carry `aria-expanded` + `aria-controls`.
-- **Focus & dialogs**: keyboard-only `:focus-visible` ring (`--focus-ring` pine, 2px, 2px offset; text fields get a soft halo; `.on-dark` swaps to apricot `--focus-ring-on-dark`); mouse focus never paints a ring. Every modal traps Tab/Shift+Tab, closes on Escape and returns focus to its opener (`ConfirmDialog`, `Sheet`, or `useFocusTrap` from `ui/focusTrap.ts` for hand-rolled dialogs such as the onboarding tour and zoom views).
+- **Focus & dialogs**: keyboard-only `:focus-visible` ring (`--focus-ring` ink, 2px, 2px offset; text fields get a soft halo; `.on-dark` swaps to white `--focus-ring-on-dark`); mouse focus never paints a ring. Every modal traps Tab/Shift+Tab, closes on Escape and returns focus to its opener (`ConfirmDialog`, `Sheet`, or `useFocusTrap` from `ui/focusTrap.ts` for hand-rolled dialogs such as the onboarding tour and zoom views).
 - **Narrow screens** (390px / 768px): wide tables scroll inside `.scroll-x` wrappers (sticky first columns keep a solid row-matched surface and a hairline edge), never the page; split views stack below `lg`.
-- **Quiet Exam Room rule**: Drop the oat sidebar, hero cards, and illustrations during locked exam sessions.
+- **Quiet Exam Room rule**: Drop the sidebar, hero cards and illustrations during exam sessions. White 60px header (title, neutral save state, mono timer, question index, Flag, Navigator, Finish), a 6px read-only progress strip (track = unanswered, grey = answered, ink = current, ink outline = flagged), white stimulus pane beside a canvas answer pane, and a 64px footer with Previous left and Next/Finish right.
+- **Question Bank**: one pool summary card (total, status meter, Details), a toolbar (search, Filters, refresh, outlined Simulate) with section buttons (dot, name, count) below it, then a list/inspector split that only appears when its container is at least 760px wide. Rows show the prompt (two lines), section and format, and one status label; IDs, flags and paused state live in the inspector, whose preview hides the answer until "Show answer".
 - **Anti-slop discipline**: Sentence case labels, zero ALL-CAPS eyebrows, zero middle-dot (`·`) chains in student views, zero `→` arrows on button labels, and zero single-word italic headline tricks.

@@ -27,6 +27,8 @@ interface SessionHeaderBarProps {
   finishBtnLabel: string;
   /** Question navigator panel rendered under the rail when open. */
   navigator?: ReactNode;
+  /** Thin read-only progress overview rendered directly under the rail. */
+  progress?: ReactNode;
   /** Keyboard shortcut legend (`?`); omitted when shortcuts do not apply. */
   shortcutsOpen?: boolean;
   onShortcutsOpenChange?: (open: boolean) => void;
@@ -57,6 +59,7 @@ export function SessionHeaderBar({
   submitting,
   finishBtnLabel,
   navigator,
+  progress,
   shortcutsOpen = false,
   onShortcutsOpenChange,
   onExit,
@@ -86,29 +89,30 @@ export function SessionHeaderBar({
   }, []);
 
   return (
-    <header ref={headerRef} data-tour="exam-header" className="sticky top-0 z-30 border-b border-[#E5DFD5] bg-[#F3EFE8]">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 min-h-[48px] py-1.5 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-2.5">
-        {/* Left: Plain title + soft emerald Saved pill */}
-        <div className="flex items-center gap-2.5 min-w-0">
+    <header ref={headerRef} data-tour="exam-header" className="shrink-0 sticky top-0 z-30 border-b border-line bg-white">
+      <div className="mx-auto px-4 sm:px-5 min-h-[60px] py-2 grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2">
+        {/* Left: exit, plain title, section and a neutral save state */}
+        <div className="flex items-center gap-2 min-w-0">
           {!isLockedStudentSession && (
             <button
               type="button"
               onClick={onExit}
               aria-label={isAdminRun ? t('session.backToBank') : t('session.exitAria')}
-              className="inline-flex items-center gap-1.5 p-1.5 rounded-[8px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-[#4A5955] hover:text-[#113C36] cursor-pointer shrink-0 transition-tactile"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 px-3 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-ink-soft hover:text-ink cursor-pointer shrink-0 transition-tactile"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              {isAdminRun && <span className="hidden sm:inline pr-1 text-xs font-sans-display font-semibold">{t('session.backToBank')}</span>}
+              <ArrowLeft className="w-4 h-4" />
+              {isAdminRun && <span className="hidden sm:inline text-[13px] font-sans-display font-semibold">{t('session.backToBank')}</span>}
             </button>
           )}
 
-          <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-            <span className="font-sans-display font-semibold text-sm text-[#113C36] truncate">
+          <div className="flex min-w-0 flex-col justify-center">
+            <span className="font-sans-display font-semibold text-[15px] leading-5 text-ink truncate">
               {title}
             </span>
+            <div className="flex min-w-0 items-center gap-x-2.5 gap-y-0.5 flex-wrap text-[13px] leading-[18px] text-ink-muted">
 
             {sectionBadge && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#E5F0EA] border border-[#C5DDD1] text-[#113C36] text-[11px] font-sans-display font-semibold whitespace-nowrap">
+              <span className="whitespace-nowrap">
                 {t('session.sectionOfTotal', {
                   current: sectionBadge.current,
                   total: sectionBadge.total,
@@ -119,68 +123,68 @@ export function SessionHeaderBar({
 
             {isAdminRun && (
               <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${
-                  isSandbox ? 'bg-[#E9E4F5] text-[#4B3B7A]' : 'bg-[#FDF0E2] text-[#A35116]'
-                }`}
+                className="inline-flex items-center px-2 rounded-full border border-line-strong text-[12px] font-medium text-ink whitespace-nowrap"
               >
                 {isSandbox ? t('session.sandboxBadge') : t('session.liveRunBadge')}
               </span>
             )}
 
             {saveStatus === 'saving' && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/80 border border-[#E5DFD5] text-[11px] font-medium text-[#4A5955] whitespace-nowrap">
+              <span role="status" className="inline-flex items-center gap-1 whitespace-nowrap">
+                <RefreshCw className="w-3 h-3 shrink-0 animate-spin motion-reduce:animate-none" />
                 {t('session.saving')}
               </span>
             )}
             {saveStatus === 'saved' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E5F3EC] text-[#1D6346] text-[11px] font-medium whitespace-nowrap">
-                <CloudCheck className="w-3 h-3 shrink-0" />
+              <span role="status" className="inline-flex items-center gap-1 whitespace-nowrap">
+                <CloudCheck className="w-3.5 h-3.5 shrink-0" />
                 <span>{t('session.saved')}</span>
               </span>
             )}
             {saveStatus === 'unsent' && (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FDF0E2] text-[#A35116] text-[11px] font-medium whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 text-ink whitespace-nowrap">
                 <span>{t('session.unsentDraft')}</span>
                 <button
                   type="button"
                   onClick={onSaveNow}
-                  className="underline hover:text-[#113C36] cursor-pointer"
+                  className="font-semibold underline underline-offset-2 hover:text-ink-hover cursor-pointer"
                 >
                   {t('session.saveNow')}
                 </button>
               </span>
             )}
             {saveStatus === 'failed' && (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FDECEB] text-[#B42318] text-[11px] font-medium whitespace-nowrap">
+              <span role="alert" className="inline-flex items-center gap-1.5 text-repair-text font-medium whitespace-nowrap">
                 <CloudOff className="w-3 h-3 shrink-0" />
                 <span>{t('session.saveFailed')}</span>
                 <button
                   type="button"
                   onClick={onSaveNow}
-                  className="inline-flex items-center gap-1 underline hover:text-[#113C36] cursor-pointer"
+                  className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 cursor-pointer"
                 >
-                  <RefreshCw className="w-2.5 h-2.5 shrink-0" />
+                  <RefreshCw className="w-3 h-3 shrink-0" />
                   {t('session.retry')}
                 </button>
               </span>
             )}
             {saveStatus === 'conflict' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FDF0E2] text-[#A35116] text-[11px] font-semibold whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-ink font-semibold whitespace-nowrap">
                 <AlertTriangle className="w-3 h-3 shrink-0" />
                 <span>{t('session.conflictChip')}</span>
               </span>
             )}
+            </div>
           </div>
         </div>
 
-        {/* Center: Prominent AnthropicMono Countdown Clock (click to hide) */}
-        <div data-tour="exam-timer" className="flex items-center justify-center">
+        {/* Center: mono countdown (click to hide) */}
+        <div data-tour="exam-timer" className="flex items-center justify-end lg:justify-center">
           <ExamTimer clock={clock} hidden={timerHidden} onToggleHidden={onToggleTimerHidden} />
         </div>
 
         {/* Right: Question X of Y, Flag, Navigator, Language, Finish test */}
-        <div className="flex items-center justify-start md:justify-end gap-2 flex-wrap">
-          <div className="text-xs font-medium text-[#4A5955] tabular-nums whitespace-nowrap mr-1">
+        <div className="col-span-2 lg:col-span-1 flex items-center justify-end gap-2 flex-wrap lg:flex-nowrap">
+          <div className="mr-auto lg:mr-1 text-[14px] font-medium text-ink-soft tabular-nums whitespace-nowrap">
             {t('session.qOfTotal', { current: questionNumber, total: questionCount })}
           </div>
 
@@ -189,15 +193,16 @@ export function SessionHeaderBar({
             data-tour="exam-flag"
             onClick={onToggleFlag}
             aria-pressed={isFlagged}
+            aria-label={isFlagged ? t('session.flagged') : t('session.flag')}
             aria-keyshortcuts="F"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-sans-display font-medium cursor-pointer whitespace-nowrap transition-tactile ${
+            className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 px-3 rounded-[10px] border text-[14px] font-sans-display font-medium cursor-pointer whitespace-nowrap transition-tactile ${
               isFlagged
-                ? 'border-[#A35116]/50 bg-[#FDF0E2] text-[#A35116]'
-                : 'border-[#E5DFD5] bg-white text-[#4A5955] hover:text-[#113C36] hover:border-[#CFC6B9]'
+                ? 'border-ink bg-white text-ink shadow-[inset_0_0_0_1px_var(--text-primary)]'
+                : 'border-line-strong bg-white text-ink-soft hover:text-ink hover:bg-canvas'
             }`}
           >
-            <Flag className="w-3.5 h-3.5" />
-            <span>{isFlagged ? t('session.flagged') : t('session.flag')}</span>
+            <Flag className="w-4 h-4" fill={isFlagged ? 'currentColor' : 'none'} />
+            <span className="hidden sm:inline">{isFlagged ? t('session.flagged') : t('session.flag')}</span>
           </button>
 
           <button
@@ -207,16 +212,17 @@ export function SessionHeaderBar({
             aria-expanded={navOpen}
             aria-controls={SESSION_NAVIGATOR_ID}
             aria-keyshortcuts="N"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-sans-display font-medium cursor-pointer whitespace-nowrap transition-tactile ${
+            aria-label={t('session.navigator')}
+            className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 px-3 rounded-[10px] border text-[14px] font-sans-display font-medium cursor-pointer whitespace-nowrap transition-tactile ${
               navOpen
-                ? 'border-[#113C36] bg-[#E5F0EA] text-[#113C36]'
-                : 'border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-[#113C36]'
+                ? 'border-ink bg-canvas text-ink'
+                : 'border-line-strong bg-white hover:bg-canvas text-ink'
             }`}
           >
-            <Grid className="w-3.5 h-3.5" />
-            <span>{t('session.navigator')}</span>
+            <Grid className="w-4 h-4" />
+            <span className="hidden lg:inline">{t('session.navigator')}</span>
             <ChevronDown
-              className={`w-3.5 h-3.5 opacity-70 transition-transform ${
+              className={`w-4 h-4 opacity-70 transition-transform ${
                 navOpen ? 'rotate-180' : ''
               }`}
             />
@@ -229,36 +235,42 @@ export function SessionHeaderBar({
               aria-pressed={inspectorOpen}
               aria-keyshortcuts="I"
               title={t('session.inspectorToggleAria')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-sans-display font-medium cursor-pointer whitespace-nowrap transition-tactile ${
+              className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 px-3 rounded-[10px] border text-[14px] font-sans-display font-medium cursor-pointer whitespace-nowrap transition-tactile ${
                 inspectorOpen
-                  ? 'border-[#113C36] bg-[#E5F0EA] text-[#113C36]'
-                  : 'border-[#CFC6B9] bg-white text-[#113C36]'
+                  ? 'border-ink bg-canvas text-ink'
+                  : 'border-line-strong bg-white text-ink hover:bg-canvas'
               }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5" />
+              <ShieldAlert className="w-4 h-4" />
               <span>{t('session.inspector')}</span>
               <kbd className="hidden sm:inline rounded border border-current/30 px-1 font-mono-code text-[10px] leading-4 opacity-70">I</kbd>
             </button>
           )}
 
+          {/* Keyboard shortcuts and language stay off phones so the rail keeps to one action row. */}
           {onShortcutsOpenChange && (
-            <ShortcutHelpPopover open={shortcutsOpen} onOpenChange={onShortcutsOpenChange} />
+            <span className="hidden sm:inline-flex">
+              <ShortcutHelpPopover open={shortcutsOpen} onOpenChange={onShortcutsOpenChange} />
+            </span>
           )}
 
-          <LanguageToggle compact />
+          <span className="hidden sm:inline-flex">
+            <LanguageToggle compact />
+          </span>
 
           <button
             type="button"
             data-tour="exam-finish"
             disabled={submitting}
             onClick={onFinish}
-            className="px-3.5 py-1.5 rounded-[8px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 transition-tactile"
+            className="inline-flex h-11 items-center px-4 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-[14px] font-sans-display font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 transition-tactile"
           >
             {finishBtnLabel}
           </button>
         </div>
       </div>
 
+      {progress}
       {navigator}
     </header>
   );

@@ -201,20 +201,20 @@ export function BatchImporterPanel({
   return (
     <div className="space-y-6">
       {/* Scalable Batch Directory (handles 100+ batches cleanly) */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-5 space-y-4">
+      <section className="rounded-[16px] bg-white border border-line p-5 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-sans-display font-semibold text-[17px] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[17px] text-ink">
               {t('batch.dirTitle', { count: batches.length })}
             </h2>
-            <p className="text-xs text-[#4A5955] mt-0.5">
+            <p className="text-xs text-ink-soft mt-0.5">
               {t('batch.dirDesc')}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 max-w-full">
             <div className="relative min-w-0">
-              <Search className="w-3.5 h-3.5 text-[#615E57] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 aria-label={t('batch.searchPlaceholder')}
@@ -224,7 +224,7 @@ export function BatchImporterPanel({
                   setPage(1);
                 }}
                 placeholder={t('batch.searchPlaceholder')}
-                className="pl-8 pr-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-[#FAF8F5] text-xs text-[#113C36] w-56 max-w-full focus:bg-white focus:outline-none focus:border-[#113C36]"
+                className="min-h-11 pl-8 pr-3 py-1.5 rounded-[10px] border border-line-strong bg-canvas text-xs text-ink w-56 max-w-full focus:bg-white focus:outline-none focus:border-ink"
               />
             </div>
 
@@ -244,24 +244,27 @@ export function BatchImporterPanel({
                     setBatchFilter(val);
                     setPage(1);
                   }}
-                  className={`px-2.5 py-1 rounded-full font-medium cursor-pointer whitespace-nowrap transition-tactile ${
-                    batchFilter === val
-                      ? 'bg-[#113C36] text-white'
-                      : 'bg-[#F3EFE8] text-[#4A5955] hover:bg-[#E8E2D7]'
-                  }`}
+                  aria-pressed={batchFilter === val}
+                  className="group inline-flex min-h-11 min-w-11 items-center justify-center rounded-full cursor-pointer transition-tactile"
                 >
-                  {label}
+                  <span className={`inline-flex min-h-[30px] items-center justify-center rounded-full px-2.5 font-medium whitespace-nowrap ${
+                    batchFilter === val
+                      ? 'bg-ink text-white'
+                      : 'bg-shell text-ink-soft group-hover:bg-line'
+                  }`}>
+                    {label}
+                  </span>
                 </button>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="border-t border-b border-[#E5DFD5] divide-y divide-[#E5DFD5]">
+        <div className="border-t border-b border-line divide-y divide-line">
           {loadingBatches ? (
-            <div className="py-8 text-center text-xs text-[#615E57]">{t('batch.loading')}</div>
+            <div className="py-8 text-center text-xs text-ink-muted">{t('batch.loading')}</div>
           ) : pagedBatches.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#615E57]">
+            <div className="py-8 text-center text-xs text-ink-muted">
               {t('batch.empty')}
             </div>
           ) : (
@@ -277,34 +280,34 @@ export function BatchImporterPanel({
                 >
                   <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <span className="font-sans-display font-semibold text-sm text-[#113C36] break-words">
+                      <span className="font-sans-display font-semibold text-sm text-ink break-words">
                         {batch.batchLabel}
                       </span>
-                      <span className="font-mono-code text-[11px] text-[#615E57] break-all">
+                      <span className="font-mono-code text-[11px] text-ink-muted break-all">
                         {batch.batchId}
                       </span>
-                      <span className="text-[11px] text-[#615E57] tabular-nums whitespace-nowrap">
+                      <span className="text-[11px] text-ink-muted tabular-nums whitespace-nowrap">
                         {formatDate(batch.createdAtIso)}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#4A5955] tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft tabular-nums">
                       <span>{t('batch.totalCount', { count: batch.total })}</span>
-                      <span className="text-[#113C36] font-medium">{t('batch.inPoolCount', { count: batch.live })}</span>
+                      <span className="text-ink font-medium">{t('batch.inPoolCount', { count: batch.live })}</span>
                       <span>{t('batch.unseenCount', { count: batch.unseen })}</span>
-                      <span className="text-[#1F7A4C]">{t('batch.doneCount', { count: batch.done })}</span>
-                      {batch.paused > 0 && <span className="text-[#A35116]">{t('batch.pausedCount', { count: batch.paused })}</span>}
-                      {batch.archived > 0 && <span className="text-[#615E57]">{t('batch.archivedCount', { count: batch.archived })}</span>}
+                      <span className="text-mastered-text">{t('batch.doneCount', { count: batch.done })}</span>
+                      {batch.paused > 0 && <span className="text-ink">{t('batch.pausedCount', { count: batch.paused })}</span>}
+                      {batch.archived > 0 && <span className="text-ink-muted">{t('batch.archivedCount', { count: batch.archived })}</span>}
                     </div>
 
-                    <div className="h-1.5 w-full max-w-md rounded-full bg-[#F3EFE8] overflow-hidden flex">
+                    <div className="h-1.5 w-full max-w-md rounded-full bg-shell overflow-hidden flex">
                       <div
-                        className="bg-[#1F7A4C] h-full"
+                        className="bg-mastered-text h-full"
                         style={{ width: `${donePct}%` }}
                         title={`${donePct}% mastered`}
                       />
                       <div
-                        className="bg-[#113C36]/30 h-full"
+                        className="bg-ink/30 h-full"
                         style={{ width: `${unseenPct}%` }}
                         title={`${unseenPct}% unseen`}
                       />
@@ -315,7 +318,7 @@ export function BatchImporterPanel({
                     <button
                       type="button"
                       onClick={() => onOpenBatchInBank(batch.batchId)}
-                      className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="min-h-11 px-3 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <FolderOpen className="w-3.5 h-3.5" />
                       <span>{t('batch.openInBank')}</span>
@@ -324,7 +327,7 @@ export function BatchImporterPanel({
                       type="button"
                       disabled={isBusy || batch.live === 0}
                       onClick={() => handlePracticeBatch(batch)}
-                      className="px-3 py-1.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-40"
+                      className="min-h-11 px-3 py-1.5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-40"
                     >
                       <Play className="w-3 h-3 fill-current" />
                       <span>{t('batch.practice')}</span>
@@ -334,7 +337,7 @@ export function BatchImporterPanel({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleBulkBatchStatus(batch, 'active')}
-                        className="px-2.5 py-1.5 rounded-[10px] border border-[#C5DDD1] bg-[#E5F0EA] text-[#113C36] text-xs font-sans-display font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-40"
+                        className="min-h-11 px-2.5 py-1.5 rounded-[10px] border border-line bg-select text-ink text-xs font-sans-display font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-40"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>{t('batch.activateAll')}</span>
@@ -345,7 +348,7 @@ export function BatchImporterPanel({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleBulkBatchStatus(batch, 'retired')}
-                        className="px-2.5 py-1.5 rounded-[10px] border border-[#E5DFD5] bg-[#FAF8F5] text-[#615E57] hover:text-[#113C36] text-xs font-sans-display font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-40"
+                        className="min-h-11 px-2.5 py-1.5 rounded-[10px] border border-line bg-canvas text-ink-muted hover:text-ink text-xs font-sans-display font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-40"
                       >
                         <Archive className="w-3.5 h-3.5" />
                         <span>{t('batch.archiveAll')}</span>
@@ -359,7 +362,7 @@ export function BatchImporterPanel({
         </div>
 
         {totalPages > 1 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#615E57]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
             <span className="tabular-nums">
               {t('batch.showingRange', {
                 start: (page - 1) * PAGE_SIZE + 1,
@@ -372,7 +375,7 @@ export function BatchImporterPanel({
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded-[8px] border border-[#CFC6B9] bg-white text-[#4A5955] disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-11 px-2.5 py-1 rounded-[8px] border border-line-strong bg-white text-ink-soft disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
                 <span>{t('session.previous')}</span>
@@ -384,7 +387,7 @@ export function BatchImporterPanel({
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2.5 py-1 rounded-[8px] border border-[#CFC6B9] bg-white text-[#4A5955] disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-11 px-2.5 py-1 rounded-[8px] border border-line-strong bg-white text-ink-soft disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>{t('session.next')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -395,33 +398,33 @@ export function BatchImporterPanel({
       </section>
 
       {/* JSON Manifest Importer */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-5 space-y-4">
+      <section className="rounded-[16px] bg-white border border-line p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-sans-display font-semibold text-[16px] text-[#113C36]">
+            <h3 className="font-sans-display font-semibold text-[16px] text-ink">
               {t('batch.importTitle')}
             </h3>
-            <p className="text-xs text-[#4A5955] mt-0.5">
+            <p className="text-xs text-ink-soft mt-0.5">
               {t('batch.importDesc')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <label className="relative has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink min-h-11 px-3 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
               <Upload className="w-3.5 h-3.5" />
               <span>{t('batch.uploadJson')}</span>
-              <input type="file" accept=".json,application/json" className="hidden" onChange={handleFileUpload} />
+              <input type="file" accept=".json,application/json" className="absolute inset-0 h-full min-h-11 w-full cursor-pointer opacity-0" onChange={handleFileUpload} />
             </label>
             <button
               type="button"
               onClick={handleLoadStarter}
-              className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] cursor-pointer whitespace-nowrap"
+              className="min-h-11 px-3 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft cursor-pointer whitespace-nowrap"
             >
               {t('batch.loadExample')}
             </button>
             <button
               type="button"
               onClick={handleCopySchema}
-              className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#4A5955] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="min-h-11 px-3 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink-soft inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>{t('batch.copySchema')}</span>
@@ -429,7 +432,7 @@ export function BatchImporterPanel({
             <a
               href="/docs/selective-lab-question-skill.md"
               download="SKILL.md"
-              className="px-3 py-1.5 rounded-[10px] border border-[#C5DDD1] bg-[#E5F0EA] hover:bg-[#113C36] hover:text-white text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="min-h-11 px-3 py-1.5 rounded-[10px] border border-line bg-select hover:bg-ink hover:text-white text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{t('batch.downloadSkill')}</span>
@@ -446,7 +449,7 @@ export function BatchImporterPanel({
             setDryRunReport(null);
           }}
           placeholder='{"batchLabel": "2026-11-22_b01", "stimuli": [], "questions": [...]}'
-          className="w-full p-3.5 rounded-[12px] border border-[#CFC6B9] bg-[#FAF8F5] font-mono-code text-xs text-[#113C36] focus:bg-white focus:outline-none focus:border-[#113C36]"
+          className="w-full p-3.5 rounded-[12px] border border-line-strong bg-canvas font-mono-code text-xs text-ink focus:bg-white focus:outline-none focus:border-ink"
         />
 
         <div className="flex flex-wrap items-center justify-end gap-2.5">
@@ -454,7 +457,7 @@ export function BatchImporterPanel({
             type="button"
             disabled={!manifestText.trim() || validating}
             onClick={handleDryRun}
-            className="px-4 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] cursor-pointer disabled:opacity-40"
+            className="min-h-11 px-4 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink cursor-pointer disabled:opacity-40"
           >
             {validating ? t('batch.validating') : t('batch.dryRun')}
           </button>
@@ -462,7 +465,7 @@ export function BatchImporterPanel({
             type="button"
             disabled={!manifestText.trim() || committing || (dryRunReport !== null && !dryRunReport.valid)}
             onClick={handleCommit}
-            className="px-5 py-2 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold cursor-pointer disabled:opacity-40"
+            className="min-h-11 px-5 py-2 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold cursor-pointer disabled:opacity-40"
           >
             {committing ? t('batch.importing') : t('batch.commitImport')}
           </button>
@@ -472,8 +475,8 @@ export function BatchImporterPanel({
           <div
             className={`p-4 rounded-[12px] border text-xs space-y-2 ${
               dryRunReport.valid
-                ? 'bg-[#E5F0EA] border-[#C5DDD1] text-[#113C36]'
-                : 'bg-[#FDECEB] border-[#B83A28]/25 text-[#B83A28]'
+                ? 'bg-select border-line text-ink'
+                : 'bg-repair-bg border-repair-text/25 text-repair-text'
             }`}
           >
             <div className="font-sans-display font-semibold break-words">
@@ -495,7 +498,7 @@ export function BatchImporterPanel({
               </ul>
             )}
             {dryRunReport.warnings.length > 0 && (
-              <ul className="list-disc pl-4 space-y-1 text-[#A35116]">
+              <ul className="list-disc pl-4 space-y-1 text-ink">
                 {dryRunReport.warnings.slice(0, 6).map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}

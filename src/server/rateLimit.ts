@@ -3,6 +3,12 @@ import type { Response } from 'express';
 export const AI_RATE_LIMIT_MAX_REQUESTS = 5;
 export const AI_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 
+/** Similar-question practice budget per learner, one under the free-tier 5 RPM / 25 RPD limits. */
+export const PRACTICE_GEN_PER_MINUTE_LIMIT = 4;
+export const PRACTICE_GEN_PER_MINUTE_WINDOW_MS = 60 * 1000;
+export const PRACTICE_GEN_PER_DAY_LIMIT = 24;
+export const PRACTICE_GEN_PER_DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 export interface RateLimitResult {
   allowed: boolean;
   limit: number;
@@ -82,6 +88,33 @@ export class SlidingWindowRateLimiter {
     };
   }
 
+  /** Inspect current bucket status without consuming a slot. */
+  peek(key: string): RateLimitResult {
+    const nowMs = this.now();
+    const cutoff = nowMs - this.windowMs;
+    const existing = this.buckets.get(key);
+    const active = existing ? existing.filter((ts) => ts > cutoff) : [];
+    if (active.length >= this.maxRequests) {
+      const resetAtMs = active[0] + this.windowMs;
+      const retryAfterSeconds = Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000));
+      return {
+        allowed: false,
+        limit: this.maxRequests,
+        remaining: 0,
+        retryAfterSeconds,
+        resetAtMs,
+      };
+    }
+    const resetAtMs = active.length > 0 ? active[0] + this.windowMs : nowMs + this.windowMs;
+    return {
+      allowed: true,
+      limit: this.maxRequests,
+      remaining: Math.max(0, this.maxRequests - active.length),
+      retryAfterSeconds: 0,
+      resetAtMs,
+    };
+  }
+
   /** Remove all expired timestamps and empty buckets. Returns number of remaining active buckets. */
   prune(nowMs = this.now()): number {
     const cutoff = nowMs - this.windowMs;
@@ -150,4 +183,60 @@ export function enforceAiRateLimit(
     windowSeconds: Math.round(limiter.windowMs / 1000),
   });
   return false;
+}
+
+/**
+ * Per-minute and per-day guard for similar-question practice.
+ * Checks both windows before consuming so a blocked request never wastes the other bucket.
+ * When `deferConsume` is true, returns a `commit()` callback so callers only burn a slot on success.
+ */
+export function enforcePracticeGenRateLimit(
+  minuteLimiter: SlidingWindowRateLimiter,
+  dayLimiter: SlidingWindowRateLimiter,
+  studentId: string,
+  res: Response,
+  options: { deferConsume?: boolean } = {}
+): { allowed: true; remainingToday: number; commit: () => number } | { allowed: false } {
+  const bucketKey = `practice_variants:${studentId}`;
+  const minuteCheck = minuteLimiter.peek(bucketKey);
+  if (!minuteCheck.allowed) {
+    res.setHeader('Retry-After', String(minuteCheck.retryAfterSeconds));
+    res.status(429).json({
+      error: `Practice generator rate limit reached (max ${minuteCheck.limit}/min to stay within free API limits). Please wait ${minuteCheck.retryAfterSeconds}s and try again.`,
+      retryAfterSeconds: minuteCheck.retryAfterSeconds,
+      limit: minuteCheck.limit,
+      windowSeconds: Math.round(minuteLimiter.windowMs / 1000),
+      scope: 'minute',
+    });
+    return { allowed: false };
+  }
+
+  const dayCheck = dayLimiter.peek(bucketKey);
+  if (!dayCheck.allowed) {
+    const hours = Math.max(1, Math.ceil(dayCheck.retryAfterSeconds / 3600));
+    res.setHeader('Retry-After', String(dayCheck.retryAfterSeconds));
+    res.status(429).json({
+      error: `Daily practice generation limit reached (${dayCheck.limit} sets/day to stay within free API limits). Try again in ~${hours}h.`,
+      retryAfterSeconds: dayCheck.retryAfterSeconds,
+      limit: dayCheck.limit,
+      windowSeconds: Math.round(dayLimiter.windowMs / 1000),
+      scope: 'day',
+    });
+    return { allowed: false };
+  }
+
+  let committed = false;
+  const commit = (): number => {
+    if (committed) return dayLimiter.peek(bucketKey).remaining;
+    committed = true;
+    minuteLimiter.consume(bucketKey);
+    return dayLimiter.consume(bucketKey).remaining;
+  };
+
+  if (options.deferConsume) {
+    return { allowed: true, remainingToday: Math.max(0, dayCheck.remaining - 1), commit };
+  }
+
+  const remainingToday = commit();
+  return { allowed: true, remainingToday, commit };
 }

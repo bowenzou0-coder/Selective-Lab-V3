@@ -40,22 +40,22 @@ export function SubmitConfirmDialog({
       confirmLabel={submitting ? t('session.submitting') : confirmLabelOverride || t('session.confirmAndSubmit')}
       widthClassName="max-w-[28rem]"
     >
-      <dl className="grid grid-cols-3 gap-2.5 rounded-[12px] border border-[#E5DFD5] bg-[#FAF8F5] p-3.5 text-center text-xs tabular-nums">
+      <dl className="grid grid-cols-3 divide-x divide-line rounded-[12px] border border-line bg-canvas py-3.5 text-center text-[13px] tabular-nums">
         <div>
-          <dt className="text-[#615E57]">{t('session.answered')}</dt>
-          <dd className="mt-1 font-serif-display text-xl font-extrabold text-[#1D6346]">
+          <dt className="text-ink-muted">{t('session.answered')}</dt>
+          <dd className="mt-1 font-serif-display text-[26px] leading-8 font-normal text-ink">
             {answeredSlots}/{totalSlots}
           </dd>
         </div>
         <div>
-          <dt className="text-[#615E57]">{t('session.unanswered')}</dt>
-          <dd className="mt-1 font-serif-display text-xl font-extrabold text-[#113C36]">
+          <dt className="text-ink-muted">{t('session.unanswered')}</dt>
+          <dd className="mt-1 font-serif-display text-[26px] leading-8 font-normal text-ink">
             {Math.max(0, totalSlots - answeredSlots)}
           </dd>
         </div>
         <div>
-          <dt className="text-[#615E57]">{t('session.flagged')}</dt>
-          <dd className="mt-1 font-serif-display text-xl font-extrabold text-[#A35116]">{flaggedCount}</dd>
+          <dt className="text-ink-muted">{t('session.flagged')}</dt>
+          <dd className="mt-1 font-serif-display text-[26px] leading-8 font-normal text-ink">{flaggedCount}</dd>
         </div>
       </dl>
     </ConfirmDialog>

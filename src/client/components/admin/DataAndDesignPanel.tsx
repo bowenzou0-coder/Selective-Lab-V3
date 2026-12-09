@@ -155,23 +155,23 @@ export function DataAndDesignPanel({
 
   return (
     <div className="space-y-6">
-      <p className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-2.5 text-xs text-[#4A5955]">
+      <p className="rounded-[12px] bg-canvas border border-line px-4 py-2.5 text-xs text-ink-soft">
         {t('admin.dataScopeHint')}
       </p>
 
       {/* 1. Data Controls — Reset Study Progress to Zero */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-5">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 min-w-0">
-            <h2 className="font-sans-display font-semibold text-[18px] text-[#113C36]">
+            <h2 className="font-sans-display font-semibold text-[18px] text-ink">
               {learnerName ? t('data.titleForLearner', { name: learnerName }) : t('data.title')}
             </h2>
-            <p className="text-xs text-[#4A5955] max-w-2xl leading-relaxed">
+            <p className="text-xs text-ink-soft max-w-2xl leading-relaxed">
               {t('data.desc')}
             </p>
           </div>
           {counts && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E5F0EA] text-[#113C36] text-xs font-medium tabular-nums whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-select text-ink text-xs font-medium tabular-nums whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>{t('data.bankPreserved', { count: counts.bankQuestionsCount })}</span>
             </span>
@@ -179,32 +179,32 @@ export function DataAndDesignPanel({
         </div>
 
         {monitoredStudentId === null ? (
-          <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3 text-xs text-[#4A5955] leading-relaxed">
+          <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 text-xs text-ink-soft leading-relaxed">
             {t('data.catalogEmptyCallout')}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3 min-w-0">
-              <div className="text-xs text-[#615E57]">{t('data.testSessions')}</div>
-              <div className="mt-0.5 font-serif-display font-extrabold text-[26px] text-[#113C36] tabular-nums">
+            <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 min-w-0">
+              <div className="text-xs text-ink-muted">{t('data.testSessions')}</div>
+              <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
                 {loadingCounts ? '—' : counts?.sessionsCount ?? 0}
               </div>
             </div>
-            <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3 min-w-0">
-              <div className="text-xs text-[#615E57]">{t('data.questionAttempts')}</div>
-              <div className="mt-0.5 font-serif-display font-extrabold text-[26px] text-[#113C36] tabular-nums">
+            <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 min-w-0">
+              <div className="text-xs text-ink-muted">{t('data.questionAttempts')}</div>
+              <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
                 {loadingCounts ? '—' : counts?.attemptsCount ?? 0}
               </div>
             </div>
-            <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3 min-w-0">
-              <div className="text-xs text-[#615E57]">{t('data.masteryRecords')}</div>
-              <div className="mt-0.5 font-serif-display font-extrabold text-[26px] text-[#113C36] tabular-nums">
+            <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 min-w-0">
+              <div className="text-xs text-ink-muted">{t('data.masteryRecords')}</div>
+              <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
                 {loadingCounts ? '—' : counts?.evidenceCount ?? 0}
               </div>
             </div>
-            <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] px-4 py-3 min-w-0">
-              <div className="text-xs text-[#615E57]">{t('data.writingSubmissions')}</div>
-              <div className="mt-0.5 font-serif-display font-extrabold text-[26px] text-[#113C36] tabular-nums">
+            <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 min-w-0">
+              <div className="text-xs text-ink-muted">{t('data.writingSubmissions')}</div>
+              <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
                 {loadingCounts ? '—' : counts?.writingCount ?? 0}
               </div>
             </div>
@@ -226,7 +226,7 @@ export function DataAndDesignPanel({
                     'selective-lab-progress.csv'
                   );
                 }}
-                className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:pointer-events-none transition-tactile"
+                className="px-3.5 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:pointer-events-none transition-tactile"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{t('data.exportProgressCsv')}</span>
@@ -243,7 +243,7 @@ export function DataAndDesignPanel({
                     'selective-lab-progress.json'
                   );
                 }}
-                className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:pointer-events-none transition-tactile"
+                className="px-3.5 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:pointer-events-none transition-tactile"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{t('data.exportProgressJson')}</span>
@@ -251,7 +251,7 @@ export function DataAndDesignPanel({
               <button
                 type="button"
                 onClick={() => api.downloadFile('/api/admin/export/full', 'selective-lab-backup.json')}
-                className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer transition-tactile"
+                className="px-3.5 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-tactile"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{t('data.exportBackup')}</span>
@@ -260,11 +260,11 @@ export function DataAndDesignPanel({
 
             <div className="space-y-1.5">
               {learnerName ? (
-                <p className="text-xs text-[#4A5955]">
+                <p className="text-xs text-ink-soft">
                   {t('data.scopedToLearner', { name: learnerName })}
                 </p>
               ) : monitoredStudentId === null ? (
-                <p className="text-xs text-[#615E57]">
+                <p className="text-xs text-ink-muted">
                   {t('data.selectLearnerToReset')}
                 </p>
               ) : null}
@@ -272,7 +272,7 @@ export function DataAndDesignPanel({
                 type="button"
                 disabled={monitoredStudentId === null}
                 onClick={() => setConfirmOpen(true)}
-                className="px-4 py-2 rounded-[10px] border border-[#B83A28]/35 bg-[#FDECEB] hover:bg-[#B83A28] hover:text-white text-[#B83A28] text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-tactile cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                className="px-4 py-2 rounded-[10px] border border-repair-text/35 bg-repair-bg hover:bg-repair-text hover:text-white text-repair-text text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-tactile cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{learnerName ? t('data.resetForLearner', { name: learnerName }) : t('data.resetProgressBtn')}</span>
@@ -280,8 +280,8 @@ export function DataAndDesignPanel({
             </div>
           </div>
         ) : (
-          <div className="rounded-[14px] bg-[#FDECEB] border border-[#B83A28]/30 p-4 space-y-3">
-            <div className="flex items-start gap-2.5 text-xs text-[#B83A28]">
+          <div className="rounded-[14px] bg-repair-bg border border-repair-text/30 p-4 space-y-3">
+            <div className="flex items-start gap-2.5 text-xs text-repair-text">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <div className="font-sans-display font-semibold">
@@ -308,13 +308,13 @@ export function DataAndDesignPanel({
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}
                 placeholder={t('data.resetPlaceholder')}
-                className="px-3 py-2 rounded-[10px] border border-[#B83A28]/40 bg-white text-xs font-mono-code text-[#113C36] w-44 focus:outline-none"
+                className="px-3 py-2 rounded-[10px] border border-repair-text/40 bg-white text-xs font-mono-code text-ink w-44 focus:outline-none"
               />
               <button
                 type="button"
                 disabled={resetting || confirmText.trim().toUpperCase() !== 'RESET'}
                 onClick={handleConfirmReset}
-                className="px-4 py-2 rounded-[10px] bg-[#B83A28] hover:bg-[#962D1E] text-white text-xs font-sans-display font-semibold cursor-pointer disabled:opacity-40"
+                className="px-4 py-2 rounded-[10px] bg-repair-text hover:bg-[#8F2A25] text-white text-xs font-sans-display font-semibold cursor-pointer disabled:opacity-40"
               >
                 {resetting ? t('data.clearing') : t('data.confirmReset')}
               </button>
@@ -325,7 +325,7 @@ export function DataAndDesignPanel({
                   setConfirmOpen(false);
                   setConfirmText('');
                 }}
-                className="px-3.5 py-2 rounded-[10px] border border-[#CFC6B9] bg-white text-xs font-sans-display font-semibold text-[#4A5955] cursor-pointer"
+                className="px-3.5 py-2 rounded-[10px] border border-line-strong bg-white text-xs font-sans-display font-semibold text-ink-soft cursor-pointer"
               >
                 {t('home.modalCancel')}
               </button>
@@ -335,16 +335,16 @@ export function DataAndDesignPanel({
       </section>
 
       {/* 2. Frontend Design Spec (frontend.md) */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-4">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
-              <FileCode2 className="w-4 h-4 text-[#113C36] shrink-0" />
-              <h3 className="font-sans-display font-semibold text-[16px] text-[#113C36]">
+              <FileCode2 className="w-4 h-4 text-ink shrink-0" />
+              <h3 className="font-sans-display font-semibold text-[16px] text-ink">
                 {t('data.designSpecTitle')}
               </h3>
             </div>
-            <p className="text-xs text-[#4A5955]">
+            <p className="text-xs text-ink-soft">
               {t('data.designSpecDesc')}
             </p>
           </div>
@@ -354,7 +354,7 @@ export function DataAndDesignPanel({
               type="button"
               disabled={loadingSpec === true}
               onClick={handleCopySpec}
-              className="px-3 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#FAF8F5] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+              className="px-3 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>{t('data.copySpec')}</span>
@@ -362,7 +362,7 @@ export function DataAndDesignPanel({
             <a
               href="/docs/frontend-design.md"
               download="frontend.md"
-              className="px-3 py-1.5 rounded-[10px] bg-[#113C36] hover:bg-[#0B2B26] text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{t('data.downloadSpec')}</span>
@@ -370,7 +370,7 @@ export function DataAndDesignPanel({
           </div>
         </div>
 
-        <div className="rounded-[12px] bg-[#FAF8F5] border border-[#E5DFD5] p-4 space-y-2">
+        <div className="rounded-[12px] bg-canvas border border-line p-4 space-y-2">
           {loadingSpec === null ? (
             <button
               type="button"
@@ -378,18 +378,18 @@ export function DataAndDesignPanel({
                 setSpecExpanded(true);
                 void ensureSpec();
               }}
-              className="text-xs font-sans-display font-semibold text-[#113C36] underline underline-offset-4 cursor-pointer"
+              className="text-xs font-sans-display font-semibold text-ink underline underline-offset-4 cursor-pointer"
             >
               {t('data.expandSpec')}
             </button>
           ) : loadingSpec ? (
-            <div className="text-xs text-[#615E57]">{t('data.loadingSpec')}</div>
+            <div className="text-xs text-ink-muted">{t('data.loadingSpec')}</div>
           ) : !specText ? (
-            <div className="text-xs text-[#615E57]">{t('data.specUnavailable')}</div>
+            <div className="text-xs text-ink-muted">{t('data.specUnavailable')}</div>
           ) : (
             <>
               <pre
-                className={`font-mono-code text-[11px] text-[#4A5955] whitespace-pre-wrap leading-relaxed overflow-y-auto ${
+                className={`font-mono-code text-[11px] text-ink-soft whitespace-pre-wrap leading-relaxed overflow-y-auto ${
                   specExpanded ? 'max-h-[540px]' : 'max-h-[180px]'
                 }`}
               >
@@ -398,7 +398,7 @@ export function DataAndDesignPanel({
               <button
                 type="button"
                 onClick={() => setSpecExpanded((v) => !v)}
-                className="text-xs font-sans-display font-semibold text-[#113C36] underline underline-offset-4 cursor-pointer"
+                className="text-xs font-sans-display font-semibold text-ink underline underline-offset-4 cursor-pointer"
               >
                 {specExpanded ? t('data.showLess') : t('data.expandSpec')}
               </button>
@@ -408,20 +408,20 @@ export function DataAndDesignPanel({
       </section>
 
       {/* 3. Open Student Issue Flags */}
-      <section className="rounded-[16px] bg-white border border-[#E5DFD5] p-6 space-y-3">
+      <section className="rounded-[16px] bg-white border border-line p-6 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Flag className="w-4 h-4 text-[#113C36]" />
-            <h3 className="font-sans-display font-semibold text-[16px] text-[#113C36]">
+            <Flag className="w-4 h-4 text-ink" />
+            <h3 className="font-sans-display font-semibold text-[16px] text-ink">
               {t('data.flagsTitle', { count: openFlags.length })}
             </h3>
           </div>
         </div>
 
         {openFlags.length === 0 ? (
-          <p className="text-xs text-[#615E57]">{t('data.noFlags')}</p>
+          <p className="text-xs text-ink-muted">{t('data.noFlags')}</p>
         ) : (
-          <div className="divide-y divide-[#E5DFD5] border-t border-b border-[#E5DFD5]">
+          <div className="divide-y divide-line border-t border-b border-line">
             {openFlags.map((flag) => (
               <div key={flag.flagId} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="space-y-0.5 min-w-0 flex-1">
@@ -433,11 +433,11 @@ export function DataAndDesignPanel({
                       e.preventDefault();
                       onOpenQuestion(flag.questionId);
                     }}
-                    className="font-mono-code font-semibold text-[#113C36] break-all underline decoration-[#CFC6B9] underline-offset-2 hover:decoration-[#113C36] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#113C36] rounded-[2px]"
+                    className="font-mono-code font-semibold text-ink break-all underline decoration-line-strong underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink rounded-[2px]"
                   >
                     {flag.questionId}
                   </a>
-                  <div className="text-[#4A5955] break-words">
+                  <div className="text-ink-soft break-words">
                     {flag.reason}
                     {flag.notes ? ` — ${flag.notes}` : ''}
                   </div>
@@ -445,7 +445,7 @@ export function DataAndDesignPanel({
                 <button
                   type="button"
                   onClick={() => handleResolveFlag(flag.flagId)}
-                  className="px-3 py-1.5 rounded-[10px] border border-[#C5DDD1] bg-[#E5F0EA] text-[#113C36] font-sans-display font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  className="px-3 py-1.5 rounded-[10px] border border-line bg-select text-ink font-sans-display font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>{t('data.resolve')}</span>
@@ -457,13 +457,13 @@ export function DataAndDesignPanel({
       </section>
 
       {/* 4. Runtime Diagnostics */}
-      <section className="rounded-[16px] bg-[#FAF8F5] border border-[#E5DFD5] p-5 space-y-3">
+      <section className="rounded-[16px] bg-canvas border border-line p-5 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-sans-display font-semibold text-sm text-[#113C36]">
+            <h3 className="font-sans-display font-semibold text-sm text-ink">
               {t('data.diagTitle')}
             </h3>
-            <p className="text-xs text-[#615E57]">
+            <p className="text-xs text-ink-muted">
               {t('data.diagDesc')}
             </p>
           </div>
@@ -471,7 +471,7 @@ export function DataAndDesignPanel({
             type="button"
             disabled={loadingDiag}
             onClick={handleCheckDiagnostics}
-            className="px-3.5 py-1.5 rounded-[10px] border border-[#CFC6B9] bg-white hover:bg-[#F3EFE8] text-xs font-sans-display font-semibold text-[#113C36] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="px-3.5 py-1.5 rounded-[10px] border border-line-strong bg-white hover:bg-shell text-xs font-sans-display font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingDiag ? 'animate-spin' : ''}`} />
             <span>{t('data.runProbe')}</span>
@@ -481,24 +481,24 @@ export function DataAndDesignPanel({
         {diagnostics && (
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
             <div className="min-w-0">
-              <dt className="text-[#615E57]">{t('data.diagBackend')}</dt>
-              <dd className="font-mono-code text-[#113C36] mt-0.5 truncate">{diagnostics.runtimeBackend}</dd>
+              <dt className="text-ink-muted">{t('data.diagBackend')}</dt>
+              <dd className="font-mono-code text-ink mt-0.5 truncate">{diagnostics.runtimeBackend}</dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-[#615E57]">{t('data.diagGoogle')}</dt>
-              <dd className="font-mono-code text-[#113C36] mt-0.5">{diagnostics.googleConfigured ? t('data.configured') : t('data.notConfigured')}</dd>
+              <dt className="text-ink-muted">{t('data.diagGoogle')}</dt>
+              <dd className="font-mono-code text-ink mt-0.5">{diagnostics.googleConfigured ? t('data.configured') : t('data.notConfigured')}</dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-[#615E57]">{t('data.diagDbProbe')}</dt>
-              <dd className="font-mono-code text-[#113C36] mt-0.5">
+              <dt className="text-ink-muted">{t('data.diagDbProbe')}</dt>
+              <dd className="font-mono-code text-ink mt-0.5">
                 {diagnostics.databaseProbe.ok
                   ? `OK (${diagnostics.databaseProbe.latencyMs}ms)`
                   : diagnostics.databaseProbe.errorMessage || 'Error'}
               </dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-[#615E57]">{t('data.diagGemini')}</dt>
-              <dd className="font-mono-code text-[#113C36] mt-0.5">
+              <dt className="text-ink-muted">{t('data.diagGemini')}</dt>
+              <dd className="font-mono-code text-ink mt-0.5">
                 {diagnostics.geminiConfigured ? t('data.configured') : t('data.notConfigured')}
               </dd>
             </div>
