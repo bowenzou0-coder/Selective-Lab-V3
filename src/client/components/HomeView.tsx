@@ -1,12 +1,12 @@
 import { createSession, warmSessionPlayer } from '../sessionLaunch';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Play, RotateCcw, Shield } from 'lucide-react';
 import { api, peekCachedResource, type DashboardResponse } from '../api';
 import { getLocalizedSectionMixParts, useI18n } from '../i18n';
 import { sessionDisplayTitle } from '../i18n/sessionLabels';
 import type { DifficultyCalibrationTier, DifficultyPreset, SectionCode } from '../../shared/contracts';
 import { SectionThumbnail } from './StudioIllustrations';
-import { TabList, TabPanel, useTabsBaseId } from './ui/Tabs';
+import { TabList, tabIds, useTabsBaseId } from './ui/Tabs';
 import { UsageMeter, type UsageSegment } from './ui/UsageMeter';
 import { SECTION_ORDER, SECTION_TONE, skillSection } from '../sectionTheme';
 import { ConfirmDialog } from './ui/ConfirmDialog';
@@ -52,6 +52,23 @@ function inferSessionThumbKind(title?: string, mode?: string): SectionCode | 'DA
   if (t.includes('think')) return 'THINK';
   if (t.includes('read')) return 'READ';
   return 'DAILY';
+}
+
+/** Tab panel that stays mounted but hidden, so the taller panel sets the height for both. */
+function HomePanel({ baseId, id, active, children }: { baseId: string; id: string; active: boolean; children: ReactNode }) {
+  const ids = tabIds(baseId, id);
+  return (
+    <div
+      role="tabpanel"
+      id={ids.panel}
+      aria-labelledby={ids.tab}
+      aria-hidden={!active}
+      inert={!active}
+      className={`[grid-area:1/1] min-w-0 ${active ? '' : 'invisible'}`}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: HomeViewProps) {
@@ -419,31 +436,39 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
             ]}
           />
           </div>
-          {homeTab === 'drills' && (
-            <DrillControls
-              difficulty={drillDifficulty}
-              coachMode={drillCoachMode}
-              onChangeDifficulty={(next) => {
-                userTouchedDifficultyRef.current = true;
-                setDrillDifficulty(next);
-              }}
-              onChangeCoachMode={setDrillCoachMode}
-            />
-          )}
+          <DrillControls
+            difficulty={drillDifficulty}
+            coachMode={drillCoachMode}
+            showCoach={homeTab === 'drills'}
+            onChangeDifficulty={(next) => {
+              userTouchedDifficultyRef.current = true;
+              setDrillDifficulty(next);
+            }}
+            onChangeCoachMode={setDrillCoachMode}
+          />
         </div>
 
-        <TabPanel baseId={tabsBaseId} id="drills" active={homeTab === 'drills'}>
-          <PracticeDrillsList
-            data={data}
-            drillCounts={drillCounts}
-            launching={launching}
-            onChangeCount={(section, count) => setDrillCounts((prev) => ({ ...prev, [section]: count }))}
-            onRequestDrill={requestDrillLaunch}
-          />
-        </TabPanel>
-        <TabPanel baseId={tabsBaseId} id="mock" active={homeTab === 'mock'}>
-          <MockSimulatorCard data={data} launching={launching} onRequestLaunch={setPendingLaunch} onNavigate={onNavigate} />
-        </TabPanel>
+        {/* Both panels share one grid cell, so switching tabs never changes the card height. */}
+        <div className="grid">
+          <HomePanel baseId={tabsBaseId} id="drills" active={homeTab === 'drills'}>
+            <PracticeDrillsList
+              data={data}
+              drillCounts={drillCounts}
+              launching={launching}
+              onChangeCount={(section, count) => setDrillCounts((prev) => ({ ...prev, [section]: count }))}
+              onRequestDrill={requestDrillLaunch}
+            />
+          </HomePanel>
+          <HomePanel baseId={tabsBaseId} id="mock" active={homeTab === 'mock'}>
+            <MockSimulatorCard
+              data={data}
+              difficulty={drillDifficulty}
+              launching={launching}
+              onRequestLaunch={setPendingLaunch}
+              onNavigate={onNavigate}
+            />
+          </HomePanel>
+        </div>
       </div>
 
       {/* Recent sessions */}

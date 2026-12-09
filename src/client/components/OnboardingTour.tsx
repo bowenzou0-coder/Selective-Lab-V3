@@ -106,6 +106,8 @@ function findVisibleTargetRect(selector: string | undefined, viewport: { w: numb
   if (!selector || typeof document === 'undefined') return null;
   const nodes = Array.from(document.querySelectorAll(selector));
   for (const el of nodes) {
+    // Hidden tab panels stay mounted (inert) to hold their height; never spotlight them.
+    if (el.closest('[inert]')) continue;
     const r = el.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
       return padTargetRect({ top: r.top, left: r.left, width: r.width, height: r.height }, viewport);

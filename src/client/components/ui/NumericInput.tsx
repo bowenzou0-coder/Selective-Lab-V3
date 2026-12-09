@@ -127,7 +127,7 @@ export function NumericInput({
         showRange || stepper || suffix
           ? `min-w-0 flex-1 bg-transparent ${
               compact
-                ? 'px-2 py-1 text-xs text-center font-semibold'
+                ? 'px-1 py-1 text-[14px] text-center font-semibold'
                 : stepper
                   ? 'px-1 py-2 text-[15px] text-center font-semibold'
                   : 'px-3 py-2 text-sm'

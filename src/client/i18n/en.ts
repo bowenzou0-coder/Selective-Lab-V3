@@ -921,7 +921,6 @@ export const MESSAGES_EN = {
   // Dashboard quick-jump & clarity
   'home.jumpDrills': 'Practice drills',
   'home.jumpMocks': 'Mock simulator',
-  'home.sectionMocksLead': 'Build an unseen mock from the Question Bank or sit a fixed paper.',
 
   // Public Settings Page (/settings)
   'settings.title': 'Settings',
@@ -1096,9 +1095,6 @@ export const MESSAGES_EN = {
   'home.diffEasy': 'Easy',
   'home.diffMedium': 'Medium',
   'home.diffHard': 'Hard',
-  'home.diffEasyHint': 'Mostly ~1.2× practice questions with a light stretch mix.',
-  'home.diffMediumHint': 'Balanced mix of ~1.2× core and ~1.5× stretch questions.',
-  'home.diffHardHint': 'Mostly ~1.5× stretch questions for top-band pacing.',
   'home.noPracticeBatches': 'No practice batches available yet',
   'bm.officialPaperTag': 'Official NSW paper',
   'bm.tierOfficial': 'Real NSW past paper',
@@ -1135,6 +1131,7 @@ export const MESSAGES_EN = {
   'home.shieldProtected': 'Shield active',
   'home.shieldCount': '{count} shield',
   'coach.toggleLabel': 'Coach mode (check each answer)',
+  'coach.toggleShort': 'Coach mode',
   'session.coachCheckBtn': 'Check answer',
   'session.coachChecking': 'Checking…',
   'session.coachCheckError': 'Unable to check this answer right now.',

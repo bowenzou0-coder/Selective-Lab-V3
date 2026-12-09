@@ -925,7 +925,6 @@ export const MESSAGES_ZH: Record<MessageKey, string> = {
   // Dashboard quick-jump & clarity
   'home.jumpDrills': '分科专项',
   'home.jumpMocks': '模拟考试',
-  'home.sectionMocksLead': '从题库抽取未做新题，或作答指定试卷。',
 
   // Public Settings Page (/settings)
   'settings.title': '个人设置',
@@ -1100,9 +1099,6 @@ export const MESSAGES_ZH: Record<MessageKey, string> = {
   'home.diffEasy': '基础',
   'home.diffMedium': '标准',
   'home.diffHard': '拔高',
-  'home.diffEasyHint': '以约 1.2× 练习题为主，穿插少量拔高题。',
-  'home.diffMediumHint': '均衡搭配约 1.2× 基础题与 1.5× 拔高题。',
-  'home.diffHardHint': '以约 1.5× 拔高题为主，强化顶尖学校冲刺节奏。',
   'home.noPracticeBatches': '暂无可用的练习批次',
   'bm.officialPaperTag': '官方真题卷',
   'bm.tierOfficial': '新州历年真题',
@@ -1139,6 +1135,7 @@ export const MESSAGES_ZH: Record<MessageKey, string> = {
   'home.shieldProtected': '护盾已守护',
   'home.shieldCount': '{count} 枚护盾',
   'coach.toggleLabel': '教练模式（每题即刻讲解）',
+  'coach.toggleShort': '教练模式',
   'session.coachCheckBtn': '核对本题',
   'session.coachChecking': '核对中…',
   'session.coachCheckError': '暂时无法核对本题答案。',

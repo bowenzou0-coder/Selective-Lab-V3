@@ -96,28 +96,35 @@ export function buildDrillLaunchSpec(
 interface DrillControlsProps {
   difficulty: DifficultyPreset;
   coachMode: boolean;
+  /** Coach mode is drills-only; on the mock tab it keeps its space so the difficulty control never moves. */
+  showCoach: boolean;
   onChangeDifficulty: (difficulty: DifficultyPreset) => void;
   onChangeCoachMode: (enabled: boolean) => void;
 }
 
-/** Coach mode and difficulty, set once for every section drill (sits beside the Home tabs). */
-export function DrillControls({ difficulty, coachMode, onChangeDifficulty, onChangeCoachMode }: DrillControlsProps) {
+/** Difficulty (shared by drills and mocks) and drill coach mode, beside the Home tabs. */
+export function DrillControls({ difficulty, coachMode, showCoach, onChangeDifficulty, onChangeCoachMode }: DrillControlsProps) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2.5">
-      <label className="inline-flex min-h-11 items-center gap-2 text-[14px] text-ink-soft cursor-pointer select-none">
+    <div className="flex items-center gap-x-4 pb-2.5">
+      <label
+        aria-hidden={!showCoach}
+        className={`order-2 lg:order-1 inline-flex min-h-11 items-center gap-2 text-[14px] text-ink-soft cursor-pointer select-none whitespace-nowrap ${showCoach ? '' : 'invisible'}`}
+      >
         <input
           type="checkbox"
           checked={coachMode}
           onChange={(e) => onChangeCoachMode(e.target.checked)}
+          tabIndex={showCoach ? undefined : -1}
           className="h-4 w-4 accent-ink"
         />
-        <span>{t('coach.toggleLabel')}</span>
+        <span className="sm:hidden">{t('coach.toggleShort')}</span>
+        <span className="hidden sm:inline">{t('coach.toggleLabel')}</span>
       </label>
       <SegmentedControl<DifficultyPreset>
         ariaLabel={t('home.difficultyLabel')}
-        className="bg-shell border-line"
-        segmentClassName="px-3.5 min-h-11 text-[13.5px]"
+        className="order-1 lg:order-2 bg-shell border-line"
+        segmentClassName="px-3.5 min-h-11 text-[13px]"
         value={difficulty}
         onChange={onChangeDifficulty}
         options={[
@@ -146,7 +153,7 @@ export function PracticeDrillsList({ data, drillCounts, launching, onChangeCount
       id="practice-drills"
       data-tour="section-drills"
       aria-label={t('home.drillsTitle')}
-      className="@container scroll-mt-6 rounded-[20px] bg-white border border-line px-4 sm:px-6"
+      className="@container h-full scroll-mt-6 rounded-[20px] bg-white border border-line px-4 sm:px-6"
     >
       <ul className="divide-y divide-line">
         {SECTION_DRILLS.map((drill) => {
@@ -162,7 +169,7 @@ export function PracticeDrillsList({ data, drillCounts, launching, onChangeCount
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 shrink-0 pl-[54px] @[620px]:pl-0">
+              <div className="flex items-center justify-end gap-3 shrink-0">
                 {drill.code !== 'WRIT' ? (
                   <NumericInput
                     id={`drill-count-${drill.code}`}
@@ -175,13 +182,15 @@ export function PracticeDrillsList({ data, drillCounts, launching, onChangeCount
                     compact
                     suffix={t('home.questionsUnitShort')}
                     label={`${drillLabel} ${t('home.modalQuestions')}`}
-                    className="!w-[148px]"
+                    className="!w-[132px] shrink-0 @[620px]:!w-[148px]"
                     onCommit={(next) => onChangeCount(drill.code as DrillCountSection, next)}
                   />
                 ) : (
-                  <span className="w-[148px] text-right text-[14px] text-ink-soft whitespace-nowrap">{t('home.oneTask')}</span>
+                  <span className="inline-flex h-11 w-[132px] @[620px]:w-[148px] shrink-0 items-center justify-center rounded-[10px] bg-shell text-[14px] text-ink-soft whitespace-nowrap">
+                    {t('home.oneTask')}
+                  </span>
                 )}
-                <span className="w-[64px] text-right text-[14px] text-ink-soft tabular-nums whitespace-nowrap">
+                <span className="w-[56px] text-right text-[14px] text-ink-soft tabular-nums whitespace-nowrap">
                   {t('home.minShort', { min: mins })}
                 </span>
                 <button
