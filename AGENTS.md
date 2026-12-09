@@ -23,6 +23,7 @@ Use `docs/selective-lab-question-skill/SKILL.md` for both authoring and pasted q
 5. Sync per the skill's "Output and local sync": generated batches ask once before publishing; pasted batches publish after validation. "Review only" overrides.
 
 ## Publishing and deploy
-- After verifying application code changes, automatically start `npm run dev:demo` as a background daemon (`IsDaemon: true`, port `3000`, in-memory DB with local PIN `1234` / admin `admin-dev` so live Neon is never touched) so the preview popup appears immediately for testing without the user running it manually.
+- No preview step. Do not auto-start `dev:demo` or any local preview after changes; verify with tests, e2e and screenshots instead. A temporary local server for screenshots/e2e is fine (`npm run dev:demo`, in-memory DB, PIN `1234` / admin `admin-dev`, so live Neon is never touched) — stop it when done.
+- Ship verified work: when a change or coherent batch passes `npm run lint && npm test && npm run build` (plus e2e/screenshots where relevant), commit it, push to `main`, and deploy that exact commit with `npm run deploy`. Never deploy a dirty or uncommitted tree. In a multi-item loop, ship at verified milestones rather than after every edit, and always ship the finished verified work at the end. Docs/playbook-only changes: commit and push only; they ride the next app deploy.
 - `npm run db:push -- <validated-archive>` writes to Neon using `DATABASE_URL` from the environment or `.env`; check its exit status and summary before reporting. Bank edits take effect on the next request (the server revalidates its cache).
-- Run `npm run deploy` only when the user asks to deploy to production (not automatically after every edit). Secrets (`DATABASE_URL`, `SESSION_SECRET`) live in `.env` and Vercel production env; `ADMIN_EMAILS` controls admin access.
+- Secrets (`DATABASE_URL`, `SESSION_SECRET`) live in `.env` and Vercel production env; `ADMIN_EMAILS` controls admin access.
