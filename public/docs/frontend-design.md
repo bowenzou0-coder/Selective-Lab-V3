@@ -76,6 +76,7 @@ Keep the tone conversational: plain verbs, sentence case, no filler, with tone m
 
 Always pair the design constitution above with Selective Lab's established studio identity when modifying or adding screens:
 
+- **Primary device: 12.9" iPad Pro in landscape (1366×1024 CSS px, touch).** Design and screenshot there first, then check phone (390px) and desktop (1440px). Touch targets are 44px; inputs must show their full value at that width.
 - **Palette** (warm white "tinted paper"; tokens in `src/client/styles/tokens.css`, mapped to Tailwind colours in `src/index.css`):
   - Sidebar shell `#F3F2EE` (`bg-shell`), page canvas `#FAF9F7` (`bg-canvas`), cards and exam panes `#FFFFFF`; hover/stone `#ECEAE5`.
   - Ink `#1F1E1D` (`text-ink`, primary CTA, selected, current; hover `#383633`), secondary `#5E5C57` (`text-ink-soft`), muted `#696761` (`text-ink-muted`, ≥4.5:1 on every surface; checked in `src/client/pack5Helpers.test.ts`).

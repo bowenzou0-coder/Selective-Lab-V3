@@ -12,7 +12,7 @@ export interface NumericInputProps {
   disabled?: boolean;
   /** Round typed values to whole numbers before committing. */
   integer?: boolean;
-  /** Show a quiet `min–max` hint inside the field (also announced via aria-describedby). */
+  /** Show a quiet `min–max` hint (also announced via aria-describedby): inside the field, or under it with `stepper`. */
   showRange?: boolean;
   /** Show `−` / `+` buttons that move by `step` within `min`/`max`. */
   stepper?: boolean;
@@ -60,6 +60,8 @@ export function NumericInput({
   const [focused, setFocused] = useState(false);
   const rangeId = useId();
   const decimals = stepDecimals(step);
+  // Steppers take 88px, so the hint moves under the field and the value keeps the middle.
+  const rangeBelow = showRange && stepper;
 
   useEffect(() => {
     if (!focused) setDraft(String(value));
@@ -124,7 +126,11 @@ export function NumericInput({
       className={
         showRange || stepper || suffix
           ? `min-w-0 flex-1 bg-transparent ${
-              compact ? 'px-2 py-1 text-xs text-center font-semibold' : 'px-3 py-2 text-sm'
+              compact
+                ? 'px-2 py-1 text-xs text-center font-semibold'
+                : stepper
+                  ? 'px-1 py-2 text-[15px] text-center font-semibold'
+                  : 'px-3 py-2 text-sm'
             } text-ink tabular-nums focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`
           : `${BARE_INPUT_CLASS} ${className}`
       }
@@ -138,7 +144,16 @@ export function NumericInput({
     ? 'grid w-10 shrink-0 cursor-pointer place-items-center text-ink-soft transition-[background-color,color] duration-150 hover:bg-shell hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
     : 'grid w-11 shrink-0 cursor-pointer place-items-center text-ink-soft transition-[background-color,color] duration-150 hover:bg-shell hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
 
-  return (
+  const rangeText = (
+    <>
+      <span aria-hidden="true">
+        {min}–{max}
+      </span>
+      <span className="sr-only">{t('common.rangeHint', { min, max })}</span>
+    </>
+  );
+
+  const field = (
     <div
       className={`flex w-full min-h-11 items-stretch overflow-hidden rounded-[10px] border border-line-strong focus-within:border-ink has-[input:focus-visible]:[outline:3px_solid_rgba(31,30,29,0.2)] ${
         disabled ? 'bg-shell text-ink-muted' : 'bg-white'
@@ -166,15 +181,12 @@ export function NumericInput({
           {suffix}
         </span>
       )}
-      {showRange && (
+      {showRange && !rangeBelow && (
         <span
           id={rangeId}
           className="self-center whitespace-nowrap pr-2.5 text-[11px] text-ink-muted tabular-nums select-none"
         >
-          <span aria-hidden="true">
-            {min}–{max}
-          </span>
-          <span className="sr-only">{t('common.rangeHint', { min, max })}</span>
+          {rangeText}
         </span>
       )}
       {stepper && (
@@ -190,6 +202,16 @@ export function NumericInput({
           <Plus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden="true" />
         </button>
       )}
+    </div>
+  );
+
+  if (!rangeBelow) return field;
+  return (
+    <div className="w-full space-y-1">
+      {field}
+      <p id={rangeId} className="text-[11px] text-ink-muted tabular-nums select-none">
+        {rangeText}
+      </p>
     </div>
   );
 }

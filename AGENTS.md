@@ -9,6 +9,7 @@
 
 - Start UI design and implementation with the `frontend` skill. In Codex, invoke `$frontend` or read `~/.codex/skills/frontend/SKILL.md`. Use `gemini-frontend-design` only if `frontend` is unavailable.
 - From the `frontend` skill folder, run `python3 scripts/find.py --product "Selective Lab" --full` to pull the project's past design feedback.
+- Primary device is a 12.9" iPad Pro in landscape (1366×1024, touch). Verify UI there first, then phone and desktop.
 - Apply [`FRONTEND_DESIGN.md`](FRONTEND_DESIGN.md) for Selective Lab's visual identity, tokens, and interactions. The project's design system takes precedence over the skill's generic defaults.
 
 ## Questions: generate or paste
