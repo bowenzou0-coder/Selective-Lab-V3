@@ -939,7 +939,6 @@ export const MESSAGES_ZH: Record<MessageKey, string> = {
   'settings.subtitle': '自定义每日练习计划、管理学习数据与账号。',
   'settings.loading': '正在加载个人设置…',
   'settings.dailyTitle': '每日练习计划',
-  'settings.dailySubtitle': '自由选择智能自适应或手动固定每日题量。',
   'settings.lockedBadge': '由家长 / 教师锁定管理',
   'settings.lockedNote': '管理员已为你锁定每日计划，当前仅可查看今日配比。',
   'settings.personalBadge': '个人自定义',

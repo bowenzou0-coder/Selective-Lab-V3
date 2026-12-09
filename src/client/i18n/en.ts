@@ -935,7 +935,6 @@ export const MESSAGES_EN = {
   'settings.subtitle': 'Personalize your daily practice plan, review your study data, and manage your account.',
   'settings.loading': 'Loading your settings...',
   'settings.dailyTitle': 'Daily practice plan',
-  'settings.dailySubtitle': 'Pick adaptive auto-calibration or fixed daily counts for your account.',
   'settings.lockedBadge': 'Managed by parent or tutor',
   'settings.lockedNote': 'Your daily plan is currently locked by an admin override. You can still view today’s mix below.',
   'settings.personalBadge': 'Personal setting',

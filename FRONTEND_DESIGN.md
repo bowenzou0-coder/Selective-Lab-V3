@@ -90,7 +90,7 @@ Always pair the design constitution above with Selective Lab's established studi
   - Purple `#8D5DCA` / `#734BA5` / `#F6F0FF`: Writing (`writing-*`).
   - Ink means primary/selected/current, grey means seen/practised, an ink outline means flagged. Section hues appear as an 8px dot, a tile tint or a meter segment (`src/client/sectionTheme.ts`), never as button fills, and never inside the exam room, where sections carry no colour. No gradients, no other hues.
 - **Typography** (`/public/fonts/*.woff2`, `button, input, select, textarea { font-family: inherit; }`):
-  - `AnthropicSerifDisplay` 400: page h1 (44/50, 32/38 on phones), big stat figures (40/44), score fraction (30/36), passage titles (30/38), wordmark.
+  - `AnthropicSerifDisplay` 400: page h1 via `ui/PageHeader.tsx` (34/40, 28/34 on phones; `PAGE_MAIN_CLASS` sets the shared 24–28px top padding), big stat figures (40/44), score fraction (30/36), passage titles (30/38), wordmark.
   - `AnthropicSerifText`: reading passages and essays (19/31 prose, `max-w-[65ch]`).
   - `AnthropicSansDisplay`: h2 24/30, h3 20/26, question stems 500 20/30, buttons and labels.
   - `AnthropicSansText`: body 16/24, controls 14/20, meta 13/18.
