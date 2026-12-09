@@ -44,8 +44,8 @@ const DataAndDesignPanel = lazy(() =>
 function TabFallback() {
   return (
     <div aria-hidden="true" className="space-y-3">
-      <div className="h-24 animate-pulse rounded-[16px] bg-shell" />
-      <div className="h-64 animate-pulse rounded-[16px] bg-shell" />
+      <div className="h-24 animate-pulse rounded-[20px] bg-shell" />
+      <div className="h-64 animate-pulse rounded-[20px] bg-shell" />
     </div>
   );
 }

@@ -22,6 +22,7 @@ import {
   type DrillCounts,
   type SectionDrill,
 } from './home/PracticeDrillsList';
+import { PAGE_MAIN_CLASS, PageHeader } from './ui/PageHeader';
 
 interface HomeViewProps {
   onOpenSession: (sessionId: string, isLocked?: boolean) => void;
@@ -233,7 +234,7 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
   })();
 
   return (
-    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-10 max-w-[1240px] mx-auto">
+    <main className={`${PAGE_MAIN_CLASS} space-y-8`}>
       {error && <StatusBanner size="md">{error}</StatusBanner>}
 
       {/* Ready Confirmation Modal before starting a timed session */}
@@ -276,14 +277,7 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
       </ConfirmDialog>
 
 
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.022em] text-ink">
-            {t(getGreetingKey())}
-          </h1>
-          <p className="mt-2 text-[16px] text-ink-soft">{t('home.subtitle')}</p>
-        </div>
-
+      <PageHeader title={t(getGreetingKey())} subtitle={t('home.subtitle')}>
         {data?.activeSession && (
           <button
             type="button"
@@ -294,7 +288,7 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
             <span>{t('home.resumeActive')}</span>
           </button>
         )}
-      </header>
+      </PageHeader>
 
       {/* Today: the one hero card */}
       <section

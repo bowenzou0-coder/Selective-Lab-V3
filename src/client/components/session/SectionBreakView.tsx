@@ -128,7 +128,7 @@ export function SectionBreakView({
           )}
 
           {/* Main Break Prompt Card */}
-          <section className="rounded-[18px] bg-white border border-line p-6 sm:p-8 space-y-6 shadow-[0_1px_3px_rgba(31,30,29,0.03)]">
+          <section className="rounded-[20px] bg-white border border-line p-6 sm:p-8 space-y-6 shadow-[0_1px_3px_rgba(31,30,29,0.03)]">
             <div className="space-y-2">
               <div className="text-xs font-sans-display font-semibold text-mastered-text">
                 {t('session.sectionOfTotal', {

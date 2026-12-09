@@ -95,7 +95,7 @@ export function LearnersPanel({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[16px] bg-white border border-line p-6 space-y-5">
+      <section className="rounded-[20px] bg-white border border-line p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
             <h2 className="font-sans-display font-semibold text-[18px] text-ink">

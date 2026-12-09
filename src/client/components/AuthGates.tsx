@@ -44,7 +44,7 @@ export function StudentPinGate({
 
   return (
     <main className="min-h-screen flex flex-col items-center justify-center px-5 py-10 bg-shell">
-      <div className="w-full max-w-[440px] bg-white border border-line rounded-[18px] p-8 shadow-[0_2px_8px_rgba(31,30,29,0.04)]">
+      <div className="w-full max-w-[440px] bg-white border border-line rounded-[20px] p-8 shadow-[0_2px_8px_rgba(31,30,29,0.04)]">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <div className="font-serif-display font-extrabold text-[22px] tracking-[-0.02em] text-ink">
@@ -201,7 +201,7 @@ export function AdminPasswordGate({
         embedded ? 'py-16 px-6' : 'min-h-screen px-5 py-10 bg-shell'
       } flex flex-col items-center justify-center`}
     >
-      <div className="w-full max-w-[440px] bg-white border border-line rounded-[18px] p-8 shadow-[0_2px_8px_rgba(31,30,29,0.04)]">
+      <div className="w-full max-w-[440px] bg-white border border-line rounded-[20px] p-8 shadow-[0_2px_8px_rgba(31,30,29,0.04)]">
         <div className="flex items-start justify-between gap-3">
           <div className="font-serif-display font-extrabold text-[20px] tracking-[-0.02em] text-ink">
             {t('app.name')}

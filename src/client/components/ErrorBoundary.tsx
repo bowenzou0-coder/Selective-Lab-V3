@@ -77,7 +77,7 @@ class ErrorBoundaryInner extends Component<ErrorBoundaryInnerProps, ErrorBoundar
             : 'w-full px-6 py-16 flex items-center justify-center text-ink'
         }
       >
-        <div className="w-full max-w-[460px] rounded-[18px] bg-white border border-line p-7 sm:p-8 shadow-[0_2px_8px_rgba(31,30,29,0.04)] space-y-5">
+        <div className="w-full max-w-[460px] rounded-[20px] bg-white border border-line p-7 sm:p-8 shadow-[0_2px_8px_rgba(31,30,29,0.04)] space-y-5">
           <div className="flex items-start gap-3.5">
             <div
               className={`w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0 ${

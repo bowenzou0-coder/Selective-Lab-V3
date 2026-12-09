@@ -160,7 +160,7 @@ export function DataAndDesignPanel({
       </p>
 
       {/* 1. Data Controls — Reset Study Progress to Zero */}
-      <section className="rounded-[16px] bg-white border border-line p-6 space-y-5">
+      <section className="rounded-[20px] bg-white border border-line p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <h2 className="font-sans-display font-semibold text-[18px] text-ink">
@@ -335,7 +335,7 @@ export function DataAndDesignPanel({
       </section>
 
       {/* 2. Frontend Design Spec (frontend.md) */}
-      <section className="rounded-[16px] bg-white border border-line p-6 space-y-4">
+      <section className="rounded-[20px] bg-white border border-line p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
@@ -408,7 +408,7 @@ export function DataAndDesignPanel({
       </section>
 
       {/* 3. Open Student Issue Flags */}
-      <section className="rounded-[16px] bg-white border border-line p-6 space-y-3">
+      <section className="rounded-[20px] bg-white border border-line p-6 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Flag className="w-4 h-4 text-ink" />
@@ -457,7 +457,7 @@ export function DataAndDesignPanel({
       </section>
 
       {/* 4. Runtime Diagnostics */}
-      <section className="rounded-[16px] bg-canvas border border-line p-5 space-y-3">
+      <section className="rounded-[20px] bg-canvas border border-line p-5 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-sans-display font-semibold text-sm text-ink">

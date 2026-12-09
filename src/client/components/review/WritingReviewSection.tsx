@@ -618,7 +618,7 @@ export function WritingReviewSection({
     if (!exemplar) {
       return (
         <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-8 bg-canvas">
-          <div className="max-w-xl mx-auto p-8 rounded-[16px] bg-white border border-line text-center space-y-3">
+          <div className="max-w-xl mx-auto p-8 rounded-[20px] bg-white border border-line text-center space-y-3">
             <h2 className="font-sans-display font-semibold text-base text-ink">
               {t('rev.exemplarEmptyTitle')}
             </h2>
@@ -819,7 +819,7 @@ export function WritingReviewSection({
   }
   return (
     <main className="flex-1 min-h-0 overflow-y-auto bg-canvas p-6 lg:p-8">
-      <div className="max-w-3xl mx-auto rounded-[16px] bg-white border border-line p-6 sm:p-8 space-y-6">
+      <div className="max-w-3xl mx-auto rounded-[20px] bg-white border border-line p-6 sm:p-8 space-y-6">
         <WritingStimulusPane question={activeQuestion} />
         {writingFooterNav}
       </div>

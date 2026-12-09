@@ -16,26 +16,25 @@ import {
   type WritingBandLetter,
   type WritingEvaluationRecord,
 } from '../../shared/contracts';
+import { PAGE_MAIN_CLASS, PageHeader } from './ui/PageHeader';
 
 /** Mirrors the Progress header and retained-mastery panel so nothing shifts when data lands. */
 function ProgressSkeleton({ title, label }: { title: string; label: string }) {
   return (
-    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-12 max-w-[1240px] mx-auto text-ink">
-      <SkeletonRegion label={label} className="space-y-10">
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
-              {title}
-            </h1>
+    <main className={`${PAGE_MAIN_CLASS} space-y-8`}>
+      <SkeletonRegion label={label} className="space-y-8">
+        <PageHeader
+          title={title}
+          subtitle={
             <div className="flex flex-wrap items-center gap-1.5">
-              <Skeleton className="h-[26px] w-24 rounded-full" />
-              <Skeleton className="h-[26px] w-20 rounded-full" />
-              <Skeleton className="h-[26px] w-28 rounded-full" />
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-20" />
+              <Skeleton className="h-5 w-28" />
             </div>
-          </div>
-        </header>
+          }
+        />
 
-        <section className="p-6 sm:p-7 rounded-[16px] bg-canvas border border-line space-y-6">
+        <section className="p-6 sm:p-7 rounded-[20px] bg-canvas border border-line space-y-6">
           <div className="space-y-2">
             <Skeleton className="h-[14px] w-32" />
             <Skeleton className="h-[24px] w-64 max-w-full" />
@@ -99,7 +98,7 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
 
   if (!data) {
     return (
-      <main className="px-4 sm:px-8 lg:px-10 py-12 max-w-[1240px] mx-auto">
+      <main className={PAGE_MAIN_CLASS}>
         <p role="alert" className="p-4 rounded-[12px] bg-repair-bg text-repair-text text-sm">
           {error || t('prog.noData')}
         </p>
@@ -110,13 +109,11 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
   const ms = data.masterySummary;
 
   return (
-    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-12 max-w-[1240px] mx-auto text-ink">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
-            {t('prog.title')}
-          </h1>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] text-ink-soft tabular-nums">
+    <main className={`${PAGE_MAIN_CLASS} space-y-8`}>
+      <PageHeader
+        title={t('prog.title')}
+        subtitle={
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 tabular-nums">
             <span>
               {data.totalAttempts} {data.totalAttempts === 1 ? t('prog.attemptOne') : t('prog.attemptMany')}
             </span>
@@ -128,8 +125,8 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
               {data.writingSubmissions.length === 1 ? t('prog.writingOne') : t('prog.writingMany')}
             </span>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* Practise my mistakes: one-click repair drill over needs-repair questions */}
       {ms && <RepairDrillCard summary={ms} onLaunched={onLaunchSession ?? onOpenSession} />}

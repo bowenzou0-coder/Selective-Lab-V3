@@ -269,7 +269,7 @@ export function LearnerOverrideCard({
 
   return (
     <section
-      className={`rounded-[16px] border p-6 space-y-5 transition-colors ${
+      className={`rounded-[20px] border p-6 space-y-5 transition-colors ${
         learnerForm.autoCalibrate.enabled
           ? 'bg-select/75 border-line'
           : 'bg-white border-line'

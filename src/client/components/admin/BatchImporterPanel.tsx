@@ -201,7 +201,7 @@ export function BatchImporterPanel({
   return (
     <div className="space-y-6">
       {/* Scalable Batch Directory (handles 100+ batches cleanly) */}
-      <section className="rounded-[16px] bg-white border border-line p-5 space-y-4">
+      <section className="rounded-[20px] bg-white border border-line p-5 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-sans-display font-semibold text-[17px] text-ink">
@@ -398,7 +398,7 @@ export function BatchImporterPanel({
       </section>
 
       {/* JSON Manifest Importer */}
-      <section className="rounded-[16px] bg-white border border-line p-5 space-y-4">
+      <section className="rounded-[20px] bg-white border border-line p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-sans-display font-semibold text-[16px] text-ink">

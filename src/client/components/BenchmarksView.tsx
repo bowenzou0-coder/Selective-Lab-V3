@@ -30,6 +30,7 @@ import {
   type ApplicantGenderFilter,
   type NswPerformanceBand,
 } from '../../shared/nswBenchmark';
+import { PAGE_MAIN_CLASS, PageHeader } from './ui/PageHeader';
 
 interface BenchmarksViewProps {
   onOpenSession: (sessionId: string, isLocked?: boolean) => void;
@@ -265,21 +266,14 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
   };
 
   const header = (
-    <header className="space-y-1.5">
-      <h1 className="font-serif-display font-normal text-[32px] leading-[38px] sm:text-[44px] sm:leading-[50px] tracking-[-0.01em] text-ink">
-        {t('bm.title')}
-      </h1>
-      <p className="text-[14px] text-ink-soft max-w-2xl leading-relaxed">
-        {t('bm.subtitle')}
-      </p>
-    </header>
+    <PageHeader title={t('bm.title')} subtitle={t('bm.subtitle')} />
   );
 
   if (loading && !hub) {
     return (
-      <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-10 max-w-[1240px] mx-auto text-ink">
+      <main className={`${PAGE_MAIN_CLASS} space-y-8`}>
         {header}
-        <SkeletonRegion label={t('bm.loading')} className="space-y-10">
+        <SkeletonRegion label={t('bm.loading')} className="space-y-8">
           <section className="space-y-3">
             <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-ink">
               {t('bm.sitExamTitle')}
@@ -288,7 +282,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
               {[0, 1].map((card) => (
                 <div
                   key={card}
-                  className="p-5 rounded-[16px] bg-canvas border border-line flex flex-col justify-between gap-4"
+                  className="p-5 rounded-[20px] bg-canvas border border-line flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -315,7 +309,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
                 <Skeleton key={pill} className="h-[54px] w-40 rounded-[12px]" />
               ))}
             </div>
-            <Skeleton className="h-[260px] w-full rounded-[16px]" />
+            <Skeleton className="h-[260px] w-full rounded-[20px]" />
           </section>
         </SkeletonRegion>
       </main>
@@ -345,7 +339,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
       : null;
 
   return (
-    <main className="px-4 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-10 max-w-[1240px] mx-auto text-ink">
+    <main className={`${PAGE_MAIN_CLASS} space-y-8`}>
       {/* Locked Official Benchmark Confirmation Modal */}
       <ConfirmDialog
         open={pendingBatch !== null}
@@ -391,7 +385,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
       {benchmarkLock && benchmarkLock.lastBenchmarkCompletedAtIso && benchmarkLock.requiredCorrect > 0 && (
         <section
           aria-label={t('bm.lockSectionAria')}
-          className={`rounded-[16px] border p-5 space-y-3.5 ${
+          className={`rounded-[20px] border p-5 space-y-3.5 ${
             benchmarkLock.isLocked
               ? 'bg-canvas border-line'
               : 'bg-select/70 border-line'
@@ -513,7 +507,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
               return (
                 <div
                   key={b.batchId}
-                  className="p-5 rounded-[16px] bg-canvas border border-line flex flex-col justify-between gap-4"
+                  className="p-5 rounded-[20px] bg-canvas border border-line flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
@@ -645,7 +639,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
         </div>
 
         {reports.length === 0 ? (
-          <div className="p-7 rounded-[16px] bg-canvas border border-line text-center space-y-2">
+          <div className="p-7 rounded-[20px] bg-canvas border border-line text-center space-y-2">
             <Award aria-hidden="true" className="w-7 h-7 text-ink-soft mx-auto" />
             <div className="font-sans-display font-semibold text-base text-ink">
               {t('bm.emptyReportsTitle')}
@@ -708,7 +702,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
 
             {/* Official NSW Selective Report Card */}
             {activeReport && evaluatedActive && verdict && (
-              <article className="rounded-[18px] bg-white border border-line shadow-[0_2px_10px_rgba(31,30,29,0.04)] overflow-hidden">
+              <article className="rounded-[20px] bg-white border border-line shadow-[0_2px_10px_rgba(31,30,29,0.04)] overflow-hidden">
                 {/* Top Parent Verdict Hero */}
                 <div className={`p-6 sm:p-7 border-b ${verdictHeroClass(verdict.tier)} space-y-5`}>
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">

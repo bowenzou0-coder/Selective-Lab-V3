@@ -99,7 +99,7 @@ export function BenchmarkReportSummaryCard({
     return (
       <section
         aria-label={t('bm.progressReportTitle')}
-        className="rounded-[16px] bg-canvas border border-line p-5 sm:p-7 space-y-5 text-ink"
+        className="rounded-[20px] bg-canvas border border-line p-5 sm:p-7 space-y-5 text-ink"
       >
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1.5">
@@ -164,7 +164,7 @@ export function BenchmarkReportSummaryCard({
   return (
     <section
       aria-label={t('bm.progressReportTitle')}
-      className="rounded-[16px] bg-canvas border border-line p-5 sm:p-7 space-y-6 text-ink"
+      className="rounded-[20px] bg-canvas border border-line p-5 sm:p-7 space-y-6 text-ink"
     >
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="space-y-1.5 max-w-2xl">

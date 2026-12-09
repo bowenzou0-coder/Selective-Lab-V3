@@ -92,7 +92,7 @@ export function PlatformDefaultsSection({
       </div>
 
       {/* Platform Default Daily Plan & Drills */}
-      <section className="rounded-[16px] bg-white border border-line p-6 space-y-5">
+      <section className="rounded-[20px] bg-white border border-line p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-ink" />
@@ -255,7 +255,7 @@ export function PlatformDefaultsSection({
       </section>
 
       {/* Completed Questions & Spaced Repetition Policy (Admin-Only) */}
-      <section className="rounded-[16px] bg-white border border-line p-6 space-y-4">
+      <section className="rounded-[20px] bg-white border border-line p-6 space-y-4">
         <div className="space-y-0.5">
           <h3 className="font-sans-display font-semibold text-[15px] text-ink">
             {t('cfg.poolPolicyTitle')}
@@ -328,7 +328,7 @@ export function PlatformDefaultsSection({
       </section>
 
       {/* Collapsible Advanced Scheduling Weights & Version History (Admin-Only) */}
-      <section className="rounded-[16px] bg-white border border-line overflow-hidden">
+      <section className="rounded-[20px] bg-white border border-line overflow-hidden">
         <button
           type="button"
           id="cfg-advanced-trigger"
@@ -338,7 +338,7 @@ export function PlatformDefaultsSection({
           data-focus-ring="inset"
           onClick={() => setShowAdvanced((v) => !v)}
           className={`w-full px-6 py-4 flex items-center justify-between gap-3 text-left transition-tactile duration-150 hover:bg-canvas active:bg-shell cursor-pointer ${
-            showAdvanced ? 'rounded-t-[16px]' : 'rounded-[16px]'
+            showAdvanced ? 'rounded-t-[20px]' : 'rounded-[20px]'
           }`}
         >
           <div className="min-w-0">
