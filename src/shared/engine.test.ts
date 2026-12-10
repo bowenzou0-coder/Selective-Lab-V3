@@ -660,3 +660,279 @@ test('allocateFullPoolMockCaps and computePoolMockBaseMinutes scale proportional
   assert.equal(computePoolMockBaseMinutes('THINK', 20), 20);
   assert.equal(computePoolMockBaseMinutes('MATH', 20), 23);
 });
+
+test('daily_adaptive reserves a fresh-item floor during heavy review backlog while preserving difficulty share and Reading cohesion', () => {
+  const mkMath = (idx: number, diff: number): QuestionItem => ({
+    ...SAMPLE_Q,
+    questionId: `2026-12-10_b01_math_${String(idx).padStart(2, '0')}_v1`,
+    questionFamilyId: `2026-12-10_b01_math_${String(idx).padStart(2, '0')}`,
+    section: 'MATH',
+    formatType: 'MATH_MCQ_5',
+    poolType: 'practice',
+    stimulusId: undefined,
+    evidenceRevision: 'er_1',
+    parts: [
+      {
+        ...SAMPLE_Q.parts[0],
+        partId: `pm_${idx}`,
+        partIndex: 0,
+        skillId: `MATH.SKILL.${idx % 6}`,
+        difficultyInitial: diff,
+      },
+    ],
+  });
+
+  const mkReadPassage = (passageIdx: number, diff: number): QuestionItem[] =>
+    Array.from({ length: 5 }, (_, j) => ({
+      ...SAMPLE_Q,
+      questionId: `2026-12-10_b01_read_p${passageIdx}_q${j + 1}_v1`,
+      questionFamilyId: `2026-12-10_b01_read_p${passageIdx}_q${j + 1}`,
+      section: 'READ',
+      formatType: 'READ_FICTION_MCQ',
+      poolType: 'practice',
+      stimulusId: `stim_p${passageIdx}`,
+      evidenceRevision: 'er_1',
+      parts: [
+        {
+          ...SAMPLE_Q.parts[0],
+          partId: `pr_${passageIdx}_${j}`,
+          partIndex: 0,
+          skillId: `READ.FIC.SKILL_${j}`,
+          difficultyInitial: diff,
+        },
+      ],
+    }));
+
+  // 20 overdue Maths items (10 low, 10 high) + 20 unseen Maths items (10 low, 10 high)
+  const dueMath = [
+    ...Array.from({ length: 10 }, (_, i) => mkMath(i + 1, 4.1)),
+    ...Array.from({ length: 10 }, (_, i) => mkMath(i + 11, 4.6)),
+  ];
+  const unseenMath = [
+    ...Array.from({ length: 10 }, (_, i) => mkMath(i + 21, 4.1)),
+    ...Array.from({ length: 10 }, (_, i) => mkMath(i + 31, 4.6)),
+  ];
+
+  // 3 overdue Reading passages (2 low, 1 high) + 2 unseen Reading passages (1 low, 1 high)
+  const dueRead = [
+    ...mkReadPassage(1, 4.2),
+    ...mkReadPassage(2, 4.25),
+    ...mkReadPassage(3, 4.65),
+  ];
+  const unseenRead = [...mkReadPassage(4, 4.15), ...mkReadPassage(5, 4.7)];
+
+  const questionMemory: Record<string, any> = {};
+  const evidenceMap: Record<string, any> = {};
+  for (const q of [...dueMath, ...dueRead]) {
+    questionMemory[q.questionFamilyId] = {
+      questionFamilyId: q.questionFamilyId,
+      timesSeen: 1,
+      lastSeenAt: '2026-12-01T00:00:00Z',
+      lastAllCorrect: false,
+      intervalDays: 1,
+      easeFactor: 2.3,
+      lapseCount: 1,
+      nextDueAt: '2026-12-02T00:00:00Z',
+    };
+    evidenceMap[`${q.questionFamilyId}__er_1`] = {
+      evidenceKey: `${q.questionFamilyId}__er_1`,
+      questionFamilyId: q.questionFamilyId,
+      questionId: q.questionId,
+      evidenceRevision: 'er_1',
+      section: q.section,
+      status: 'needs_repair',
+      cleanPassesCount: 0,
+      passTimestampsIso: [],
+      everCleanPassed: false,
+      firstSubmissionCleanPass: false,
+      attemptsCount: 1,
+      resetCount: 1,
+      lastAllCorrect: false,
+      policyVersion: 'v3_3stage_24h_7d',
+      updatedAtIso: '2026-12-01T00:00:00Z',
+    };
+  }
+
+  const picked = selectPracticeSession({
+    mode: 'daily_adaptive',
+    questions: [...dueMath, ...unseenMath, ...dueRead, ...unseenRead],
+    skillStates: {},
+    questionMemory,
+    evidenceMap,
+    dailyLimitsOverride: { READ: 15, MATH: 16, THINK: 0, WRIT: 0 },
+    sectionDifficulty: {
+      MATH: { lowBandShare: 0.5, targetDifficulty: 4.4, warmUpRamp: false },
+      READ: { lowBandShare: 0.65, targetDifficulty: 4.2, warmUpRamp: true },
+    },
+    config: DEFAULT_LEARNING_CONFIG,
+    nowIso: '2026-12-10T06:00:00Z',
+    seed: 123,
+  });
+
+  const mathPicked = picked.filter((q) => q.section === 'MATH');
+  const readPicked = picked.filter((q) => q.section === 'READ');
+  assert.equal(mathPicked.length, 16);
+  assert.equal(readPicked.length, 15);
+
+  const unseenMathIds = new Set(unseenMath.map((q) => q.questionId));
+  const unseenReadIds = new Set(unseenRead.map((q) => q.questionId));
+  const freshMathCount = mathPicked.filter((q) => unseenMathIds.has(q.questionId)).length;
+  const freshReadCount = readPicked.filter((q) => unseenReadIds.has(q.questionId)).length;
+
+  // ~30% fresh floor in both sections even with 100% overdue repair backlog
+  assert.ok(freshMathCount >= 4, `Expected >=4 fresh Maths items out of 16, got ${freshMathCount}`);
+  assert.ok(freshReadCount >= 5, `Expected >=1 fresh Reading passage (5 items) out of 15, got ${freshReadCount}`);
+
+  // Difficulty blend quota still honored for Maths (50/50 -> 8 low, 8 high)
+  const mathLowCount = mathPicked.filter((q) => q.parts[0].difficultyInitial <= 4.35).length;
+  assert.equal(mathLowCount, 8);
+
+  // Explicit spaced_review does NOT reserve fresh items when overdue items fill the quota
+  const spacedOnly = selectPracticeSession({
+    mode: 'spaced_review',
+    sectionFilter: 'MATH',
+    questionCountOverride: 10,
+    questions: [...dueMath, ...unseenMath],
+    skillStates: {},
+    questionMemory,
+    evidenceMap,
+    config: DEFAULT_LEARNING_CONFIG,
+    nowIso: '2026-12-10T06:00:00Z',
+    seed: 123,
+  });
+  const spacedFreshCount = spacedOnly.filter((q) => unseenMathIds.has(q.questionId)).length;
+  assert.equal(spacedFreshCount, 0);
+});
+
+test('needs_repair outranks due correct_once confirmation and 48h soft cooldown delays fresh-correct bounce-backs in daily_adaptive', () => {
+  const mkMath = (id: string, diff = 4.3): QuestionItem => ({
+    ...SAMPLE_Q,
+    questionId: `${id}_v1`,
+    questionFamilyId: id,
+    section: 'MATH',
+    formatType: 'MATH_MCQ_5',
+    poolType: 'practice',
+    stimulusId: undefined,
+    evidenceRevision: 'er_1',
+    parts: [
+      {
+        ...SAMPLE_Q.parts[0],
+        partId: `${id}_p1`,
+        partIndex: 0,
+        skillId: 'MATH.FRAC.PERCENTAGES',
+        difficultyInitial: diff,
+      },
+    ],
+  });
+
+  const repairQ = mkMath('q_repair');
+  const oldConfirmQ = mkMath('q_old_confirm');
+  const recentConfirmQ = mkMath('q_recent_confirm');
+
+  const { candidates } = selectPracticeCandidates({
+    mode: 'daily_adaptive',
+    sectionFilter: 'MATH',
+    questions: [repairQ, oldConfirmQ, recentConfirmQ],
+    skillStates: {},
+    questionMemory: {
+      q_repair: {
+        questionFamilyId: 'q_repair',
+        timesSeen: 1,
+        lastSeenAt: '2026-12-08T00:00:00Z',
+        lastAllCorrect: false,
+        intervalDays: 1,
+        easeFactor: 2.3,
+        lapseCount: 1,
+        nextDueAt: '2026-12-09T00:00:00Z',
+      },
+      q_old_confirm: {
+        questionFamilyId: 'q_old_confirm',
+        timesSeen: 1,
+        lastSeenAt: '2026-12-05T00:00:00Z',
+        lastAllCorrect: true,
+        intervalDays: 1,
+        easeFactor: 2.5,
+        lapseCount: 0,
+        nextDueAt: '2026-12-06T00:00:00Z',
+      },
+      q_recent_confirm: {
+        questionFamilyId: 'q_recent_confirm',
+        timesSeen: 1,
+        lastSeenAt: '2026-12-09T00:00:00Z', // 30h ago (<48h soft cooldown)
+        lastAllCorrect: true,
+        intervalDays: 1,
+        easeFactor: 2.5,
+        lapseCount: 0,
+        nextDueAt: '2026-12-10T00:00:00Z',
+      },
+    },
+    evidenceMap: {
+      q_repair__er_1: {
+        evidenceKey: 'q_repair__er_1',
+        questionFamilyId: 'q_repair',
+        questionId: 'q_repair_v1',
+        evidenceRevision: 'er_1',
+        section: 'MATH',
+        status: 'needs_repair',
+        cleanPassesCount: 0,
+        passTimestampsIso: [],
+        everCleanPassed: false,
+        firstSubmissionCleanPass: false,
+        attemptsCount: 1,
+        resetCount: 1,
+        lastAllCorrect: false,
+        policyVersion: 'v3_3stage_24h_7d',
+        updatedAtIso: '2026-12-08T00:00:00Z',
+      },
+      q_old_confirm__er_1: {
+        evidenceKey: 'q_old_confirm__er_1',
+        questionFamilyId: 'q_old_confirm',
+        questionId: 'q_old_confirm_v1',
+        evidenceRevision: 'er_1',
+        section: 'MATH',
+        status: 'correct_once',
+        cleanPassesCount: 1,
+        passTimestampsIso: ['2026-12-05T00:00:00Z'],
+        everCleanPassed: true,
+        firstSubmissionCleanPass: true,
+        attemptsCount: 1,
+        resetCount: 0,
+        lastAllCorrect: true,
+        nextEligibleAtIso: '2026-12-06T00:00:00Z',
+        policyVersion: 'v3_3stage_24h_7d',
+        updatedAtIso: '2026-12-05T00:00:00Z',
+      },
+      q_recent_confirm__er_1: {
+        evidenceKey: 'q_recent_confirm__er_1',
+        questionFamilyId: 'q_recent_confirm',
+        questionId: 'q_recent_confirm_v1',
+        evidenceRevision: 'er_1',
+        section: 'MATH',
+        status: 'correct_once',
+        cleanPassesCount: 1,
+        passTimestampsIso: ['2026-12-09T00:00:00Z'],
+        everCleanPassed: true,
+        firstSubmissionCleanPass: true,
+        attemptsCount: 1,
+        resetCount: 0,
+        lastAllCorrect: true,
+        nextEligibleAtIso: '2026-12-10T00:00:00Z',
+        policyVersion: 'v3_3stage_24h_7d',
+        updatedAtIso: '2026-12-09T00:00:00Z',
+      },
+    },
+    config: DEFAULT_LEARNING_CONFIG,
+    nowIso: '2026-12-10T06:00:00Z',
+    seed: 12,
+  });
+
+  const byId = new Map(candidates.map((c) => [c.q.questionFamilyId, c.priority]));
+  assert.ok(
+    (byId.get('q_repair') ?? -99) > (byId.get('q_old_confirm') ?? -99),
+    `Expected needs_repair (${byId.get('q_repair')}) > old due confirm (${byId.get('q_old_confirm')})`
+  );
+  assert.ok(
+    (byId.get('q_old_confirm') ?? -99) > (byId.get('q_recent_confirm') ?? -99),
+    `Expected old due confirm (${byId.get('q_old_confirm')}) > <48h recent confirm (${byId.get('q_recent_confirm')})`
+  );
+});

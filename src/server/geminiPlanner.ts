@@ -685,6 +685,7 @@ export async function decidePracticeQuestionOrderWithGemini<
   const { candidates, targetCount, effectiveCaps } = selectPracticeCandidates({
     mode: input.mode,
     sectionFilter: input.sectionFilter,
+    sectionDifficulty: input.dailyPlan?.sectionDifficulty,
     questions: input.questions,
     skillStates: input.skillStates,
     questionMemory: input.questionMemory,
@@ -721,6 +722,7 @@ export async function decidePracticeQuestionOrderWithGemini<
       isDue: c.isDue,
       isConfirmationDue: c.isConfirmationDue,
       isNeedsRepair: c.isNeedsRepair,
+      isUnseen: c.isUnseen,
       isOnCooldown: c.isOnCooldown,
       meanSkillMastery: c.meanSkillMastery,
     })),

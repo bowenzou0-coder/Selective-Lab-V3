@@ -43,6 +43,12 @@ export const DIFFICULTY_LOW_SHARE: Record<DifficultyPreset, number> = {
   hard: 0.2,
 };
 
+/** Minimum share of unseen/fresh items reserved per section in daily_adaptive sessions when unseen items exist. */
+export const DAILY_ADAPTIVE_MIN_FRESH_SHARE = 0.3;
+
+/** Soft cooldown (hours) before recently-correct confirmation items re-enter daily_adaptive at full review weight. */
+export const CONFIRMATION_SOFT_COOLDOWN_HOURS = 48;
+
 const READ_FORMAT_ORDER: Partial<Record<QuestionFormatType, number>> = {
   READ_FICTION_MCQ: 0,
   READ_VOCAB_CLOZE: 1,
@@ -426,6 +432,7 @@ export interface PracticeCandidateInfo<T extends SelectionQuestion = QuestionIte
   isDue: boolean;
   isConfirmationDue: boolean;
   isNeedsRepair: boolean;
+  isUnseen: boolean;
   isOnCooldown: boolean;
   meanSkillMastery: number;
   avgDifficulty: number;
@@ -442,10 +449,47 @@ function applyWarmUpOrder<T extends { avgDifficulty: number }>(items: T[], seed:
   return [...warm, ...rest];
 }
 
+function pickWithFreshFloor<
+  Q extends SelectionQuestion,
+  T extends { q: Q; priority: number; isUnseen?: boolean },
+>(
+  candidates: T[],
+  limit: number,
+  minFreshShare: number,
+  picker: (pool: T[], count: number) => T[]
+): T[] {
+  if (limit <= 0 || candidates.length === 0) return [];
+  if (minFreshShare <= 0 || limit < 2) {
+    return picker(candidates, limit);
+  }
+  const unseen = candidates.filter((c) => c.isUnseen);
+  if (unseen.length === 0) {
+    return picker(candidates, limit);
+  }
+  const freshTarget = Math.min(unseen.length, Math.max(1, Math.round(limit * minFreshShare)));
+  const freshPicked = picker(unseen, freshTarget);
+  if (freshPicked.length >= limit) {
+    return freshPicked.slice(0, limit);
+  }
+  const chosenIds = new Set(freshPicked.map((c) => c.q.questionId));
+  const chosenFamilies = new Set(freshPicked.map((c) => c.q.questionFamilyId));
+  const rest = candidates.filter(
+    (c) => !chosenIds.has(c.q.questionId) && !chosenFamilies.has(c.q.questionFamilyId)
+  );
+  return [...freshPicked, ...picker(rest, limit - freshPicked.length)];
+}
+
 function pickBlendedWithShare<
   Q extends SelectionQuestion,
-  T extends { q: Q; priority: number; avgDifficulty: number },
->(candidates: T[], limit: number, lowShare: number, seed: number, warmUpRamp = false): T[] {
+  T extends { q: Q; priority: number; avgDifficulty: number; isUnseen?: boolean },
+>(
+  candidates: T[],
+  limit: number,
+  lowShare: number,
+  seed: number,
+  warmUpRamp = false,
+  minFreshShare = 0
+): T[] {
   if (limit <= 0 || candidates.length === 0) return [];
   const clampedShare = Math.min(1, Math.max(0, lowShare));
   const lowBand = candidates.filter((c) => c.avgDifficulty <= DIFFICULTY_BLEND_LOW_CEILING);
@@ -453,8 +497,8 @@ function pickBlendedWithShare<
   const lowTarget = Math.round(limit * clampedShare);
   const highTarget = Math.max(0, limit - lowTarget);
 
-  const lowPicked = pickWithDiversity(lowBand, lowTarget);
-  const highPicked = pickWithDiversity(highBand, highTarget);
+  const lowPicked = pickWithFreshFloor(lowBand, lowTarget, minFreshShare, pickWithDiversity);
+  const highPicked = pickWithFreshFloor(highBand, highTarget, minFreshShare, pickWithDiversity);
   const chosen: T[] = [...lowPicked, ...highPicked];
 
   if (chosen.length < limit) {
@@ -511,8 +555,15 @@ function shuffleReadingPassageBlocks<Q extends SelectionQuestion, T extends { q:
 
 function pickReadingBlendedWithShare<
   Q extends SelectionQuestion,
-  T extends { q: Q; priority: number; avgDifficulty: number },
->(candidates: T[], limit: number, lowShare: number, seed: number, warmUpRamp = false): T[] {
+  T extends { q: Q; priority: number; avgDifficulty: number; isUnseen?: boolean },
+>(
+  candidates: T[],
+  limit: number,
+  lowShare: number,
+  seed: number,
+  warmUpRamp = false,
+  minFreshShare = 0
+): T[] {
   if (limit <= 0 || candidates.length === 0) return [];
   const clampedShare = Math.min(1, Math.max(0, lowShare));
 
@@ -538,8 +589,32 @@ function pickReadingBlendedWithShare<
   const lowTarget = Math.round(limit * clampedShare);
   const highTarget = Math.max(0, limit - lowTarget);
 
-  const lowPicked = lowTarget > 0 ? pickReadingCohesive(lowBand, lowTarget) : [];
-  const highPicked = highTarget > 0 ? pickReadingCohesive(highBand, highTarget) : [];
+  // Reserve a cohesive fresh passage share in the dominant band (or both bands for large sets)
+  // so overdue Reading reviews never crowd out unseen passages.
+  const freshTotal = minFreshShare > 0 && limit >= 3 ? Math.round(limit * minFreshShare) : 0;
+  let lowFreshShare = 0;
+  let highFreshShare = 0;
+  if (freshTotal > 0) {
+    if (freshTotal <= 6) {
+      if (clampedShare >= 0.5 && lowTarget > 0) {
+        lowFreshShare = Math.min(1, freshTotal / lowTarget);
+      } else if (highTarget > 0) {
+        highFreshShare = Math.min(1, freshTotal / highTarget);
+      }
+    } else {
+      lowFreshShare = minFreshShare;
+      highFreshShare = minFreshShare;
+    }
+  }
+
+  const lowPicked =
+    lowTarget > 0
+      ? pickWithFreshFloor(lowBand, lowTarget, lowFreshShare, pickReadingCohesive)
+      : [];
+  const highPicked =
+    highTarget > 0
+      ? pickWithFreshFloor(highBand, highTarget, highFreshShare, pickReadingCohesive)
+      : [];
   const chosen: T[] = [...lowPicked, ...highPicked];
 
   if (chosen.length < limit) {
@@ -666,10 +741,26 @@ function scorePracticeCandidates<T extends SelectionQuestion = QuestionItem>(inp
         ? 0
         : Math.min(1.8, Math.abs(avgDifficulty - targetDiff) * (secCal ? 0.85 : 0.45));
 
+      const lastSeenIso = mem?.lastSeenAt ?? ev?.lastAttemptAtIso;
+      const hoursSinceLastSeen = lastSeenIso ? (nowMs - Date.parse(lastSeenIso)) / 3_600_000 : Infinity;
+      const isRecentCorrectConfirm = Boolean(
+        mode === 'daily_adaptive' &&
+          !isNeedsRepair &&
+          (mem?.lastAllCorrect || ev?.lastAllCorrect) &&
+          hoursSinceLastSeen < CONFIRMATION_SOFT_COOLDOWN_HOURS
+      );
+
       let priority = 0;
-      if (isDue) priority += effectiveSpacedWeight;
-      if (isConfirmationDue) priority += effectiveSpacedWeight * 1.15;
-      if (isNeedsRepair) priority += effectiveWeakestWeight * 1.1;
+      if (isNeedsRepair) {
+        // Missed items get top review priority; overdue repair gets a mild nudge without full double-stacking.
+        priority += effectiveWeakestWeight * 1.15 + (isDue ? effectiveSpacedWeight * 0.35 : 0);
+      } else if (isConfirmationDue || isDue) {
+        // Avoid double-stacking isDue + isConfirmationDue, which previously outranked repairs and swamped zpdPenalty.
+        priority += effectiveSpacedWeight * (isConfirmationDue ? 1.05 : 1.0);
+        if (isRecentCorrectConfirm) {
+          priority -= 1.2;
+        }
+      }
       if (isUnseen) {
         priority += difficulty ? effectiveNoveltyWeight + 10.0 : effectiveNoveltyWeight;
       }
@@ -685,6 +776,7 @@ function scorePracticeCandidates<T extends SelectionQuestion = QuestionItem>(inp
         isDue,
         isConfirmationDue,
         isNeedsRepair,
+        isUnseen,
         isOnCooldown,
         meanSkillMastery: Number(meanSkillMastery.toFixed(3)),
         avgDifficulty,
@@ -794,14 +886,16 @@ export function selectPracticeCandidates<T extends SelectionQuestion = QuestionI
 } {
   const { scored, sectionLimit, effectiveCaps } = scorePracticeCandidates(input);
 
+  const minFreshShare = input.mode === 'daily_adaptive' ? DAILY_ADAPTIVE_MIN_FRESH_SHARE : 0;
+
   if (sectionLimit !== undefined) {
     const targetCount = Math.min(sectionLimit, scored.length);
     const poolLimit = Math.max(4, input.poolLimit ?? Math.max(24, targetCount * 2));
     const desiredPool = Math.min(scored.length, Math.max(targetCount * 2, poolLimit));
     const candidates =
       input.sectionFilter === 'READ'
-        ? pickReadingCohesive<T, PracticeCandidateInfo<T>>(scored, desiredPool)
-        : pickWithDiversity<T, PracticeCandidateInfo<T>>(scored, desiredPool);
+        ? pickWithFreshFloor(scored, desiredPool, minFreshShare, pickReadingCohesive)
+        : pickWithFreshFloor(scored, desiredPool, minFreshShare, pickWithDiversity);
     return { candidates, targetCount };
   }
 
@@ -816,9 +910,9 @@ export function selectPracticeCandidates<T extends SelectionQuestion = QuestionI
     targetCount += Math.min(cap, secScored.length);
     const secPoolCap = Math.min(secScored.length, Math.max(cap * 2, Math.min(8, cap + 4)));
     if (sec === 'READ') {
-      candidates.push(...pickReadingCohesive<T, PracticeCandidateInfo<T>>(secScored, secPoolCap));
+      candidates.push(...pickWithFreshFloor(secScored, secPoolCap, minFreshShare, pickReadingCohesive));
     } else {
-      candidates.push(...pickWithDiversity<T, PracticeCandidateInfo<T>>(secScored, secPoolCap));
+      candidates.push(...pickWithFreshFloor(secScored, secPoolCap, minFreshShare, pickWithDiversity));
     }
   }
 
@@ -834,6 +928,7 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
   input: PracticeSelectionInput<T>
 ): T[] {
   const { scored, sectionLimit, effectiveCaps } = scorePracticeCandidates(input);
+  const minFreshShare = input.mode === 'daily_adaptive' ? DAILY_ADAPTIVE_MIN_FRESH_SHARE : 0;
 
   if (sectionLimit !== undefined) {
     const secCal =
@@ -863,7 +958,8 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
           sectionLimit,
           secCal.lowBandShare,
           input.seed,
-          secCal.warmUpRamp
+          secCal.warmUpRamp,
+          minFreshShare
         ).map((item) => item.q);
       }
       return pickBlendedWithShare<T, PracticeCandidateInfo<T>>(
@@ -871,13 +967,14 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
         sectionLimit,
         secCal.lowBandShare,
         input.seed,
-        secCal.warmUpRamp
+        secCal.warmUpRamp,
+        minFreshShare
       ).map((item) => item.q);
     }
     if (input.sectionFilter === 'READ') {
-      return pickReadingCohesive<T, PracticeCandidateInfo<T>>(scored, sectionLimit).map((item) => item.q);
+      return pickWithFreshFloor(scored, sectionLimit, minFreshShare, pickReadingCohesive).map((item) => item.q);
     }
-    return pickWithDiversity<T, PracticeCandidateInfo<T>>(scored, sectionLimit).map((item) => item.q);
+    return pickWithFreshFloor(scored, sectionLimit, minFreshShare, pickWithDiversity).map((item) => item.q);
   }
 
   const caps = effectiveCaps || { READ: 10, MATH: 10, THINK: 10, WRIT: 0 };
@@ -918,7 +1015,8 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
             cap,
             secCal.lowBandShare,
             input.seed,
-            secCal.warmUpRamp
+            secCal.warmUpRamp,
+            minFreshShare
           ).map((item) => item.q)
         );
       } else {
@@ -928,14 +1026,15 @@ export function selectPracticeSession<T extends SelectionQuestion = QuestionItem
             cap,
             secCal.lowBandShare,
             input.seed,
-            secCal.warmUpRamp
+            secCal.warmUpRamp,
+            minFreshShare
           ).map((item) => item.q)
         );
       }
     } else if (sec === 'READ') {
-      picked.push(...pickReadingCohesive<T, PracticeCandidateInfo<T>>(secScored, cap).map((item) => item.q));
+      picked.push(...pickWithFreshFloor(secScored, cap, minFreshShare, pickReadingCohesive).map((item) => item.q));
     } else {
-      picked.push(...pickWithDiversity<T, PracticeCandidateInfo<T>>(secScored, cap).map((item) => item.q));
+      picked.push(...pickWithFreshFloor(secScored, cap, minFreshShare, pickWithDiversity).map((item) => item.q));
     }
   }
   return picked;
