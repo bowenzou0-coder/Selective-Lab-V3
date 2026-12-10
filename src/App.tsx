@@ -13,6 +13,7 @@ import { AdminPasswordGate, StudentPinGate } from './client/components/AuthGates
 import { ErrorBoundary } from './client/components/ErrorBoundary';
 import { createSession, loadSessionPlayer } from './client/sessionLaunch';
 import { StudioShell } from './client/components/TopNav';
+import { parseFlashcardsStudyPath } from './client/components/flashcards/flashcardUtils';
 import { useI18n } from './client/i18n';
 
 const loadHomeView = () => import('./client/components/HomeView');
@@ -20,6 +21,7 @@ const loadAdminView = () => import('./client/components/AdminView');
 const loadBenchmarksView = () => import('./client/components/BenchmarksView');
 const loadProgressView = () => import('./client/components/ProgressView');
 const loadSettingsView = () => import('./client/components/SettingsView');
+const loadFlashcardsView = () => import('./client/components/FlashcardsView');
 const loadOnboardingTour = () => import('./client/components/OnboardingTour');
 const loadGuidedSampleExam = () => import('./client/components/onboarding/GuidedSampleExamView');
 const HomeView = lazy(() => loadHomeView().then((m) => ({ default: m.HomeView })));
@@ -27,6 +29,7 @@ const AdminView = lazy(() => loadAdminView().then((m) => ({ default: m.AdminView
 const BenchmarksView = lazy(() => loadBenchmarksView().then((m) => ({ default: m.BenchmarksView })));
 const ProgressView = lazy(() => loadProgressView().then((m) => ({ default: m.ProgressView })));
 const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
+const FlashcardsView = lazy(() => loadFlashcardsView().then((m) => ({ default: m.FlashcardsView })));
 const OnboardingTour = lazy(() => loadOnboardingTour().then((m) => ({ default: m.OnboardingTour })));
 const GuidedSampleExamView = lazy(() =>
   loadGuidedSampleExam().then((m) => ({ default: m.GuidedSampleExamView }))
@@ -38,7 +41,9 @@ const PREFETCH_ROUTES: Record<string, { data?: CachedResourceKey; chunk?: () => 
   '/benchmarks': { data: 'benchmarks', chunk: loadBenchmarksView },
   '/progress': { data: 'progress', chunk: loadProgressView },
   '/settings': { data: 'settings', chunk: loadSettingsView },
+  '/flashcards': { chunk: loadFlashcardsView },
 };
+
 
 const ONBOARDING_STORAGE_PREFIX = 'selective_lab_onboarding_done:';
 const DRAFT_STORAGE_PREFIX = 'selective_lab_draft:';
@@ -122,6 +127,7 @@ export default function App() {
     else if (initialPath.startsWith('/benchmarks')) void loadBenchmarksView().catch(() => undefined);
     else if (initialPath.startsWith('/settings')) void loadSettingsView().catch(() => undefined);
     else if (initialPath.startsWith('/session/')) void loadSessionPlayer().catch(() => undefined);
+    else if (initialPath.startsWith('/flashcards')) void loadFlashcardsView().catch(() => undefined);
 
     api.getMe()
       .then((identity) => {
@@ -197,6 +203,7 @@ export default function App() {
         if (auth.role === 'admin') void loadAdminView().catch(() => undefined);
         return;
       }
+      if (href.startsWith('/flashcards') && !auth.flashcardsEnabled) return;
       const target = PREFETCH_ROUTES[href];
       if (!target) return;
       void target.chunk?.().catch(() => undefined);
@@ -313,6 +320,15 @@ export default function App() {
     }
   }, [auth, path]);
 
+  // Flashcards are private (Joy + admins): everyone else is silently sent home.
+  useEffect(() => {
+    if (!auth?.authenticated || auth.flashcardsEnabled) return;
+    if (path.startsWith('/flashcards')) {
+      window.history.replaceState({}, '', '/');
+      setPath('/');
+    }
+  }, [auth, path]);
+
   // Redirect non-admin accounts away from /admin so student accounts never see admin UI
   useEffect(() => {
     if (!auth?.authenticated || auth.role === 'admin') return;
@@ -348,6 +364,10 @@ export default function App() {
   const effectivePath = lockedPath ?? path;
   const isAdminRoute = effectivePath.startsWith('/admin');
   const isTutorialExamRoute = effectivePath === '/tutorial-exam';
+  const flashcardsEnabled = Boolean(auth?.authenticated && auth.flashcardsEnabled);
+  const isFlashcardsRoute = flashcardsEnabled && /^\/flashcards(?:\/|$)/.test(effectivePath);
+  // Full-viewport review room (no studio sidebar), like the Quiet Exam Room.
+  const isFlashcardsStudyRoute = isFlashcardsRoute && parseFlashcardsStudyPath(effectivePath) !== null;
   const sessionMatch = effectivePath.match(/^\/session\/([^/]+)$/);
   const speedInsightsRoute = sessionMatch
     ? '/session/[sessionId]'
@@ -355,13 +375,17 @@ export default function App() {
       ? '/tutorial-exam'
       : isAdminRoute
         ? '/admin'
-        : effectivePath.startsWith('/settings')
-          ? '/settings'
-          : effectivePath.startsWith('/benchmarks')
-            ? '/benchmarks'
-            : effectivePath.startsWith('/progress')
-              ? '/progress'
-              : '/';
+        : isFlashcardsStudyRoute
+          ? '/flashcards/study'
+          : isFlashcardsRoute
+            ? '/flashcards'
+            : effectivePath.startsWith('/settings')
+              ? '/settings'
+              : effectivePath.startsWith('/benchmarks')
+                ? '/benchmarks'
+                : effectivePath.startsWith('/progress')
+                  ? '/progress'
+                  : '/';
 
   const demoBanner = isDisposableDemo ? (
     <div
@@ -446,6 +470,7 @@ export default function App() {
               sessionId={decodeURIComponent(sessionMatch[1])}
               studentId={auth.studentId}
               isAdmin={auth.role === 'admin'}
+              flashcardsEnabled={flashcardsEnabled}
               onNavigate={navigate}
               onActiveSessionCleared={handleActiveSessionCleared}
               onLaunchSession={handleOpenSession}
@@ -454,11 +479,21 @@ export default function App() {
         </ErrorBoundary>
       </>
     );
+  } else if (isFlashcardsStudyRoute) {
+    // Quiet Review Room — no sidebar, the study room fills the viewport.
+    content = (
+      <ErrorBoundary resetKey={effectivePath} fullPage>
+        <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+          <FlashcardsView path={effectivePath} onNavigate={navigate} />
+        </Suspense>
+      </ErrorBoundary>
+    );
   } else {
     content = (
       <StudioShell
         currentPath={effectivePath}
         role={auth.role}
+        flashcardsEnabled={flashcardsEnabled}
         studentId={auth.studentId}
         email={auth.email}
         onNavigate={navigate}
@@ -473,6 +508,10 @@ export default function App() {
                 currentUserId={auth.studentId}
                 onOpenSession={(id) => navigate(`/session/${id}`)}
               />
+            </Suspense>
+          ) : isFlashcardsRoute ? (
+            <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+              <FlashcardsView path={effectivePath} onNavigate={navigate} />
             </Suspense>
           ) : effectivePath.startsWith('/settings') ? (
             <Suspense fallback={<RouteFallback label={t('app.loading')} />}>

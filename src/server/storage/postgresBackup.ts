@@ -1,6 +1,7 @@
 // Canonical backup export/restore for Postgres (kept out of the main repository file).
 import { type PoolClient } from 'pg';
 import type { BenchmarkReportRecord, DailyFocusPlan, ImportBatchRecord, LearnerPreferences, LearningConfig, MediaAssetRecord, PartAttemptRecord, QuestionFlagRecord, QuestionItem, QuestionMasteryEvidence, QuestionMemoryState, SessionQuestionSnapshot, SessionRecord, SkillState, StimulusGroup, WritingEvaluationRecord } from '../../shared/contracts.ts';
+import type { FlashcardCardRecord, FlashcardDeckRecord, FlashcardReviewLogRecord, FlashcardStateRecord } from '../../shared/flashcards.ts';
 import { type BackupRestoreReport, type CanonicalBackupBundle, type WritingSubmissionRecord } from './repository.ts';
 import { emptyRestoreReport, finalizeBackupBundle, validateIncomingBackupBundle } from './repositoryUtils.ts';
 
@@ -32,6 +33,18 @@ export async function exportPostgresBackup(transaction: Transaction): Promise<Ca
     );
     const flagsRes = await client.query<{ data: QuestionFlagRecord }>(
       'SELECT data FROM question_flags ORDER BY created_at DESC, flag_id ASC'
+    );
+    const fcDecksRes = await client.query<{ data: FlashcardDeckRecord }>(
+      'SELECT data FROM flashcard_decks ORDER BY owner_id ASC, deck_id ASC'
+    );
+    const fcCardsRes = await client.query<{ data: FlashcardCardRecord }>(
+      'SELECT data FROM flashcard_cards ORDER BY owner_id ASC, card_id ASC'
+    );
+    const fcStatesRes = await client.query<{ data: FlashcardStateRecord }>(
+      'SELECT data FROM flashcard_states ORDER BY owner_id ASC, card_id ASC'
+    );
+    const fcLogsRes = await client.query<{ data: FlashcardReviewLogRecord }>(
+      'SELECT data FROM flashcard_review_logs ORDER BY reviewed_at DESC, log_id ASC'
     );
     const usersRes = await client.query<{
       uid: string;
@@ -202,6 +215,10 @@ export async function exportPostgresBackup(transaction: Transaction): Promise<Ca
       configVersions: configs,
       mediaAssets: mediaRes.rows.map((r) => r.data),
       questionFlags: flagsRes.rows.map((r) => r.data),
+      flashcardDecks: fcDecksRes.rows.map((r) => r.data),
+      flashcardCards: fcCardsRes.rows.map((r) => r.data),
+      flashcardStates: fcStatesRes.rows.map((r) => r.data),
+      flashcardReviewLogs: fcLogsRes.rows.map((r) => r.data),
       users,
     });
   }, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -225,7 +242,8 @@ export async function restorePostgresBackup(
         `LOCK TABLE stimuli, questions, import_batches, admin_config_versions, media_assets, question_flags,
                     users, sessions, session_snapshots, part_attempts, skill_states, question_memory,
                     question_evidence, writing_submissions, writing_evaluations, daily_focus_plans,
-                    benchmark_reports, learner_preferences
+                    benchmark_reports, learner_preferences,
+                    flashcard_decks, flashcard_cards, flashcard_states, flashcard_review_logs
          IN SHARE ROW EXCLUSIVE MODE`
       );
     }
@@ -354,6 +372,10 @@ export async function restorePostgresBackup(
       dailyFocusPlans: 0,
       benchmarkReports: 0,
       learnerPreferences: 0,
+      flashcardDecks: 0,
+      flashcardCards: 0,
+      flashcardStates: 0,
+      flashcardReviewLogs: 0,
     };
 
     for (const s of bundle.stimuli) {
@@ -569,6 +591,43 @@ export async function restorePostgresBackup(
         );
         applied.learnerPreferences += prRes.rowCount ?? 0;
       }
+    }
+
+    for (const d of bundle.flashcardDecks || []) {
+      const res = await client.query(
+        `INSERT INTO flashcard_decks (owner_id, deck_id, name, sort_order, archived, data, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7::timestamptz, NOW()))
+         ON CONFLICT (owner_id, deck_id) DO NOTHING`,
+        [d.ownerId, d.deckId, d.name, d.sortOrder ?? 0, Boolean(d.archived), JSON.stringify(d), d.updatedAtIso || null]
+      );
+      applied.flashcardDecks = (applied.flashcardDecks ?? 0) + (res.rowCount ?? 0);
+    }
+    for (const c of bundle.flashcardCards || []) {
+      const res = await client.query(
+        `INSERT INTO flashcard_cards (owner_id, card_id, deck_id, suspended, data, updated_at)
+         VALUES ($1, $2, $3, $4, $5, COALESCE($6::timestamptz, NOW()))
+         ON CONFLICT (owner_id, card_id) DO NOTHING`,
+        [c.ownerId, c.cardId, c.deckId, Boolean(c.suspended), JSON.stringify(c), c.updatedAtIso || null]
+      );
+      applied.flashcardCards = (applied.flashcardCards ?? 0) + (res.rowCount ?? 0);
+    }
+    for (const s of bundle.flashcardStates || []) {
+      const res = await client.query(
+        `INSERT INTO flashcard_states (owner_id, card_id, state, due_at, data, updated_at)
+         VALUES ($1, $2, $3, COALESCE($4::timestamptz, NOW()), $5, COALESCE($6::timestamptz, NOW()))
+         ON CONFLICT (owner_id, card_id) DO NOTHING`,
+        [s.ownerId, s.cardId, s.state, s.dueAtIso || null, JSON.stringify(s), s.updatedAtIso || null]
+      );
+      applied.flashcardStates = (applied.flashcardStates ?? 0) + (res.rowCount ?? 0);
+    }
+    for (const l of bundle.flashcardReviewLogs || []) {
+      const res = await client.query(
+        `INSERT INTO flashcard_review_logs (log_id, owner_id, card_id, rating, reviewed_at, data)
+         VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, NOW()), $6)
+         ON CONFLICT (log_id) DO NOTHING`,
+        [l.logId, l.ownerId, l.cardId, l.rating, l.reviewedAtIso || null, JSON.stringify(l)]
+      );
+      applied.flashcardReviewLogs = (applied.flashcardReviewLogs ?? 0) + (res.rowCount ?? 0);
     }
 
     return {

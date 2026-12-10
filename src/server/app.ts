@@ -15,6 +15,7 @@ import { registerAdminLearnerRoutes } from './routes/adminLearners.ts';
 import { registerAdminSystemRoutes } from './routes/adminSystem.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerBenchmarkRoutes } from './routes/benchmarks.ts';
+import { registerFlashcardRoutes } from './routes/flashcards.ts';
 import { registerSessionRoutes } from './routes/sessions.ts';
 import { registerStudentRoutes } from './routes/student.ts';
 import { registerStudentProgressRoutes } from './routes/studentProgress.ts';
@@ -48,7 +49,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<{ app: 
   // Admin bank pages are ~200 KB of JSON; gzip/brotli them (no-op if a proxy already compressed).
   app.use(compression({ threshold: 1024 }));
   app.use('/api', requireSameOriginMutation);
-  app.use(['/api/auth', '/api/student', '/api/admin'], (_req, res, next) => {
+  app.use(['/api/auth', '/api/student', '/api/admin', '/api/flashcards'], (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
@@ -77,6 +78,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<{ app: 
   registerAdminLearnerRoutes(app, ctx);
   registerAdminBankRoutes(app, ctx);
   registerAdminSystemRoutes(app, ctx);
+  registerFlashcardRoutes(app, ctx);
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API endpoint not found.' }));
   if (!options.skipVite) {

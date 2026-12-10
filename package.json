@@ -14,6 +14,10 @@
     "test": "tsx --test src/shared/*.test.ts src/client/*.test.ts src/server/*.test.ts src/server/storage/*.test.ts",
     "deploy": "vercel --prod",
     "db:push": "tsx scripts/push-manifest.ts",
+    "flashcards:push": "tsx scripts/flashcards-cli.ts push",
+    "flashcards:pull": "tsx scripts/flashcards-cli.ts pull",
+    "flashcards:delete": "tsx scripts/flashcards-cli.ts delete",
+    "flashcards:stats": "tsx scripts/flashcards-cli.ts stats",
     "test:e2e": "playwright test"
   },
   "dependencies": {

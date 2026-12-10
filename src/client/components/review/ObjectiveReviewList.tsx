@@ -1,7 +1,13 @@
-import { memo, useEffect, useRef } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Minus, X, XCircle } from 'lucide-react';
+import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Layers, Minus, X, XCircle } from 'lucide-react';
 import { useI18n } from '../../i18n';
-import type { StudentQuestionView } from '../../../shared/contracts';
+import type { MarkingResult, StudentQuestionView } from '../../../shared/contracts';
+import { buildSelectiveFlashcardDraft, type FlashcardDraft } from '../flashcards/flashcardUtils';
+import { Toast } from '../ui/Toast';
+
+const CardEditorSheet = lazy(() =>
+  import('../flashcards/CardEditorSheet').then((m) => ({ default: m.CardEditorSheet }))
+);
 
 export type ReviewFilter = 'all' | 'incorrect' | 'unanswered';
 export type ItemStatus = { isCorrect: boolean; hasIncorrect: boolean; hasUnanswered: boolean };
@@ -189,5 +195,63 @@ export function ReviewPrevNext({
         <ArrowRight className="w-4 h-4" />
       </button>
     </div>
+  );
+}
+
+/**
+ * Quiet "Save to flashcards" action beside Flag on a reviewed objective question (Joy + admins).
+ * Opens the card editor prefilled with the prompt, the correct option and the worked explanation.
+ */
+export function SaveToFlashcardsButton({
+  question,
+  results,
+}: {
+  question: StudentQuestionView;
+  results: MarkingResult[];
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  // Snapshot the prefill when opened so re-renders of the review never reset the open form.
+  const [draft, setDraft] = useState<FlashcardDraft | null>(null);
+  const [savedIds, setSavedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [toast, setToast] = useState('');
+  const saved = savedIds.has(question.questionId);
+
+  return (
+    <>
+      {saved ? (
+        <span className="inline-flex h-11 items-center gap-1.5 px-2 text-[13px] font-medium text-mastered-text">
+          <Check className="h-4 w-4" aria-hidden="true" />
+          {t('flash.savedToFlashcards')}
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(buildSelectiveFlashcardDraft(question, results));
+            setOpen(true);
+          }}
+          className="inline-flex h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 text-[13px] font-medium text-ink-soft transition-tactile hover:text-ink"
+        >
+          <Layers className="h-4 w-4" aria-hidden="true" />
+          {t('flash.saveToFlashcards')}
+        </button>
+      )}
+      {draft && (
+        <Suspense fallback={null}>
+          <CardEditorSheet
+            open={open}
+            onClose={() => setOpen(false)}
+            draft={draft}
+            onSaved={() => {
+              const savedId = draft.sourceQuestionId;
+              if (savedId) setSavedIds((prev) => new Set(prev).add(savedId));
+              setToast(t('flash.savedToFlashcards'));
+            }}
+          />
+        </Suspense>
+      )}
+      <Toast message={toast} onDismiss={() => setToast('')} />
+    </>
   );
 }

@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { AddressInfo } from 'node:net';
+import { createApp } from './app.ts';
+import { AUTH_COOKIE_NAME, signSessionToken } from './auth.ts';
+import { MemoryRepository } from './storage/memoryRepository.ts';
+import { JOY_FLASHCARD_EMAIL, JOY_FLASHCARD_OWNER_ID } from '../shared/flashcards.ts';
+
+async function startTestServer() {
+  const repo = new MemoryRepository();
+  const { app } = await createApp({ repo, skipVite: true, skipSeed: true });
+  const server = app.listen(0);
+  const { port } = server.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${port}`;
+  return {
+    repo,
+    baseUrl,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+function cookieFor(identity: Parameters<typeof signSessionToken>[0]): string {
+  return `${AUTH_COOKIE_NAME}=${signSessionToken(identity)}`;
+}
+
+test('Flashcards API strictly enforces Joy Zou + Admin access control', async () => {
+  const prevAdmins = process.env.ADMIN_EMAILS;
+  process.env.ADMIN_EMAILS = 'admin.test@gmail.com';
+  const srv = await startTestServer();
+  try {
+    // 1. Unauthenticated -> 401
+    const unauth = await fetch(`${srv.baseUrl}/api/flashcards/decks`);
+    assert.equal(unauth.status, 401);
+
+    // 2. Other student -> flashcardsEnabled: false & 404 on /api/flashcards/*
+    const otherCookie = cookieFor({
+      role: 'student',
+      studentId: 'google_999999999999999999999',
+      email: 'someone.else@gmail.com',
+      googleSub: '999999999999999999999',
+      authMethod: 'google',
+    });
+    const otherMe = await fetch(`${srv.baseUrl}/api/auth/me`, { headers: { Cookie: otherCookie } }).then((r) => r.json());
+    assert.equal(otherMe.flashcardsEnabled, false);
+    const otherDecks = await fetch(`${srv.baseUrl}/api/flashcards/decks`, { headers: { Cookie: otherCookie } });
+    assert.equal(otherDecks.status, 404);
+
+    // 3. Joy Zou -> flashcardsEnabled: true & 200
+    const joyCookie = cookieFor({
+      role: 'student',
+      studentId: JOY_FLASHCARD_OWNER_ID,
+      email: JOY_FLASHCARD_EMAIL,
+      googleSub: '118256779606068039729',
+      authMethod: 'google',
+    });
+    const joyMe = await fetch(`${srv.baseUrl}/api/auth/me`, { headers: { Cookie: joyCookie } }).then((r) => r.json());
+    assert.equal(joyMe.flashcardsEnabled, true);
+    const joyDecks = await fetch(`${srv.baseUrl}/api/flashcards/decks`, { headers: { Cookie: joyCookie } });
+    assert.equal(joyDecks.status, 200);
+
+    // 4. Admin -> flashcardsEnabled: true & shares Joy's collection
+    const adminCookie = cookieFor({
+      role: 'admin',
+      studentId: 'google_admin_sub_12345',
+      email: 'admin.test@gmail.com',
+      googleSub: 'admin_sub_12345',
+      authMethod: 'google',
+    });
+    const adminMe = await fetch(`${srv.baseUrl}/api/auth/me`, { headers: { Cookie: adminCookie } }).then((r) => r.json());
+    assert.equal(adminMe.flashcardsEnabled, true);
+
+    const created = await fetch(`${srv.baseUrl}/api/flashcards/cards`, {
+      method: 'POST',
+      headers: { Cookie: adminCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cardId: 'sync_test_1',
+        deckName: 'Selective::Maths',
+        front: 'What is 15^2?',
+        back: '225',
+        tags: ['squares'],
+      }),
+    });
+    assert.equal(created.status, 201);
+
+    // Immediately visible to Joy without extra sync step
+    const joyQueue = await fetch(`${srv.baseUrl}/api/flashcards/queue`, {
+      headers: { Cookie: joyCookie },
+    }).then((r) => r.json());
+    assert.equal(joyQueue.items.length, 1);
+    assert.equal(joyQueue.items[0].card.cardId, 'sync_test_1');
+  } finally {
+    if (prevAdmins === undefined) delete process.env.ADMIN_EMAILS;
+    else process.env.ADMIN_EMAILS = prevAdmins;
+    await srv.close();
+  }
+});
+
+test('Flashcards lifecycle: review, undo, idempotent re-import preserves FSRS, delete & backup round-trip', async () => {
+  const srv = await startTestServer();
+  try {
+    const joyCookie = cookieFor({
+      role: 'student',
+      studentId: JOY_FLASHCARD_OWNER_ID,
+      email: JOY_FLASHCARD_EMAIL,
+      googleSub: '118256779606068039729',
+      authMethod: 'google',
+    });
+
+    // Import 2 cards
+    const imp = await fetch(`${srv.baseUrl}/api/flashcards/import`, {
+      method: 'POST',
+      headers: { Cookie: joyCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        decks: [{ name: 'Selective::Reading', section: 'READ' }],
+        cards: [
+          { cardId: 'vocab_1', deck: 'Selective::Reading', front: 'Define "ephemeral"', back: 'Lasting for a very short time' },
+          { cardId: 'vocab_2', deck: 'Selective::Reading', cardType: 'cloze', front: 'A {{c1::metaphor}} compares two things without like or as.' },
+        ],
+      }),
+    }).then((r) => r.json());
+    assert.equal(imp.ok, true);
+    assert.equal(imp.result.cardsCreated, 2);
+
+    // Review vocab_1 as Easy (graduates to review)
+    const rev = await fetch(`${srv.baseUrl}/api/flashcards/reviews`, {
+      method: 'POST',
+      headers: { Cookie: joyCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cardId: 'vocab_1', rating: 4, durationMs: 3200 }),
+    }).then((r) => r.json());
+    assert.equal(rev.card.state.state, 'review');
+    assert.equal(rev.card.state.reps, 1);
+
+    // Re-import vocab_1 with updated wording -> FSRS state must remain intact
+    const reimp = await fetch(`${srv.baseUrl}/api/flashcards/import`, {
+      method: 'POST',
+      headers: { Cookie: joyCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cards: [
+          { cardId: 'vocab_1', deck: 'Selective::Reading', front: 'Define "ephemeral" (adj.)', back: 'Short-lived; transitory' },
+        ],
+      }),
+    }).then((r) => r.json());
+    assert.equal(reimp.result.cardsUpdated, 1);
+
+    const cardAfterReimp = await srv.repo.getFlashcard(JOY_FLASHCARD_OWNER_ID, 'vocab_1');
+    assert.equal(cardAfterReimp?.card.front, 'Define "ephemeral" (adj.)');
+    assert.equal(cardAfterReimp?.state.state, 'review');
+    assert.equal(cardAfterReimp?.state.reps, 1);
+
+    // Undo review -> restores card to new state
+    const undo = await fetch(`${srv.baseUrl}/api/flashcards/reviews/undo`, {
+      method: 'POST',
+      headers: { Cookie: joyCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ logId: rev.logId }),
+    }).then((r) => r.json());
+    assert.equal(undo.undone, true);
+    assert.equal(undo.restoredCard.state.state, 'new');
+    assert.equal(undo.restoredCard.state.reps, 0);
+
+    // Stats endpoint returns 84-day heatmap & 7-day forecast
+    const stats = await fetch(`${srv.baseUrl}/api/flashcards/stats`, {
+      headers: { Cookie: joyCookie },
+    }).then((r) => r.json());
+    assert.equal(stats.totalCards, 2);
+    assert.equal(stats.heatmap.length, 84);
+    assert.equal(stats.forecast7d.length, 7);
+
+    // Backup & restore round-trip
+    const backup = await srv.repo.exportFullBackup();
+    assert.equal(backup.flashcardCards?.length, 2);
+    const freshRepo = new MemoryRepository();
+    const restored = await freshRepo.restoreFullBackup(backup, { dryRun: false });
+    assert.equal(restored.valid, true);
+    assert.equal(restored.applied.flashcardCards, 2);
+
+    // Delete card
+    const del = await fetch(`${srv.baseUrl}/api/flashcards/cards/vocab_2`, {
+      method: 'DELETE',
+      headers: { Cookie: joyCookie },
+    });
+    assert.equal(del.status, 200);
+    assert.equal(await srv.repo.getFlashcard(JOY_FLASHCARD_OWNER_ID, 'vocab_2'), null);
+  } finally {
+    await srv.close();
+  }
+});

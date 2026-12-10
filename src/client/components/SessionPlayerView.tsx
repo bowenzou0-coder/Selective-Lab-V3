@@ -53,6 +53,8 @@ interface SessionPlayerViewProps {
   sessionId: string;
   studentId?: string;
   isAdmin: boolean;
+  /** Shows "Save to flashcards" in post-submission review (Joy + admins only). */
+  flashcardsEnabled?: boolean;
   onNavigate: (path: string) => void;
   onActiveSessionCleared?: () => void;
   /** Opens (and locks onto) a newly created session, e.g. a repair drill launched from review. */
@@ -63,6 +65,7 @@ export function SessionPlayerView({
   sessionId,
   studentId = 'default-student',
   isAdmin,
+  flashcardsEnabled = false,
   onNavigate,
   onActiveSessionCleared,
   onLaunchSession,
@@ -1306,6 +1309,7 @@ export function SessionPlayerView({
           sessionTitle={session.title}
           sessionMode={session.mode}
           onStartRepairDrill={onLaunchSession}
+          flashcardsEnabled={flashcardsEnabled}
           correctSlots={session.correctSlots}
           totalSlots={session.totalSlots}
           elapsedSec={session.checkpoint?.elapsedSec ?? clock.getElapsedSec()}

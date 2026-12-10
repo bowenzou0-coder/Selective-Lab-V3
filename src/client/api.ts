@@ -37,11 +37,26 @@ import type {
   QuestionCompletionStatus,
   QuestionProgressMeta,
 } from '../shared/bankStatus';
+import type {
+  FlashcardDeckConfig,
+  FlashcardDeckRecord,
+  FlashcardDeckSummary,
+  FlashcardFlagColor,
+  FlashcardImportManifest,
+  FlashcardImportResult,
+  FlashcardQueueResponse,
+  FlashcardSection,
+  FlashcardStatsResponse,
+  FlashcardType,
+  FlashcardWithState,
+} from '../shared/flashcards';
+import type { FsrsRating } from '../shared/fsrs';
 
 export type AuthState = {
   backendName?: string;
   isDisposableDemo?: boolean;
   localDevPinEnabled?: boolean;
+  flashcardsEnabled?: boolean;
 } & (
   | {
       authenticated: true;
@@ -1174,4 +1189,141 @@ export const api = {
         body: JSON.stringify({ payload, dryRun, studentId }),
       }
     )),
+
+  // Flashcards (Joy Zou + admins only; all mutations write directly to Neon Postgres)
+  getFlashcardDecks: () =>
+    request<{
+      decks: FlashcardDeckSummary[];
+      todayReviewed: number;
+      streakDays: number;
+      retentionRate30d: number | null;
+      serverTimeIso: string;
+    }>('/api/flashcards/decks'),
+  saveFlashcardDeck: (payload: {
+    deckId?: string;
+    name: string;
+    description?: string;
+    section?: FlashcardSection;
+    config?: Partial<FlashcardDeckConfig>;
+    sortOrder?: number;
+  }) =>
+    request<{ deck: FlashcardDeckRecord }>('/api/flashcards/decks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateFlashcardDeck: (
+    deckId: string,
+    payload: {
+      name?: string;
+      description?: string;
+      section?: FlashcardSection;
+      config?: Partial<FlashcardDeckConfig>;
+      archived?: boolean;
+    }
+  ) =>
+    request<{ deck: FlashcardDeckRecord }>(`/api/flashcards/decks/${encodeURIComponent(deckId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteFlashcardDeck: (deckId: string) =>
+    request<{ ok: boolean; deletedDeck: boolean; deletedCards: number }>(
+      `/api/flashcards/decks/${encodeURIComponent(deckId)}`,
+      { method: 'DELETE' }
+    ),
+  getFlashcardQueue: (deckId?: string, limit?: number) => {
+    const qs = new URLSearchParams();
+    if (deckId) qs.set('deckId', deckId);
+    if (limit) qs.set('limit', String(limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<FlashcardQueueResponse>(`/api/flashcards/queue${suffix}`);
+  },
+  submitFlashcardReview: (payload: { cardId: string; rating: FsrsRating; durationMs: number }) =>
+    request<{
+      card: FlashcardWithState;
+      logId: string;
+      becameLeech: boolean;
+      autoSuspended: boolean;
+    }>('/api/flashcards/reviews', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  undoFlashcardReview: (logId?: string) =>
+    request<{ undone: boolean; restoredCard: FlashcardWithState | null }>('/api/flashcards/reviews/undo', {
+      method: 'POST',
+      body: JSON.stringify(logId ? { logId } : {}),
+    }),
+  listFlashcards: (params: {
+    deckId?: string;
+    search?: string;
+    tag?: string;
+    state?: 'new' | 'learning' | 'review' | 'relearning' | 'suspended' | 'leech' | 'due';
+    flagColor?: FlashcardFlagColor;
+    page?: number;
+    pageSize?: number;
+  } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.deckId) qs.set('deckId', params.deckId);
+    if (params.search) qs.set('search', params.search);
+    if (params.tag) qs.set('tag', params.tag);
+    if (params.state) qs.set('state', params.state);
+    if (params.flagColor) qs.set('flagColor', params.flagColor);
+    if (params.page) qs.set('page', String(params.page));
+    if (params.pageSize) qs.set('pageSize', String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{
+      items: FlashcardWithState[];
+      total: number;
+      page: number;
+      pageSize: number;
+      allTags: string[];
+    }>(`/api/flashcards/cards${suffix}`);
+  },
+  createFlashcard: (payload: {
+    cardId?: string;
+    deckId?: string;
+    deckName?: string;
+    cardType?: FlashcardType;
+    front: string;
+    back?: string;
+    extra?: string;
+    visual?: VisualSpec;
+    tags?: string[];
+    sourceQuestionId?: string | null;
+    flagColor?: FlashcardFlagColor;
+  }) =>
+    request<{ item: FlashcardWithState }>('/api/flashcards/cards', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateFlashcard: (
+    cardId: string,
+    patch: {
+      deckId?: string;
+      cardType?: FlashcardType;
+      front?: string;
+      back?: string;
+      extra?: string;
+      visual?: VisualSpec | null;
+      tags?: string[];
+      suspended?: boolean;
+      buryForToday?: boolean;
+      buriedUntilIso?: string | null;
+      flagColor?: FlashcardFlagColor;
+      resetProgress?: boolean;
+    }
+  ) =>
+    request<{ item: FlashcardWithState }>(`/api/flashcards/cards/${encodeURIComponent(cardId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteFlashcard: (cardId: string) =>
+    request<{ ok: boolean; cardId: string }>(`/api/flashcards/cards/${encodeURIComponent(cardId)}`, {
+      method: 'DELETE',
+    }),
+  getFlashcardStats: () => request<FlashcardStatsResponse>('/api/flashcards/stats'),
+  importFlashcards: (manifest: FlashcardImportManifest, dryRun = false) =>
+    request<{ ok: boolean; result: FlashcardImportResult }>('/api/flashcards/import', {
+      method: 'POST',
+      body: JSON.stringify({ manifest, dryRun }),
+    }),
 };

@@ -24,6 +24,7 @@ import {
   ReviewFilterTabs,
   ReviewItemPills,
   ReviewPrevNext,
+  SaveToFlashcardsButton,
   type ItemStatus,
   type ReviewFilter,
 } from './review/ObjectiveReviewList';
@@ -61,6 +62,8 @@ interface PostSubmissionReviewProps {
   onStartRepairDrill?: (sessionId: string) => void;
   /** Disable ephemeral AI similar-question generation in local tutorial sandboxes. */
   allowSimilarPractice?: boolean;
+  /** Shows "Save to flashcards" on each objective question (Joy + admins only). */
+  flashcardsEnabled?: boolean;
 }
 
 /** "Time traps: 3 7" style group; each number jumps to that question. */
@@ -142,6 +145,7 @@ export function PostSubmissionReview({
   onViewBenchmarks,
   onStartRepairDrill,
   allowSimilarPractice = true,
+  flashcardsEnabled = false,
 }: PostSubmissionReviewProps) {
   const { t, sectionShortLabel } = useI18n();
   const [writingReview, setWritingReview] = useState(initialWritingReview || []);
@@ -724,6 +728,12 @@ export function PostSubmissionReview({
                           : t('similar.practiseFiveBtn')}
                     </span>
                   </button>
+                )}
+                {flashcardsEnabled && !isActiveWriting && (
+                  <SaveToFlashcardsButton
+                    question={activeQuestion}
+                    results={reviewResults[activeQuestion.questionId] || []}
+                  />
                 )}
                 <FlagQuestionButton flagging={flagging} questionId={activeQuestion.questionId} />
               </div>

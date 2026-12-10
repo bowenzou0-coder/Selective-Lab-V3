@@ -1,0 +1,323 @@
+import type { Express } from 'express';
+import { requireFlashcardsAccess, type AuthenticatedRequest } from '../auth.ts';
+import type { AppContext } from '../context.ts';
+import { NotFoundError } from '../storage/repository.ts';
+import {
+  JOY_FLASHCARD_OWNER_ID,
+  normalizeFlashcardFlag,
+  normalizeFlashcardSection,
+  validateFlashcardManifest,
+  type FlashcardFlagColor,
+} from '../../shared/flashcards.ts';
+import type { FsrsRating } from '../../shared/fsrs.ts';
+
+/**
+ * Private Flashcards API (/api/flashcards/*).
+ * Strictly restricted to Joy Zou and admins via requireFlashcardsAccess.
+ * All operations target JOY_FLASHCARD_OWNER_ID so Joy's iPad, admin edits,
+ * and CLI pushes stay immediately synchronized in Neon Postgres.
+ */
+export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
+  const { repo } = ctx;
+  const OWNER = JOY_FLASHCARD_OWNER_ID;
+
+  // -------------------------------------------------------------------------
+  // Decks
+  // -------------------------------------------------------------------------
+  app.get('/api/flashcards/decks', requireFlashcardsAccess, async (_req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const [decks, stats] = await Promise.all([
+        repo.listFlashcardDecks(OWNER),
+        repo.getFlashcardStats(OWNER),
+      ]);
+      res.json({
+        decks,
+        todayReviewed: stats.todayReviewed,
+        streakDays: stats.streakDays,
+        retentionRate30d: stats.retentionRate30d,
+        serverTimeIso: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error('GET /api/flashcards/decks error:', err);
+      res.status(500).json({ error: 'Failed to load flashcard decks.' });
+    }
+  });
+
+  app.post('/api/flashcards/decks', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const body = req.body ?? {};
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!name) {
+        res.status(400).json({ error: 'Deck name is required.' });
+        return;
+      }
+      const deck = await repo.upsertFlashcardDeck({
+        deckId: typeof body.deckId === 'string' && body.deckId.trim() ? body.deckId.trim() : undefined,
+        ownerId: OWNER,
+        name,
+        description: typeof body.description === 'string' ? body.description : undefined,
+        section: body.section ? normalizeFlashcardSection(body.section) : undefined,
+        config: body.config && typeof body.config === 'object' ? body.config : undefined,
+        sortOrder: typeof body.sortOrder === 'number' ? body.sortOrder : undefined,
+      });
+      res.status(201).json({ deck });
+    } catch (err) {
+      console.error('POST /api/flashcards/decks error:', err);
+      res.status(500).json({ error: 'Failed to save flashcard deck.' });
+    }
+  });
+
+  app.patch('/api/flashcards/decks/:deckId', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const body = req.body ?? {};
+      const existingDecks = await repo.listFlashcardDecks(OWNER);
+      const existing = existingDecks.find((d) => d.deckId === req.params.deckId);
+      if (!existing) {
+        res.status(404).json({ error: 'Deck not found.' });
+        return;
+      }
+      const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : existing.name;
+      const deck = await repo.upsertFlashcardDeck({
+        deckId: existing.deckId,
+        ownerId: OWNER,
+        name,
+        description: typeof body.description === 'string' ? body.description : existing.description,
+        section: body.section ? normalizeFlashcardSection(body.section) : existing.section,
+        config: body.config && typeof body.config === 'object' ? body.config : existing.config,
+        sortOrder: typeof body.sortOrder === 'number' ? body.sortOrder : existing.sortOrder,
+        archived: typeof body.archived === 'boolean' ? body.archived : existing.archived,
+      });
+      res.json({ deck });
+    } catch (err) {
+      console.error('PATCH /api/flashcards/decks/:deckId error:', err);
+      res.status(500).json({ error: 'Failed to update flashcard deck.' });
+    }
+  });
+
+  app.delete('/api/flashcards/decks/:deckId', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const result = await repo.deleteFlashcardDeck(OWNER, req.params.deckId);
+      if (!result.deletedDeck) {
+        res.status(404).json({ error: 'Deck not found.' });
+        return;
+      }
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      console.error('DELETE /api/flashcards/decks/:deckId error:', err);
+      res.status(500).json({ error: 'Failed to delete flashcard deck.' });
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Study Queue, Reviews & Undo
+  // -------------------------------------------------------------------------
+  app.get('/api/flashcards/queue', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const deckId = typeof req.query.deckId === 'string' && req.query.deckId.trim() ? req.query.deckId.trim() : undefined;
+      const limit = req.query.limit ? Number(req.query.limit) : undefined;
+      const queue = await repo.getFlashcardStudyQueue(OWNER, {
+        deckId,
+        limit: Number.isFinite(limit) ? limit : undefined,
+      });
+      res.json(queue);
+    } catch (err) {
+      console.error('GET /api/flashcards/queue error:', err);
+      res.status(500).json({ error: 'Failed to load study queue.' });
+    }
+  });
+
+  app.post('/api/flashcards/reviews', requireFlashcardsAccess, async (req: AuthenticatedRequest, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const body = req.body ?? {};
+      const cardId = typeof body.cardId === 'string' ? body.cardId.trim() : '';
+      const rating = Number(body.rating);
+      const durationMs = Number(body.durationMs ?? 0);
+      if (!cardId || ![1, 2, 3, 4].includes(rating)) {
+        res.status(400).json({ error: 'Valid cardId and rating (1-4) are required.' });
+        return;
+      }
+      const result = await repo.submitFlashcardReview(OWNER, {
+        cardId,
+        rating: rating as FsrsRating,
+        durationMs: Number.isFinite(durationMs) ? durationMs : 0,
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof NotFoundError || (err instanceof Error && err.message.includes('not found'))) {
+        res.status(404).json({ error: 'Flashcard not found.' });
+        return;
+      }
+      console.error('POST /api/flashcards/reviews error:', err);
+      res.status(500).json({ error: 'Failed to record flashcard review.' });
+    }
+  });
+
+  app.post('/api/flashcards/reviews/undo', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const logId = typeof req.body?.logId === 'string' && req.body.logId.trim() ? req.body.logId.trim() : undefined;
+      const result = await repo.undoLastFlashcardReview(OWNER, logId);
+      res.json(result);
+    } catch (err) {
+      console.error('POST /api/flashcards/reviews/undo error:', err);
+      res.status(500).json({ error: 'Failed to undo flashcard review.' });
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Cards Browser & CRUD
+  // -------------------------------------------------------------------------
+  app.get('/api/flashcards/cards', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const stateParam = typeof req.query.state === 'string' ? req.query.state : undefined;
+      const validStates = new Set(['new', 'learning', 'review', 'relearning', 'suspended', 'leech', 'due']);
+      const flagParam = typeof req.query.flagColor === 'string' ? req.query.flagColor : undefined;
+      const validFlags = new Set(['none', 'red', 'orange', 'green', 'blue']);
+
+      const result = await repo.listFlashcards(OWNER, {
+        deckId: typeof req.query.deckId === 'string' && req.query.deckId.trim() ? req.query.deckId.trim() : undefined,
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+        tag: typeof req.query.tag === 'string' && req.query.tag.trim() ? req.query.tag.trim() : undefined,
+        state: stateParam && validStates.has(stateParam)
+          ? (stateParam as 'new' | 'learning' | 'review' | 'relearning' | 'suspended' | 'leech' | 'due')
+          : undefined,
+        flagColor: flagParam && validFlags.has(flagParam) ? (flagParam as FlashcardFlagColor) : undefined,
+        page: req.query.page ? Number(req.query.page) : 1,
+        pageSize: req.query.pageSize ? Number(req.query.pageSize) : 50,
+      });
+      res.json(result);
+    } catch (err) {
+      console.error('GET /api/flashcards/cards error:', err);
+      res.status(500).json({ error: 'Failed to load flashcards.' });
+    }
+  });
+
+  app.post('/api/flashcards/cards', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const body = req.body ?? {};
+      const front = typeof body.front === 'string' ? body.front.trim() : '';
+      const back = typeof body.back === 'string' ? body.back.trim() : '';
+      const cardType = body.cardType === 'cloze' ? 'cloze' : body.cardType === 'basic' ? 'basic' : undefined;
+      if (!front) {
+        res.status(400).json({ error: 'Card front is required.' });
+        return;
+      }
+      if (cardType !== 'cloze' && !front.includes('{{c') && !back) {
+        res.status(400).json({ error: 'Card back is required for basic cards.' });
+        return;
+      }
+      const tags = Array.isArray(body.tags)
+        ? body.tags.map((t: unknown) => String(t).trim()).filter(Boolean)
+        : undefined;
+      const item = await repo.createOrUpdateFlashcard(OWNER, {
+        cardId: typeof body.cardId === 'string' && body.cardId.trim() ? body.cardId.trim() : undefined,
+        deckId: typeof body.deckId === 'string' && body.deckId.trim() ? body.deckId.trim() : undefined,
+        deckName: typeof body.deckName === 'string' && body.deckName.trim() ? body.deckName.trim() : undefined,
+        cardType,
+        front,
+        back,
+        extra: typeof body.extra === 'string' ? body.extra : undefined,
+        visual: body.visual && typeof body.visual === 'object' ? body.visual : undefined,
+        tags,
+        sourceQuestionId: typeof body.sourceQuestionId === 'string' ? body.sourceQuestionId : undefined,
+        suspended: typeof body.suspended === 'boolean' ? body.suspended : undefined,
+        flagColor: body.flagColor !== undefined ? normalizeFlashcardFlag(body.flagColor) : undefined,
+      });
+      res.status(201).json({ item });
+    } catch (err) {
+      console.error('POST /api/flashcards/cards error:', err);
+      res.status(500).json({ error: 'Failed to save flashcard.' });
+    }
+  });
+
+  app.patch('/api/flashcards/cards/:cardId', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const body = req.body ?? {};
+      const tags = Array.isArray(body.tags)
+        ? body.tags.map((t: unknown) => String(t).trim()).filter(Boolean)
+        : undefined;
+      const buriedUntilIso = body.buryForToday === true
+        ? new Date(Date.now() + 20 * 3600_000).toISOString()
+        : body.buriedUntilIso !== undefined
+          ? (body.buriedUntilIso === null ? null : String(body.buriedUntilIso))
+          : undefined;
+      const item = await repo.patchFlashcard(OWNER, req.params.cardId, {
+        deckId: typeof body.deckId === 'string' ? body.deckId : undefined,
+        cardType: body.cardType === 'cloze' || body.cardType === 'basic' ? body.cardType : undefined,
+        front: typeof body.front === 'string' ? body.front : undefined,
+        back: typeof body.back === 'string' ? body.back : undefined,
+        extra: typeof body.extra === 'string' ? body.extra : undefined,
+        visual: body.visual === null ? null : body.visual && typeof body.visual === 'object' ? body.visual : undefined,
+        tags,
+        suspended: typeof body.suspended === 'boolean' ? body.suspended : undefined,
+        buriedUntilIso,
+        flagColor: body.flagColor !== undefined ? normalizeFlashcardFlag(body.flagColor) : undefined,
+        resetProgress: body.resetProgress === true,
+      });
+      if (!item) {
+        res.status(404).json({ error: 'Flashcard not found.' });
+        return;
+      }
+      res.json({ item });
+    } catch (err) {
+      console.error('PATCH /api/flashcards/cards/:cardId error:', err);
+      res.status(500).json({ error: 'Failed to update flashcard.' });
+    }
+  });
+
+  app.delete('/api/flashcards/cards/:cardId', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const deleted = await repo.deleteFlashcard(OWNER, req.params.cardId);
+      if (!deleted) {
+        res.status(404).json({ error: 'Flashcard not found.' });
+        return;
+      }
+      res.json({ ok: true, cardId: req.params.cardId });
+    } catch (err) {
+      console.error('DELETE /api/flashcards/cards/:cardId error:', err);
+      res.status(500).json({ error: 'Failed to delete flashcard.' });
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Stats & Bulk Import
+  // -------------------------------------------------------------------------
+  app.get('/api/flashcards/stats', requireFlashcardsAccess, async (_req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const stats = await repo.getFlashcardStats(OWNER);
+      res.json(stats);
+    } catch (err) {
+      console.error('GET /api/flashcards/stats error:', err);
+      res.status(500).json({ error: 'Failed to load flashcard stats.' });
+    }
+  });
+
+  app.post('/api/flashcards/import', requireFlashcardsAccess, async (req, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const dryRun = req.body?.dryRun === true;
+      const payload = req.body?.manifest ?? req.body;
+      const validated = validateFlashcardManifest(payload);
+      if (!validated.valid || !validated.manifest) {
+        res.status(400).json({ error: 'Invalid flashcard manifest.', errors: validated.errors, warnings: validated.warnings });
+        return;
+      }
+      const result = await repo.importFlashcardsManifest(OWNER, validated.manifest, { dryRun });
+      res.json({ ok: true, result });
+    } catch (err) {
+      console.error('POST /api/flashcards/import error:', err);
+      res.status(500).json({ error: 'Failed to import flashcards.' });
+    }
+  });
+}

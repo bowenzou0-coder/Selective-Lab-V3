@@ -34,6 +34,25 @@ import type {
   VisualSpec,
   WritingEvaluationRecord,
 } from '../../shared/contracts.ts';
+import type {
+  FlashcardCardRecord,
+  FlashcardDeckRecord,
+  FlashcardDeckSummary,
+  FlashcardImportManifest,
+  FlashcardImportResult,
+  FlashcardQueueResponse,
+  FlashcardReviewLogRecord,
+  FlashcardStateRecord,
+  FlashcardStatsResponse,
+  FlashcardWithState,
+} from '../../shared/flashcards.ts';
+import type { FsrsRating } from '../../shared/fsrs.ts';
+import type {
+  CreateOrUpdateFlashcardInput,
+  FlashcardListParams,
+  PatchFlashcardInput,
+  UpsertFlashcardDeckInput,
+} from './postgresFlashcardsQueries.ts';
 
 export class RevisionConflictError extends Error {
   readonly statusCode = 409;
@@ -290,6 +309,10 @@ export interface BackupSectionCounts {
   dailyFocusPlans?: number;
   benchmarkReports?: number;
   learnerPreferences?: number;
+  flashcardDecks?: number;
+  flashcardCards?: number;
+  flashcardStates?: number;
+  flashcardReviewLogs?: number;
 }
 
 export interface CanonicalBackupBundle {
@@ -311,6 +334,10 @@ export interface CanonicalBackupBundle {
   }[];
   mediaAssets: MediaAssetRecord[];
   questionFlags: QuestionFlagRecord[];
+  flashcardDecks?: FlashcardDeckRecord[];
+  flashcardCards?: FlashcardCardRecord[];
+  flashcardStates?: FlashcardStateRecord[];
+  flashcardReviewLogs?: FlashcardReviewLogRecord[];
   users: {
     uid: string;
     role: 'student' | 'admin';
@@ -562,4 +589,37 @@ export interface AppRepository {
   exportFullBackup(): Promise<CanonicalBackupBundle>;
   restoreFullBackup(bundle: unknown, options: { dryRun: boolean }): Promise<BackupRestoreReport>;
   runMigrationPreflight(uploadsDir?: string): Promise<MigrationPreflightReport>;
+
+  // Flashcards (Joy Zou's collection, accessible to Joy + admins)
+  listFlashcardDecks(ownerId: string, nowIso?: string): Promise<FlashcardDeckSummary[]>;
+  upsertFlashcardDeck(input: UpsertFlashcardDeckInput): Promise<FlashcardDeckRecord>;
+  deleteFlashcardDeck(ownerId: string, deckId: string): Promise<{ deletedDeck: boolean; deletedCards: number }>;
+  listFlashcards(
+    ownerId: string,
+    params?: FlashcardListParams,
+    nowIso?: string
+  ): Promise<{ items: FlashcardWithState[]; total: number; page: number; pageSize: number; allTags: string[] }>;
+  getFlashcard(ownerId: string, cardId: string, nowIso?: string): Promise<FlashcardWithState | null>;
+  createOrUpdateFlashcard(ownerId: string, input: CreateOrUpdateFlashcardInput): Promise<FlashcardWithState>;
+  patchFlashcard(ownerId: string, cardId: string, patch: PatchFlashcardInput): Promise<FlashcardWithState | null>;
+  deleteFlashcard(ownerId: string, cardId: string): Promise<boolean>;
+  getFlashcardStudyQueue(
+    ownerId: string,
+    options?: { deckId?: string; limit?: number; nowIso?: string }
+  ): Promise<FlashcardQueueResponse>;
+  submitFlashcardReview(
+    ownerId: string,
+    input: { cardId: string; rating: FsrsRating; durationMs: number; nowIso?: string }
+  ): Promise<{ card: FlashcardWithState; logId: string; becameLeech: boolean; autoSuspended: boolean }>;
+  undoLastFlashcardReview(
+    ownerId: string,
+    logId?: string
+  ): Promise<{ undone: boolean; restoredCard: FlashcardWithState | null }>;
+  getFlashcardStats(ownerId: string, nowIso?: string): Promise<FlashcardStatsResponse>;
+  importFlashcardsManifest(
+    ownerId: string,
+    manifest: FlashcardImportManifest,
+    options?: { dryRun?: boolean; pruneDeckIds?: string[] }
+  ): Promise<FlashcardImportResult>;
+  exportFlashcardsForCli(ownerId: string, deckNameOrId?: string): Promise<FlashcardImportManifest>;
 }

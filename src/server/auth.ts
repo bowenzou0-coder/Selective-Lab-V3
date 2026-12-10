@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { assertGoogleAuthConfig, getGoogleClientId, getGoogleStudentId, isGoogleAdminEmail } from './authGoogle.ts';
+import { JOY_FLASHCARD_EMAIL, JOY_FLASHCARD_OWNER_ID } from '../shared/flashcards.ts';
 
 export type AuthRole = 'student' | 'admin';
 
@@ -242,6 +243,31 @@ export function requireAdmin(
   }
   if (req.auth.role !== 'admin') {
     res.status(403).json({ error: 'Forbidden: Admin privileges required.' });
+    return;
+  }
+  next();
+}
+
+export function hasFlashcardsAccess(identity?: Pick<UserIdentity, 'role' | 'studentId' | 'email'> | null): boolean {
+  if (!identity) return false;
+  if (identity.role === 'admin') return true;
+  if (identity.studentId === JOY_FLASHCARD_OWNER_ID) return true;
+  const email = identity.email?.trim().toLowerCase();
+  if (email && email === JOY_FLASHCARD_EMAIL) return true;
+  return false;
+}
+
+export function requireFlashcardsAccess(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (!req.auth) {
+    res.status(401).json({ error: 'Authentication required. Please sign in.' });
+    return;
+  }
+  if (!hasFlashcardsAccess(req.auth)) {
+    res.status(404).json({ error: 'API endpoint not found.' });
     return;
   }
   next();

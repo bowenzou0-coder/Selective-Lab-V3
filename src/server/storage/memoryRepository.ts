@@ -24,6 +24,42 @@ import type {
   WritingEvaluationRecord,
 } from '../../shared/contracts.ts';
 import { DEFAULT_LEARNING_CONFIG, type SectionCode } from '../../shared/contracts.ts';
+import {
+  DEFAULT_FLASHCARD_DECK_CONFIG,
+  hasClozeSyntax,
+  normalizeDeckConfig,
+  normalizeFlashcardFlag,
+  normalizeFlashcardSection,
+  slugifyDeckId,
+  type FlashcardCardRecord,
+  type FlashcardDeckRecord,
+  type FlashcardDeckSummary,
+  type FlashcardImportManifest,
+  type FlashcardImportResult,
+  type FlashcardQueueResponse,
+  type FlashcardReviewLogRecord,
+  type FlashcardStateRecord,
+  type FlashcardStatsResponse,
+  type FlashcardType,
+  type FlashcardWithState,
+} from '../../shared/flashcards.ts';
+import { createInitialFsrsState, previewFsrsRatings, scheduleFsrs, type FsrsRating } from '../../shared/fsrs.ts';
+import {
+  buildDeckSummaries,
+  buildFlashcardStats,
+  buildStudyQueue,
+  filterAndPaginateFlashcards,
+  getOrCreateStateRecord,
+  isCardLeech,
+  localDayKey,
+} from './flashcardsLogic.ts';
+import {
+  inferSectionFromDeckName,
+  type CreateOrUpdateFlashcardInput,
+  type FlashcardListParams,
+  type PatchFlashcardInput,
+  type UpsertFlashcardDeckInput,
+} from './postgresFlashcardsQueries.ts';
 import { computeBankMasterySummary, computeEvidenceRevision } from '../../shared/mastery.ts';
 import { computePoolHealth, deriveQuestionProgressMeta, type PoolHealthSummary } from '../../shared/bankStatus.ts';
 import { getQuestionBatchTag } from '../../shared/engine.ts';
@@ -86,6 +122,10 @@ export class MemoryRepository implements AppRepository {
   private questions = new Map<string, QuestionItem>();
   private batches: ImportBatchRecord[] = [];
   private mediaAssets = new Map<string, MediaAssetRecord>();
+  private flashcardDecks = new Map<string, FlashcardDeckRecord>();
+  private flashcardCards = new Map<string, FlashcardCardRecord>();
+  private flashcardStates = new Map<string, FlashcardStateRecord>();
+  private flashcardReviewLogs: FlashcardReviewLogRecord[] = [];
   private configs: {
     configVersionId: string;
     versionNumber: number;
@@ -1545,6 +1585,10 @@ export class MemoryRepository implements AppRepository {
       configVersions: structuredClone(this.configs),
       mediaAssets: await this.listMediaAssets(),
       questionFlags: await this.listQuestionFlags(),
+      flashcardDecks: Array.from(this.flashcardDecks.values()).sort((a, b) => a.deckId.localeCompare(b.deckId)),
+      flashcardCards: Array.from(this.flashcardCards.values()).sort((a, b) => a.cardId.localeCompare(b.cardId)),
+      flashcardStates: Array.from(this.flashcardStates.values()).sort((a, b) => a.cardId.localeCompare(b.cardId)),
+      flashcardReviewLogs: structuredClone(this.flashcardReviewLogs),
       users,
     });
   }
@@ -1607,6 +1651,10 @@ export class MemoryRepository implements AppRepository {
       dailyFocusPlans: 0,
       benchmarkReports: 0,
       learnerPreferences: 0,
+      flashcardDecks: 0,
+      flashcardCards: 0,
+      flashcardStates: 0,
+      flashcardReviewLogs: 0,
     };
     for (const s of bundle.stimuli) {
       if (!this.stimuli.has(s.stimulusId)) {
@@ -1699,6 +1747,36 @@ export class MemoryRepository implements AppRepository {
       }
     }
 
+    for (const d of bundle.flashcardDecks || []) {
+      const k = `${d.ownerId}::${d.deckId}`;
+      if (!this.flashcardDecks.has(k)) {
+        this.flashcardDecks.set(k, structuredClone(d));
+        applied.flashcardDecks = (applied.flashcardDecks ?? 0) + 1;
+      }
+    }
+    for (const c of bundle.flashcardCards || []) {
+      const k = `${c.ownerId}::${c.cardId}`;
+      if (!this.flashcardCards.has(k)) {
+        this.flashcardCards.set(k, structuredClone(c));
+        applied.flashcardCards = (applied.flashcardCards ?? 0) + 1;
+      }
+    }
+    for (const s of bundle.flashcardStates || []) {
+      const k = `${s.ownerId}::${s.cardId}`;
+      if (!this.flashcardStates.has(k)) {
+        this.flashcardStates.set(k, structuredClone(s));
+        applied.flashcardStates = (applied.flashcardStates ?? 0) + 1;
+      }
+    }
+    const existingLogIds = new Set(this.flashcardReviewLogs.map((l) => l.logId));
+    for (const l of bundle.flashcardReviewLogs || []) {
+      if (!existingLogIds.has(l.logId)) {
+        this.flashcardReviewLogs.push(structuredClone(l));
+        existingLogIds.add(l.logId);
+        applied.flashcardReviewLogs = (applied.flashcardReviewLogs ?? 0) + 1;
+      }
+    }
+
     return {
       valid: true,
       dryRun: false,
@@ -1767,5 +1845,495 @@ export class MemoryRepository implements AppRepository {
       .sort((a, b) => Date.parse(b.completedAtIso) - Date.parse(a.completedAtIso))
       .slice(0, limit)
       .map((r) => structuredClone(r));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Flashcards
+  // ---------------------------------------------------------------------------
+
+  private getOwnerFlashcardData(ownerId: string) {
+    const decks = Array.from(this.flashcardDecks.values()).filter((d) => d.ownerId === ownerId);
+    const cards = Array.from(this.flashcardCards.values()).filter((c) => c.ownerId === ownerId);
+    const statesByCardId = new Map<string, FlashcardStateRecord>();
+    for (const s of this.flashcardStates.values()) {
+      if (s.ownerId === ownerId) statesByCardId.set(s.cardId, s);
+    }
+    return { decks, cards, statesByCardId };
+  }
+
+  private ensureMemoryDeck(
+    ownerId: string,
+    deckIdOrUndefined: string | undefined,
+    deckNameOrUndefined: string | undefined,
+    nowIso: string
+  ): FlashcardDeckRecord {
+    if (deckIdOrUndefined) {
+      const existing = this.flashcardDecks.get(`${ownerId}::${deckIdOrUndefined}`);
+      if (existing) return existing;
+    }
+    const name = (deckNameOrUndefined || 'Selective::General').trim();
+    for (const d of this.flashcardDecks.values()) {
+      if (d.ownerId === ownerId && d.name.toLowerCase() === name.toLowerCase()) return d;
+    }
+    const deckId = deckIdOrUndefined || slugifyDeckId(name);
+    const record: FlashcardDeckRecord = {
+      deckId,
+      ownerId,
+      name,
+      description: '',
+      section: inferSectionFromDeckName(name),
+      config: { ...DEFAULT_FLASHCARD_DECK_CONFIG },
+      sortOrder: 0,
+      archived: false,
+      createdAtIso: nowIso,
+      updatedAtIso: nowIso,
+    };
+    this.flashcardDecks.set(`${ownerId}::${deckId}`, record);
+    return record;
+  }
+
+  async listFlashcardDecks(ownerId: string, nowIso = new Date().toISOString()): Promise<FlashcardDeckSummary[]> {
+    const { decks, cards, statesByCardId } = this.getOwnerFlashcardData(ownerId);
+    return structuredClone(buildDeckSummaries(decks, cards, statesByCardId, nowIso));
+  }
+
+  async upsertFlashcardDeck(input: UpsertFlashcardDeckInput): Promise<FlashcardDeckRecord> {
+    const nowIso = new Date().toISOString();
+    const name = input.name.trim();
+    const deckId = (input.deckId || slugifyDeckId(name)).trim();
+    const key = `${input.ownerId}::${deckId}`;
+    const existing = this.flashcardDecks.get(key);
+    const record: FlashcardDeckRecord = {
+      deckId,
+      ownerId: input.ownerId,
+      name,
+      description: input.description !== undefined ? input.description.trim() : existing?.description ?? '',
+      section: input.section !== undefined
+        ? normalizeFlashcardSection(input.section)
+        : existing?.section ?? inferSectionFromDeckName(name),
+      config: normalizeDeckConfig(input.config ? { ...existing?.config, ...input.config } : existing?.config),
+      sortOrder: input.sortOrder ?? existing?.sortOrder ?? 0,
+      archived: input.archived ?? existing?.archived ?? false,
+      createdAtIso: existing?.createdAtIso ?? nowIso,
+      updatedAtIso: nowIso,
+    };
+    this.flashcardDecks.set(key, record);
+    return structuredClone(record);
+  }
+
+  async deleteFlashcardDeck(ownerId: string, deckId: string): Promise<{ deletedDeck: boolean; deletedCards: number }> {
+    const deletedDeck = this.flashcardDecks.delete(`${ownerId}::${deckId}`);
+    let deletedCards = 0;
+    const removedIds = new Set<string>();
+    for (const [key, card] of Array.from(this.flashcardCards.entries())) {
+      if (card.ownerId === ownerId && card.deckId === deckId) {
+        this.flashcardCards.delete(key);
+        this.flashcardStates.delete(`${ownerId}::${card.cardId}`);
+        removedIds.add(card.cardId);
+        deletedCards++;
+      }
+    }
+    if (removedIds.size > 0) {
+      this.flashcardReviewLogs = this.flashcardReviewLogs.filter(
+        (l) => !(l.ownerId === ownerId && removedIds.has(l.cardId))
+      );
+    }
+    return { deletedDeck, deletedCards };
+  }
+
+  async listFlashcards(ownerId: string, params?: FlashcardListParams, nowIso = new Date().toISOString()) {
+    const { decks, cards, statesByCardId } = this.getOwnerFlashcardData(ownerId);
+    return structuredClone(filterAndPaginateFlashcards({ decks, cards, statesByCardId, params, nowIso }));
+  }
+
+  async getFlashcard(ownerId: string, cardId: string, nowIso = new Date().toISOString()): Promise<FlashcardWithState | null> {
+    const card = this.flashcardCards.get(`${ownerId}::${cardId}`);
+    if (!card) return null;
+    const deck = this.flashcardDecks.get(`${ownerId}::${card.deckId}`);
+    const stateMap = new Map<string, FlashcardStateRecord>();
+    const existing = this.flashcardStates.get(`${ownerId}::${cardId}`);
+    if (existing) stateMap.set(cardId, existing);
+    const state = getOrCreateStateRecord(card, stateMap, nowIso);
+    return structuredClone({
+      card,
+      state,
+      deckName: deck?.name ?? card.deckId,
+      deckSection: deck?.section ?? 'GENERAL',
+      isLeech: isCardLeech(state, deck),
+    });
+  }
+
+  async createOrUpdateFlashcard(ownerId: string, input: CreateOrUpdateFlashcardInput): Promise<FlashcardWithState> {
+    const nowIso = new Date().toISOString();
+    const deck = this.ensureMemoryDeck(ownerId, input.deckId, input.deckName, nowIso);
+    const cardId = (input.cardId?.trim() || `fc_${crypto.randomUUID().slice(0, 12)}`);
+    const key = `${ownerId}::${cardId}`;
+    const existing = this.flashcardCards.get(key);
+    const front = input.front.trim();
+    const cardType: FlashcardType = input.cardType ?? (hasClozeSyntax(front) ? 'cloze' : existing?.cardType ?? 'basic');
+
+    const record: FlashcardCardRecord = {
+      cardId,
+      deckId: deck.deckId,
+      ownerId,
+      cardType,
+      front,
+      back: input.back !== undefined ? input.back.trim() : existing?.back ?? '',
+      extra: input.extra !== undefined ? input.extra.trim() : existing?.extra ?? '',
+      visual: input.visual !== undefined ? structuredClone(input.visual) : existing?.visual,
+      tags: input.tags !== undefined
+        ? Array.from(new Set(input.tags.map((t) => t.trim()).filter(Boolean)))
+        : existing?.tags ?? [],
+      sourceQuestionId: input.sourceQuestionId !== undefined ? input.sourceQuestionId : existing?.sourceQuestionId ?? null,
+      suspended: input.suspended ?? existing?.suspended ?? false,
+      buriedUntilIso: input.buriedUntilIso !== undefined ? input.buriedUntilIso : existing?.buriedUntilIso ?? null,
+      flagColor: input.flagColor !== undefined ? normalizeFlashcardFlag(input.flagColor) : existing?.flagColor ?? 'none',
+      createdAtIso: existing?.createdAtIso ?? nowIso,
+      updatedAtIso: nowIso,
+    };
+    this.flashcardCards.set(key, record);
+    const state: FlashcardStateRecord = this.flashcardStates.get(key) ?? {
+      ...createInitialFsrsState(nowIso),
+      cardId,
+      ownerId,
+      updatedAtIso: nowIso,
+    };
+    return structuredClone({
+      card: record,
+      state,
+      deckName: deck.name,
+      deckSection: deck.section,
+      isLeech: isCardLeech(state, deck),
+    });
+  }
+
+  async patchFlashcard(ownerId: string, cardId: string, patch: PatchFlashcardInput): Promise<FlashcardWithState | null> {
+    const nowIso = new Date().toISOString();
+    const key = `${ownerId}::${cardId}`;
+    const existing = this.flashcardCards.get(key);
+    if (!existing) return null;
+    const targetDeckId = patch.deckId ?? existing.deckId;
+    const deck = this.flashcardDecks.get(`${ownerId}::${targetDeckId}`);
+    if (!deck) return null;
+
+    const updated: FlashcardCardRecord = {
+      ...existing,
+      deckId: deck.deckId,
+      cardType: patch.cardType ?? existing.cardType,
+      front: patch.front !== undefined ? patch.front.trim() : existing.front,
+      back: patch.back !== undefined ? patch.back.trim() : existing.back,
+      extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
+      visual: patch.visual === null ? undefined : patch.visual !== undefined ? structuredClone(patch.visual) : existing.visual,
+      tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
+      suspended: patch.suspended ?? existing.suspended,
+      buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : existing.buriedUntilIso,
+      flagColor: patch.flagColor !== undefined ? normalizeFlashcardFlag(patch.flagColor) : existing.flagColor,
+      updatedAtIso: nowIso,
+    };
+    this.flashcardCards.set(key, updated);
+
+    let state: FlashcardStateRecord;
+    if (patch.resetProgress) {
+      this.flashcardStates.delete(key);
+      state = { ...createInitialFsrsState(nowIso), cardId, ownerId, updatedAtIso: nowIso };
+    } else {
+      state = this.flashcardStates.get(key) ?? { ...createInitialFsrsState(nowIso), cardId, ownerId, updatedAtIso: nowIso };
+    }
+    return structuredClone({
+      card: updated,
+      state,
+      deckName: deck.name,
+      deckSection: deck.section,
+      isLeech: isCardLeech(state, deck),
+    });
+  }
+
+  async deleteFlashcard(ownerId: string, cardId: string): Promise<boolean> {
+    const key = `${ownerId}::${cardId}`;
+    const existed = this.flashcardCards.delete(key);
+    this.flashcardStates.delete(key);
+    this.flashcardReviewLogs = this.flashcardReviewLogs.filter(
+      (l) => !(l.ownerId === ownerId && l.cardId === cardId)
+    );
+    return existed;
+  }
+
+  async getFlashcardStudyQueue(
+    ownerId: string,
+    options?: { deckId?: string; limit?: number; nowIso?: string }
+  ): Promise<FlashcardQueueResponse> {
+    const nowIso = options?.nowIso || new Date().toISOString();
+    const todayKey = localDayKey(nowIso);
+    const { decks, cards, statesByCardId } = this.getOwnerFlashcardData(ownerId);
+    const todayLogs = this.flashcardReviewLogs.filter(
+      (l) => l.ownerId === ownerId && localDayKey(l.reviewedAtIso) === todayKey
+    );
+    return structuredClone(
+      buildStudyQueue({
+        decks,
+        cards,
+        statesByCardId,
+        todayLogs,
+        deckId: options?.deckId,
+        limit: options?.limit,
+        nowIso,
+      })
+    );
+  }
+
+  async submitFlashcardReview(
+    ownerId: string,
+    input: { cardId: string; rating: FsrsRating; durationMs: number; nowIso?: string }
+  ) {
+    const nowIso = input.nowIso || new Date().toISOString();
+    const nowMs = Date.parse(nowIso) || Date.now();
+    const key = `${ownerId}::${input.cardId}`;
+    const card = this.flashcardCards.get(key);
+    if (!card) throw new NotFoundError(`Flashcard "${input.cardId}" not found.`);
+    const deck = this.flashcardDecks.get(`${ownerId}::${card.deckId}`);
+    const prevState: FlashcardStateRecord = this.flashcardStates.get(key) ?? {
+      ...createInitialFsrsState(nowIso),
+      cardId: card.cardId,
+      ownerId,
+      updatedAtIso: nowIso,
+    };
+
+    const wasLeech = isCardLeech(prevState, deck);
+    const { nextState } = scheduleFsrs(prevState, input.rating, nowMs, {
+      desiredRetention: deck?.config.desiredRetention,
+      learningStepsMin: deck?.config.learningStepsMin,
+      relearningStepsMin: deck?.config.relearningStepsMin,
+    });
+    const nextStateRecord: FlashcardStateRecord = { ...nextState, cardId: card.cardId, ownerId, updatedAtIso: nowIso };
+    this.flashcardStates.set(key, nextStateRecord);
+
+    const isNowLeech = isCardLeech(nextStateRecord, deck);
+    const becameLeech = !wasLeech && isNowLeech;
+    let updatedCard = card;
+    let autoSuspended = false;
+    if (becameLeech) {
+      autoSuspended = Boolean(deck?.config.autoSuspendLeeches);
+      updatedCard = {
+        ...card,
+        tags: card.tags.includes('leech') ? card.tags : [...card.tags, 'leech'],
+        suspended: autoSuspended ? true : card.suspended,
+        updatedAtIso: nowIso,
+      };
+      this.flashcardCards.set(key, updatedCard);
+    }
+
+    const logId = `flog_${crypto.randomUUID().slice(0, 12)}`;
+    this.flashcardReviewLogs.push({
+      logId,
+      cardId: card.cardId,
+      ownerId,
+      rating: input.rating,
+      stateBefore: prevState.state,
+      stateAfter: nextStateRecord.state,
+      prevState: {
+        state: prevState.state,
+        dueAtIso: prevState.dueAtIso,
+        stability: prevState.stability,
+        difficulty: prevState.difficulty,
+        elapsedDays: prevState.elapsedDays,
+        scheduledDays: prevState.scheduledDays,
+        reps: prevState.reps,
+        lapses: prevState.lapses,
+        learningStep: prevState.learningStep,
+        lastReviewAtIso: prevState.lastReviewAtIso,
+      },
+      durationMs: Math.max(0, Math.min(300_000, Math.round(input.durationMs || 0))),
+      reviewedAtIso: nowIso,
+    });
+
+    return structuredClone({
+      card: {
+        card: updatedCard,
+        state: nextStateRecord,
+        deckName: deck?.name ?? card.deckId,
+        deckSection: deck?.section ?? 'GENERAL',
+        isLeech: isNowLeech,
+        previews: previewFsrsRatings(nextStateRecord, nowMs, {
+          desiredRetention: deck?.config.desiredRetention,
+          learningStepsMin: deck?.config.learningStepsMin,
+          relearningStepsMin: deck?.config.relearningStepsMin,
+        }),
+      },
+      logId,
+      becameLeech,
+      autoSuspended,
+    });
+  }
+
+  async undoLastFlashcardReview(ownerId: string, logId?: string) {
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.parse(nowIso) || Date.now();
+    let idx = -1;
+    if (logId) {
+      idx = this.flashcardReviewLogs.findIndex((l) => l.ownerId === ownerId && l.logId === logId);
+    } else {
+      for (let i = this.flashcardReviewLogs.length - 1; i >= 0; i--) {
+        if (this.flashcardReviewLogs[i].ownerId === ownerId) {
+          idx = i;
+          break;
+        }
+      }
+    }
+    if (idx < 0) return { undone: false, restoredCard: null };
+    const [log] = this.flashcardReviewLogs.splice(idx, 1);
+    const key = `${ownerId}::${log.cardId}`;
+    const restoredState: FlashcardStateRecord = { ...log.prevState, cardId: log.cardId, ownerId, updatedAtIso: nowIso };
+    if (restoredState.state === 'new' && restoredState.reps === 0) {
+      this.flashcardStates.delete(key);
+    } else {
+      this.flashcardStates.set(key, restoredState);
+    }
+    const card = this.flashcardCards.get(key);
+    if (!card) return { undone: true, restoredCard: null };
+    const deck = this.flashcardDecks.get(`${ownerId}::${card.deckId}`);
+    return structuredClone({
+      undone: true,
+      restoredCard: {
+        card,
+        state: restoredState,
+        deckName: deck?.name ?? card.deckId,
+        deckSection: deck?.section ?? 'GENERAL',
+        isLeech: isCardLeech(restoredState, deck),
+        previews: previewFsrsRatings(restoredState, nowMs, {
+          desiredRetention: deck?.config.desiredRetention,
+          learningStepsMin: deck?.config.learningStepsMin,
+          relearningStepsMin: deck?.config.relearningStepsMin,
+        }),
+      },
+    });
+  }
+
+  async getFlashcardStats(ownerId: string, nowIso = new Date().toISOString()): Promise<FlashcardStatsResponse> {
+    const { decks, cards, statesByCardId } = this.getOwnerFlashcardData(ownerId);
+    const logs = this.flashcardReviewLogs.filter((l) => l.ownerId === ownerId);
+    return structuredClone(buildFlashcardStats({ decks, cards, statesByCardId, logs, nowIso }));
+  }
+
+  async importFlashcardsManifest(
+    ownerId: string,
+    manifest: FlashcardImportManifest,
+    options?: { dryRun?: boolean; pruneDeckIds?: string[] }
+  ): Promise<FlashcardImportResult> {
+    const dryRun = options?.dryRun ?? false;
+    const nowIso = new Date().toISOString();
+    let decksCreated = 0;
+    let decksUpdated = 0;
+    let cardsCreated = 0;
+    let cardsUpdated = 0;
+    let cardsPruned = 0;
+
+    const existingDecks = Array.from(this.flashcardDecks.values()).filter((d) => d.ownerId === ownerId);
+    const deckById = new Map(existingDecks.map((d) => [d.deckId, d]));
+    const deckByLower = new Map(existingDecks.map((d) => [d.name.toLowerCase(), d]));
+
+    const upsertDeck = (input: {
+      deckId?: string;
+      name: string;
+      description?: string;
+      section?: FlashcardDeckRecord['section'];
+      config?: Partial<FlashcardDeckRecord['config']>;
+    }): FlashcardDeckRecord => {
+      const existing = (input.deckId ? deckById.get(input.deckId) : undefined) ?? deckByLower.get(input.name.toLowerCase());
+      const deckId = existing?.deckId ?? input.deckId ?? slugifyDeckId(input.name);
+      const record: FlashcardDeckRecord = {
+        deckId,
+        ownerId,
+        name: input.name.trim(),
+        description: input.description ?? existing?.description ?? '',
+        section: input.section ? normalizeFlashcardSection(input.section) : existing?.section ?? inferSectionFromDeckName(input.name),
+        config: normalizeDeckConfig(input.config ? { ...existing?.config, ...input.config } : existing?.config),
+        sortOrder: existing?.sortOrder ?? 0,
+        archived: false,
+        createdAtIso: existing?.createdAtIso ?? nowIso,
+        updatedAtIso: nowIso,
+      };
+      if (existing) decksUpdated++;
+      else decksCreated++;
+      deckById.set(record.deckId, record);
+      deckByLower.set(record.name.toLowerCase(), record);
+      if (!dryRun) this.flashcardDecks.set(`${ownerId}::${record.deckId}`, record);
+      return record;
+    };
+
+    for (const d of manifest.decks ?? []) upsertDeck(d);
+
+    const importedIds = new Set<string>();
+    for (const c of manifest.cards) {
+      let deck = deckByLower.get(c.deck.toLowerCase()) ?? deckById.get(c.deck);
+      if (!deck) deck = upsertDeck({ name: c.deck });
+      const key = `${ownerId}::${c.cardId}`;
+      const existing = this.flashcardCards.get(key);
+      const record: FlashcardCardRecord = {
+        cardId: c.cardId,
+        deckId: deck.deckId,
+        ownerId,
+        cardType: c.cardType ?? (hasClozeSyntax(c.front) ? 'cloze' : 'basic'),
+        front: c.front,
+        back: c.back ?? '',
+        extra: c.extra ?? '',
+        visual: c.visual ? structuredClone(c.visual) : undefined,
+        tags: c.tags ?? [],
+        sourceQuestionId: c.sourceQuestionId ?? existing?.sourceQuestionId ?? null,
+        suspended: c.suspended ?? existing?.suspended ?? false,
+        buriedUntilIso: existing?.buriedUntilIso ?? null,
+        flagColor: c.flagColor ?? existing?.flagColor ?? 'none',
+        createdAtIso: existing?.createdAtIso ?? nowIso,
+        updatedAtIso: nowIso,
+      };
+      if (existing) cardsUpdated++;
+      else cardsCreated++;
+      importedIds.add(record.cardId);
+      if (!dryRun) this.flashcardCards.set(key, record);
+    }
+
+    if (options?.pruneDeckIds?.length) {
+      const pruneSet = new Set(options.pruneDeckIds);
+      for (const [key, card] of this.flashcardCards.entries()) {
+        if (card.ownerId === ownerId && pruneSet.has(card.deckId) && !importedIds.has(card.cardId) && !card.suspended) {
+          cardsPruned++;
+          if (!dryRun) this.flashcardCards.set(key, { ...card, suspended: true, updatedAtIso: nowIso });
+        }
+      }
+    }
+
+    return { dryRun, decksCreated, decksUpdated, cardsCreated, cardsUpdated, cardsPruned, warnings: [], errors: [] };
+  }
+
+  async exportFlashcardsForCli(ownerId: string, deckNameOrId?: string): Promise<FlashcardImportManifest> {
+    const { decks, cards } = this.getOwnerFlashcardData(ownerId);
+    const deckById = new Map(decks.map((d) => [d.deckId, d]));
+    const needle = deckNameOrId?.trim().toLowerCase();
+    const filteredDecks = needle
+      ? decks.filter((d) => d.deckId.toLowerCase() === needle || d.name.toLowerCase() === needle || d.name.toLowerCase().startsWith(`${needle}::`))
+      : decks;
+    const allowed = new Set(filteredDecks.map((d) => d.deckId));
+    const filteredCards = needle ? cards.filter((c) => allowed.has(c.deckId)) : cards;
+    return {
+      decks: filteredDecks.map((d) => ({
+        deckId: d.deckId,
+        name: d.name,
+        description: d.description,
+        section: d.section,
+        config: d.config,
+      })),
+      cards: filteredCards.map((c) => ({
+        cardId: c.cardId,
+        deck: deckById.get(c.deckId)?.name ?? c.deckId,
+        cardType: c.cardType,
+        front: c.front,
+        back: c.back,
+        extra: c.extra || undefined,
+        visual: c.visual ? structuredClone(c.visual) : undefined,
+        tags: [...c.tags],
+        sourceQuestionId: c.sourceQuestionId ?? undefined,
+        suspended: c.suspended || undefined,
+        flagColor: c.flagColor !== 'none' ? c.flagColor : undefined,
+      })),
+    };
   }
 }

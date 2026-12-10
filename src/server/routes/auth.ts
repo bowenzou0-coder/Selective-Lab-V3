@@ -1,5 +1,5 @@
 import express, { type Express } from 'express';
-import { clearAuthCookie, clearGoogleNonce, getAdminPassword, getGoogleNonce, getStudentPin, isLocalDevPinAuthEnabled, requireStudentOrAdmin, setAuthCookie, setGoogleNonce, signSessionToken, type AuthenticatedRequest, type UserIdentity } from '../auth.ts';
+import { clearAuthCookie, clearGoogleNonce, getAdminPassword, getGoogleNonce, getStudentPin, hasFlashcardsAccess, isLocalDevPinAuthEnabled, requireStudentOrAdmin, setAuthCookie, setGoogleNonce, signSessionToken, type AuthenticatedRequest, type UserIdentity } from '../auth.ts';
 import { getGoogleClientId, getGoogleStudentId, isGoogleAdminEmail, verifyGoogleCredential } from '../authGoogle.ts';
 import { readMediaBytesFromStorage } from '../mediaService.ts';
 import type { AppContext } from '../context.ts';
@@ -50,6 +50,7 @@ export function registerAuthRoutes(app: Express, ctx: AppContext): void {
     role: identity?.role ?? null,
     studentId: identity?.studentId ?? null,
     email: identity?.email,
+    flashcardsEnabled: hasFlashcardsAccess(identity),
     activeSessionId: identity ? await findActiveSessionId(repo, identity.studentId) : null,
     backendName,
     isDisposableDemo: backendName === 'memory_preview',

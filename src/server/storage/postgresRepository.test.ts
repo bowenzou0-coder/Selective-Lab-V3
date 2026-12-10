@@ -383,6 +383,10 @@ const BACKUP_TABLES = [
   'daily_focus_plans',
   'benchmark_reports',
   'learner_preferences',
+  'flashcard_decks',
+  'flashcard_cards',
+  'flashcard_states',
+  'flashcard_review_logs',
 ] as const;
 
 async function snapshotTableCounts(pool: Pool): Promise<Record<string, number>> {

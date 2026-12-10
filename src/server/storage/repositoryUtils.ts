@@ -250,6 +250,10 @@ export function finalizeBackupBundle(
     dailyFocusPlans: partial.users.reduce((sum, u) => sum + (u.dailyFocusPlans?.length ?? 0), 0),
     benchmarkReports: partial.users.reduce((sum, u) => sum + (u.benchmarkReports?.length ?? 0), 0),
     learnerPreferences: partial.users.reduce((sum, u) => sum + (u.learnerPreferences ? 1 : 0), 0),
+    ...(partial.flashcardDecks !== undefined ? { flashcardDecks: partial.flashcardDecks.length } : {}),
+    ...(partial.flashcardCards !== undefined ? { flashcardCards: partial.flashcardCards.length } : {}),
+    ...(partial.flashcardStates !== undefined ? { flashcardStates: partial.flashcardStates.length } : {}),
+    ...(partial.flashcardReviewLogs !== undefined ? { flashcardReviewLogs: partial.flashcardReviewLogs.length } : {}),
   };
 
   const checksums: Record<string, string> = {
@@ -260,6 +264,10 @@ export function finalizeBackupBundle(
     mediaAssets: sha256Json(partial.mediaAssets),
     questionFlags: sha256Json(partial.questionFlags),
     users: sha256Json(partial.users),
+    ...(partial.flashcardDecks !== undefined ? { flashcardDecks: sha256Json(partial.flashcardDecks) } : {}),
+    ...(partial.flashcardCards !== undefined ? { flashcardCards: sha256Json(partial.flashcardCards) } : {}),
+    ...(partial.flashcardStates !== undefined ? { flashcardStates: sha256Json(partial.flashcardStates) } : {}),
+    ...(partial.flashcardReviewLogs !== undefined ? { flashcardReviewLogs: sha256Json(partial.flashcardReviewLogs) } : {}),
   };
 
   const bundleSha256 = sha256Json({
@@ -281,6 +289,10 @@ export function finalizeBackupBundle(
     configVersions: partial.configVersions,
     mediaAssets: partial.mediaAssets,
     questionFlags: partial.questionFlags,
+    ...(partial.flashcardDecks !== undefined ? { flashcardDecks: partial.flashcardDecks } : {}),
+    ...(partial.flashcardCards !== undefined ? { flashcardCards: partial.flashcardCards } : {}),
+    ...(partial.flashcardStates !== undefined ? { flashcardStates: partial.flashcardStates } : {}),
+    ...(partial.flashcardReviewLogs !== undefined ? { flashcardReviewLogs: partial.flashcardReviewLogs } : {}),
     users: partial.users,
   };
 }
@@ -343,6 +355,10 @@ export function validateIncomingBackupBundle(raw: unknown): {
     mediaAssets: sha256Json(b.mediaAssets || []),
     questionFlags: sha256Json(b.questionFlags || []),
     users: sha256Json(b.users),
+    ...(b.flashcardDecks !== undefined ? { flashcardDecks: sha256Json(b.flashcardDecks) } : {}),
+    ...(b.flashcardCards !== undefined ? { flashcardCards: sha256Json(b.flashcardCards) } : {}),
+    ...(b.flashcardStates !== undefined ? { flashcardStates: sha256Json(b.flashcardStates) } : {}),
+    ...(b.flashcardReviewLogs !== undefined ? { flashcardReviewLogs: sha256Json(b.flashcardReviewLogs) } : {}),
   };
 
   if (!b.checksums || !b.bundleSha256) {

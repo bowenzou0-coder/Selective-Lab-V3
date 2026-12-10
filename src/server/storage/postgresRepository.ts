@@ -23,6 +23,36 @@ import type {
   VisualSpec,
   WritingEvaluationRecord,
 } from '../../shared/contracts.ts';
+import type {
+  FlashcardDeckRecord,
+  FlashcardDeckSummary,
+  FlashcardImportManifest,
+  FlashcardImportResult,
+  FlashcardQueueResponse,
+  FlashcardStatsResponse,
+  FlashcardWithState,
+} from '../../shared/flashcards.ts';
+import type { FsrsRating } from '../../shared/fsrs.ts';
+import {
+  pgCreateOrUpdateFlashcard,
+  pgDeleteFlashcard,
+  pgDeleteFlashcardDeck,
+  pgExportFlashcardsForCli,
+  pgGetFlashcard,
+  pgGetFlashcardStats,
+  pgGetFlashcardStudyQueue,
+  pgImportFlashcardsManifest,
+  pgListFlashcardDecks,
+  pgListFlashcards,
+  pgPatchFlashcard,
+  pgSubmitFlashcardReview,
+  pgUndoLastFlashcardReview,
+  pgUpsertFlashcardDeck,
+  type CreateOrUpdateFlashcardInput,
+  type FlashcardListParams,
+  type PatchFlashcardInput,
+  type UpsertFlashcardDeckInput,
+} from './postgresFlashcardsQueries.ts';
 import { DEFAULT_LEARNING_CONFIG } from '../../shared/contracts.ts';
 import { computeEvidenceRevision } from '../../shared/mastery.ts';
 import { computeCanonicalHash, validateAndDryRunManifest } from '../manifestValidator.ts';
@@ -118,7 +148,7 @@ type ManifestImportResult = Awaited<ReturnType<AppRepository['importManifest']>>
 const schemaReadyByPool = new WeakMap<Pool, Promise<void>>();
 const bankCacheByPool = new WeakMap<Pool, QuestionBankCache>();
 // Bump with the newest object created by runSchemaInit so cold starts skip the DDL transaction.
-const SCHEMA_MARKER = 'question_flags_student_idx';
+const SCHEMA_MARKER = 'flashcard_review_logs_owner_time_idx';
 
 type ActiveConfigRow = { configVersionId: string; versionNumber: number; config: LearningConfig };
 /** Process-local active config per pool; short TTL bounds cross-instance staleness, local writes clear it. */
@@ -336,6 +366,42 @@ export class PostgresRepository implements AppRepository {
         data JSONB NOT NULL,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+      CREATE TABLE IF NOT EXISTS flashcard_decks (
+        owner_id TEXT NOT NULL,
+        deck_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        archived BOOLEAN NOT NULL DEFAULT FALSE,
+        data JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (owner_id, deck_id)
+      );
+      CREATE TABLE IF NOT EXISTS flashcard_cards (
+        owner_id TEXT NOT NULL,
+        card_id TEXT NOT NULL,
+        deck_id TEXT NOT NULL,
+        suspended BOOLEAN NOT NULL DEFAULT FALSE,
+        data JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (owner_id, card_id)
+      );
+      CREATE TABLE IF NOT EXISTS flashcard_states (
+        owner_id TEXT NOT NULL,
+        card_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        due_at TIMESTAMPTZ NOT NULL,
+        data JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (owner_id, card_id)
+      );
+      CREATE TABLE IF NOT EXISTS flashcard_review_logs (
+        log_id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        card_id TEXT NOT NULL,
+        rating INTEGER NOT NULL,
+        reviewed_at TIMESTAMPTZ NOT NULL,
+        data JSONB NOT NULL
+      );
       CREATE INDEX IF NOT EXISTS questions_family_version_idx ON questions (question_family_id, version DESC);
       CREATE INDEX IF NOT EXISTS sessions_student_started_idx ON sessions (student_id, started_at DESC);
       CREATE INDEX IF NOT EXISTS part_attempts_student_created_idx ON part_attempts (student_id, created_at DESC);
@@ -348,6 +414,9 @@ export class PostgresRepository implements AppRepository {
       CREATE INDEX IF NOT EXISTS sessions_student_status_idx ON sessions (student_id, status, is_sandbox, started_at DESC);
       CREATE INDEX IF NOT EXISTS benchmark_reports_student_completed_idx ON benchmark_reports (student_id, completed_at DESC);
       CREATE INDEX IF NOT EXISTS question_flags_student_idx ON question_flags ((data->>'studentId'), created_at DESC);
+      CREATE INDEX IF NOT EXISTS flashcard_cards_owner_deck_idx ON flashcard_cards (owner_id, deck_id, suspended);
+      CREATE INDEX IF NOT EXISTS flashcard_states_owner_due_idx ON flashcard_states (owner_id, state, due_at);
+      CREATE INDEX IF NOT EXISTS flashcard_review_logs_owner_time_idx ON flashcard_review_logs (owner_id, reviewed_at DESC);
     `;
     try {
       const ready = await this.pool.query<{ ready: boolean }>('SELECT to_regclass($1) IS NOT NULL AS ready', [SCHEMA_MARKER]);
@@ -1891,5 +1960,89 @@ export class PostgresRepository implements AppRepository {
       [studentId || DEFAULT_STUDENT_ID, limit]
     );
     return rows.map((r) => r.data as BenchmarkReportRecord);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Flashcards
+  // ---------------------------------------------------------------------------
+
+  async listFlashcardDecks(ownerId: string, nowIso?: string): Promise<FlashcardDeckSummary[]> {
+    await this.ensureSchema();
+    return pgListFlashcardDecks(this.pool, ownerId, nowIso);
+  }
+
+  async upsertFlashcardDeck(input: UpsertFlashcardDeckInput): Promise<FlashcardDeckRecord> {
+    await this.ensureSchema();
+    return pgUpsertFlashcardDeck((work, begin) => this.transaction(work, begin), input);
+  }
+
+  async deleteFlashcardDeck(ownerId: string, deckId: string): Promise<{ deletedDeck: boolean; deletedCards: number }> {
+    await this.ensureSchema();
+    return pgDeleteFlashcardDeck((work, begin) => this.transaction(work, begin), ownerId, deckId);
+  }
+
+  async listFlashcards(ownerId: string, params?: FlashcardListParams, nowIso?: string) {
+    await this.ensureSchema();
+    return pgListFlashcards(this.pool, ownerId, params, nowIso);
+  }
+
+  async getFlashcard(ownerId: string, cardId: string, nowIso?: string): Promise<FlashcardWithState | null> {
+    await this.ensureSchema();
+    return pgGetFlashcard(this.pool, ownerId, cardId, nowIso);
+  }
+
+  async createOrUpdateFlashcard(ownerId: string, input: CreateOrUpdateFlashcardInput): Promise<FlashcardWithState> {
+    await this.ensureSchema();
+    return pgCreateOrUpdateFlashcard((work, begin) => this.transaction(work, begin), ownerId, input);
+  }
+
+  async patchFlashcard(ownerId: string, cardId: string, patch: PatchFlashcardInput): Promise<FlashcardWithState | null> {
+    await this.ensureSchema();
+    return pgPatchFlashcard((work, begin) => this.transaction(work, begin), ownerId, cardId, patch);
+  }
+
+  async deleteFlashcard(ownerId: string, cardId: string): Promise<boolean> {
+    await this.ensureSchema();
+    return pgDeleteFlashcard((work, begin) => this.transaction(work, begin), ownerId, cardId);
+  }
+
+  async getFlashcardStudyQueue(
+    ownerId: string,
+    options?: { deckId?: string; limit?: number; nowIso?: string }
+  ): Promise<FlashcardQueueResponse> {
+    await this.ensureSchema();
+    return pgGetFlashcardStudyQueue(this.pool, ownerId, options);
+  }
+
+  async submitFlashcardReview(
+    ownerId: string,
+    input: { cardId: string; rating: FsrsRating; durationMs: number; nowIso?: string }
+  ) {
+    await this.ensureSchema();
+    return pgSubmitFlashcardReview((work, begin) => this.transaction(work, begin), ownerId, input);
+  }
+
+  async undoLastFlashcardReview(ownerId: string, logId?: string) {
+    await this.ensureSchema();
+    return pgUndoLastFlashcardReview((work, begin) => this.transaction(work, begin), ownerId, logId);
+  }
+
+  async getFlashcardStats(ownerId: string, nowIso?: string): Promise<FlashcardStatsResponse> {
+    await this.ensureSchema();
+    return pgGetFlashcardStats(this.pool, ownerId, nowIso);
+  }
+
+  async importFlashcardsManifest(
+    ownerId: string,
+    manifest: FlashcardImportManifest,
+    options?: { dryRun?: boolean; pruneDeckIds?: string[] }
+  ): Promise<FlashcardImportResult> {
+    await this.ensureSchema();
+    return pgImportFlashcardsManifest((work, begin) => this.transaction(work, begin), ownerId, manifest, options);
+  }
+
+  async exportFlashcardsForCli(ownerId: string, deckNameOrId?: string): Promise<FlashcardImportManifest> {
+    await this.ensureSchema();
+    return pgExportFlashcardsForCli(this.pool, ownerId, deckNameOrId);
   }
 }

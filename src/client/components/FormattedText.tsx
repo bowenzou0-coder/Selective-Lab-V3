@@ -29,7 +29,8 @@ function Superscript({ text }: { text: string }) {
   return <sup className="text-[0.72em] leading-none align-[0.45em]">{text}</sup>;
 }
 
-function InlineSpans({ text }: { text: string }) {
+/** Bold, italic and superscript spans inside one line of text. */
+export function InlineSpans({ text }: { text: string }) {
   const spans = parseInlineSpans(text);
   return (
     <>

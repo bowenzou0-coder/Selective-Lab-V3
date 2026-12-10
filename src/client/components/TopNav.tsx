@@ -3,6 +3,7 @@ import {
   Award,
   BarChart3,
   FlaskConical,
+  Layers,
   LayoutGrid,
   LogOut,
   PanelLeft,
@@ -14,6 +15,8 @@ import { LanguageToggle, useI18n } from '../i18n';
 export interface StudioShellProps {
   currentPath: string;
   role: 'student' | 'admin' | null;
+  /** Shows the private Flashcards tab (Joy + admins only). */
+  flashcardsEnabled?: boolean;
   studentId?: string | null;
   email?: string;
   onNavigate: (path: string) => void;
@@ -24,7 +27,7 @@ export interface StudioShellProps {
   children: ReactNode;
 }
 
-type NavKey = 'dashboard' | 'benchmarks' | 'progress' | 'settings' | 'admin';
+type NavKey = 'dashboard' | 'benchmarks' | 'progress' | 'flashcards' | 'settings' | 'admin';
 type SidebarMode = 'open' | 'rail';
 
 const SIDEBAR_KEY = 'selective-lab:sidebar';
@@ -122,6 +125,7 @@ function RailTip({ label }: { label: string }) {
 export function StudioShell({
   currentPath,
   role,
+  flashcardsEnabled = false,
   email,
   onNavigate,
   onPrefetch,
@@ -141,7 +145,9 @@ export function StudioShell({
         ? 'benchmarks'
         : currentPath.startsWith('/progress')
           ? 'progress'
-          : 'dashboard';
+          : flashcardsEnabled && currentPath.startsWith('/flashcards')
+            ? 'flashcards'
+            : 'dashboard';
 
   const handleNav = (key: NavKey) => {
     closeOverlay();
@@ -150,21 +156,23 @@ export function StudioShell({
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    onNavigate(
-      key === 'benchmarks'
-        ? '/benchmarks'
-        : key === 'progress'
-          ? '/progress'
-          : key === 'settings'
-            ? '/settings'
-            : '/admin'
-    );
+    const hrefByKey: Record<Exclude<NavKey, 'dashboard'>, string> = {
+      benchmarks: '/benchmarks',
+      progress: '/progress',
+      flashcards: '/flashcards',
+      settings: '/settings',
+      admin: '/admin',
+    };
+    onNavigate(hrefByKey[key]);
   };
 
   const navItems: { key: NavKey; label: string; shortLabel: string; href: string; icon: typeof LayoutGrid }[] = [
     { key: 'dashboard', label: t('nav.dashboard'), shortLabel: t('nav.dashboardShort'), href: '/', icon: LayoutGrid },
     { key: 'benchmarks', label: t('nav.benchmarks'), shortLabel: t('nav.benchmarksShort'), href: '/benchmarks', icon: Award },
     { key: 'progress', label: t('nav.progress'), shortLabel: t('nav.progressShort'), href: '/progress', icon: BarChart3 },
+    ...(flashcardsEnabled === true
+      ? [{ key: 'flashcards' as const, label: t('nav.flashcards'), shortLabel: t('nav.flashcardsShort'), href: '/flashcards', icon: Layers }]
+      : []),
     { key: 'settings', label: t('nav.settings'), shortLabel: t('nav.settingsShort'), href: '/settings', icon: Settings },
     ...(role === 'admin'
       ? [{ key: 'admin' as const, label: t('nav.admin'), shortLabel: t('nav.adminShort'), href: '/admin', icon: SlidersHorizontal }]

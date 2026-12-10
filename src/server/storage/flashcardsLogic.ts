@@ -1,0 +1,426 @@
+import { createInitialFsrsState, previewFsrsRatings, type FsrsMemoryState } from '../../shared/fsrs.ts';
+import {
+  DEFAULT_FLASHCARD_DECK_CONFIG,
+  type FlashcardCardRecord,
+  type FlashcardDeckRecord,
+  type FlashcardDeckSummary,
+  type FlashcardFlagColor,
+  type FlashcardForecastDay,
+  type FlashcardHeatmapDay,
+  type FlashcardQueueResponse,
+  type FlashcardReviewLogRecord,
+  type FlashcardStateRecord,
+  type FlashcardStatsResponse,
+  type FlashcardWithState,
+} from '../../shared/flashcards.ts';
+
+const MS_PER_DAY = 86_400_000;
+const SYDNEY_TZ = 'Australia/Sydney';
+
+/** YYYY-MM-DD in Australia/Sydney (falls back to UTC if Intl fails). */
+export function localDayKey(isoOrMs: string | number): string {
+  const date = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
+  if (Number.isNaN(date.getTime())) return new Date().toISOString().slice(0, 10);
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: SYDNEY_TZ,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === 'year')?.value ?? '1970';
+    const m = parts.find((p) => p.type === 'month')?.value ?? '01';
+    const d = parts.find((p) => p.type === 'day')?.value ?? '01';
+    return `${y}-${m}-${d}`;
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+export function isBuried(card: FlashcardCardRecord, nowMs: number): boolean {
+  if (!card.buriedUntilIso) return false;
+  const untilMs = Date.parse(card.buriedUntilIso);
+  return Number.isFinite(untilMs) && untilMs > nowMs;
+}
+
+export function getOrCreateStateRecord(
+  card: FlashcardCardRecord,
+  stateMap: ReadonlyMap<string, FlashcardStateRecord>,
+  nowIso: string
+): FlashcardStateRecord {
+  const existing = stateMap.get(card.cardId);
+  if (existing) return existing;
+  return {
+    ...createInitialFsrsState(nowIso),
+    cardId: card.cardId,
+    ownerId: card.ownerId,
+    updatedAtIso: card.createdAtIso || nowIso,
+  };
+}
+
+export function isCardLeech(state: FsrsMemoryState, deck?: FlashcardDeckRecord): boolean {
+  const threshold = deck?.config?.leechThreshold ?? DEFAULT_FLASHCARD_DECK_CONFIG.leechThreshold;
+  return state.lapses >= threshold;
+}
+
+/** True if `deckName` is `parentName` or a nested child (`Parent::Child`). */
+export function deckMatchesScope(deckName: string, scopeDeckName: string): boolean {
+  return deckName === scopeDeckName || deckName.startsWith(`${scopeDeckName}::`);
+}
+
+export function buildDeckSummaries(
+  decks: readonly FlashcardDeckRecord[],
+  cards: readonly FlashcardCardRecord[],
+  statesByCardId: ReadonlyMap<string, FlashcardStateRecord>,
+  nowIso: string
+): FlashcardDeckSummary[] {
+  const nowMs = Date.parse(nowIso) || Date.now();
+  const deckById = new Map(decks.map((d) => [d.deckId, d]));
+
+  return decks
+    .filter((d) => !d.archived)
+    .map((deck) => {
+      let totalCards = 0;
+      let newCount = 0;
+      let learningCount = 0;
+      let dueCount = 0;
+      let suspendedCount = 0;
+      let leechCount = 0;
+      let masteredCount = 0;
+
+      for (const card of cards) {
+        const cardDeck = deckById.get(card.deckId);
+        if (!cardDeck || !deckMatchesScope(cardDeck.name, deck.name)) continue;
+        totalCards++;
+        const state = getOrCreateStateRecord(card, statesByCardId, nowIso);
+        if (isCardLeech(state, cardDeck)) leechCount++;
+        if (card.suspended) {
+          suspendedCount++;
+          continue;
+        }
+        if (state.state === 'review' && state.scheduledDays >= 21) {
+          masteredCount++;
+        }
+        if (isBuried(card, nowMs)) continue;
+
+        if (state.state === 'new') {
+          newCount++;
+        } else if (state.state === 'learning' || state.state === 'relearning') {
+          learningCount++;
+        } else {
+          const dueMs = Date.parse(state.dueAtIso);
+          if (!Number.isFinite(dueMs) || dueMs <= nowMs) {
+            dueCount++;
+          }
+        }
+      }
+
+      return {
+        ...deck,
+        totalCards,
+        newCount,
+        learningCount,
+        dueCount,
+        suspendedCount,
+        leechCount,
+        masteredCount,
+      };
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+}
+
+export function buildStudyQueue(input: {
+  decks: readonly FlashcardDeckRecord[];
+  cards: readonly FlashcardCardRecord[];
+  statesByCardId: ReadonlyMap<string, FlashcardStateRecord>;
+  todayLogs: readonly FlashcardReviewLogRecord[];
+  deckId?: string;
+  limit?: number;
+  nowIso: string;
+}): FlashcardQueueResponse {
+  const { decks, cards, statesByCardId, todayLogs, deckId, nowIso } = input;
+  const limit = Math.min(100, Math.max(1, input.limit ?? 40));
+  const nowMs = Date.parse(nowIso) || Date.now();
+  const deckById = new Map(decks.map((d) => [d.deckId, d]));
+  const summaries = buildDeckSummaries(decks, cards, statesByCardId, nowIso);
+  const targetDeckSummary = deckId ? summaries.find((d) => d.deckId === deckId) ?? null : null;
+  const targetDeckName = targetDeckSummary?.name ?? null;
+
+  // Count how many new/review cards were already introduced/reviewed today in scope.
+  const reviewedCardIdsToday = new Set<string>();
+  let newIntroducedToday = 0;
+  let reviewsDoneToday = 0;
+  for (const log of todayLogs) {
+    reviewedCardIdsToday.add(log.cardId);
+    if (log.stateBefore === 'new') newIntroducedToday++;
+    if (log.stateBefore === 'review') reviewsDoneToday++;
+  }
+
+  const deckConfig = targetDeckSummary?.config ?? DEFAULT_FLASHCARD_DECK_CONFIG;
+  const remainingNewBudget = Math.max(0, deckConfig.newPerDay - newIntroducedToday);
+  const remainingReviewBudget = Math.max(0, deckConfig.reviewPerDay - reviewsDoneToday);
+
+  const learningDueNow: FlashcardWithState[] = [];
+  const learningAhead: FlashcardWithState[] = [];
+  const reviewDue: FlashcardWithState[] = [];
+  const newCards: FlashcardWithState[] = [];
+
+  for (const card of cards) {
+    if (card.suspended || isBuried(card, nowMs)) continue;
+    const cardDeck = deckById.get(card.deckId);
+    if (!cardDeck || cardDeck.archived) continue;
+    if (targetDeckName && !deckMatchesScope(cardDeck.name, targetDeckName)) continue;
+
+    const state = getOrCreateStateRecord(card, statesByCardId, nowIso);
+    const item: FlashcardWithState = {
+      card,
+      state,
+      deckName: cardDeck.name,
+      deckSection: cardDeck.section,
+      isLeech: isCardLeech(state, cardDeck),
+      previews: previewFsrsRatings(state, nowMs, {
+        desiredRetention: cardDeck.config.desiredRetention,
+        learningStepsMin: cardDeck.config.learningStepsMin,
+        relearningStepsMin: cardDeck.config.relearningStepsMin,
+      }),
+    };
+
+    if (state.state === 'learning' || state.state === 'relearning') {
+      const dueMs = Date.parse(state.dueAtIso);
+      // Include learning cards due now or within the next 20 minutes (Anki's learn-ahead limit).
+      if (!Number.isFinite(dueMs) || dueMs <= nowMs) {
+        learningDueNow.push(item);
+      } else if (dueMs <= nowMs + 20 * 60_000) {
+        learningAhead.push(item);
+      }
+    } else if (state.state === 'review') {
+      const dueMs = Date.parse(state.dueAtIso);
+      if (!Number.isFinite(dueMs) || dueMs <= nowMs) {
+        reviewDue.push(item);
+      }
+    } else {
+      newCards.push(item);
+    }
+  }
+
+  const byDueAsc = (a: FlashcardWithState, b: FlashcardWithState) =>
+    (Date.parse(a.state.dueAtIso) || 0) - (Date.parse(b.state.dueAtIso) || 0);
+  const byCreatedAsc = (a: FlashcardWithState, b: FlashcardWithState) =>
+    (Date.parse(a.card.createdAtIso) || 0) - (Date.parse(b.card.createdAtIso) || 0) ||
+    a.card.cardId.localeCompare(b.card.cardId);
+
+  learningDueNow.sort(byDueAsc);
+  learningAhead.sort(byDueAsc);
+  reviewDue.sort(byDueAsc);
+  newCards.sort(byCreatedAsc);
+
+  const cappedReviews = reviewDue.slice(0, remainingReviewBudget);
+  const cappedNew = newCards.slice(0, remainingNewBudget);
+
+  // Anki-style order: due learning cards first, then due reviews, then new cards, then learn-ahead cards.
+  const ordered = [...learningDueNow, ...cappedReviews, ...cappedNew, ...learningAhead];
+  const learningCount = learningDueNow.length + learningAhead.length;
+
+  return {
+    deck: targetDeckSummary,
+    counts: {
+      new: cappedNew.length,
+      learning: learningCount,
+      due: cappedReviews.length,
+      totalRemaining: ordered.length,
+    },
+    todayReviewed: todayLogs.length,
+    items: ordered.slice(0, limit),
+    canUndo: todayLogs.length > 0,
+    serverTimeIso: nowIso,
+  };
+}
+
+export function filterAndPaginateFlashcards(input: {
+  decks: readonly FlashcardDeckRecord[];
+  cards: readonly FlashcardCardRecord[];
+  statesByCardId: ReadonlyMap<string, FlashcardStateRecord>;
+  params?: {
+    deckId?: string;
+    search?: string;
+    tag?: string;
+    state?: 'new' | 'learning' | 'review' | 'relearning' | 'suspended' | 'leech' | 'due';
+    flagColor?: FlashcardFlagColor;
+    page?: number;
+    pageSize?: number;
+  };
+  nowIso: string;
+}): { items: FlashcardWithState[]; total: number; page: number; pageSize: number; allTags: string[] } {
+  const { decks, cards, statesByCardId, params = {}, nowIso } = input;
+  const nowMs = Date.parse(nowIso) || Date.now();
+  const deckById = new Map(decks.map((d) => [d.deckId, d]));
+  const scopeDeck = params.deckId ? deckById.get(params.deckId) : undefined;
+  const needle = (params.search || '').trim().toLowerCase();
+  const tagFilter = (params.tag || '').trim().toLowerCase();
+
+  const tagSet = new Set<string>();
+  const matched: FlashcardWithState[] = [];
+
+  for (const card of cards) {
+    for (const t of card.tags) tagSet.add(t);
+    const cardDeck = deckById.get(card.deckId);
+    if (!cardDeck) continue;
+    if (scopeDeck && !deckMatchesScope(cardDeck.name, scopeDeck.name)) continue;
+
+    const state = getOrCreateStateRecord(card, statesByCardId, nowIso);
+    const leech = isCardLeech(state, cardDeck);
+
+    if (params.flagColor && card.flagColor !== params.flagColor) continue;
+    if (tagFilter && !card.tags.some((t) => t.toLowerCase() === tagFilter)) continue;
+
+    if (params.state) {
+      if (params.state === 'suspended' && !card.suspended) continue;
+      if (params.state === 'leech' && !leech) continue;
+      if (params.state === 'due') {
+        const dueMs = Date.parse(state.dueAtIso);
+        if (card.suspended || state.state !== 'review' || (Number.isFinite(dueMs) && dueMs > nowMs)) continue;
+      } else if (params.state === 'new' || params.state === 'learning' || params.state === 'review' || params.state === 'relearning') {
+        if (card.suspended || state.state !== params.state) continue;
+      }
+    }
+
+    if (needle) {
+      const hay = `${card.cardId} ${card.front} ${card.back} ${card.extra} ${cardDeck.name} ${card.tags.join(' ')}`.toLowerCase();
+      if (!hay.includes(needle)) continue;
+    }
+
+    matched.push({
+      card,
+      state,
+      deckName: cardDeck.name,
+      deckSection: cardDeck.section,
+      isLeech: leech,
+    });
+  }
+
+  matched.sort((a, b) => (Date.parse(b.card.updatedAtIso) || 0) - (Date.parse(a.card.updatedAtIso) || 0));
+
+  const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 50));
+  const page = Math.max(1, params.page ?? 1);
+  const start = (page - 1) * pageSize;
+
+  return {
+    items: matched.slice(start, start + pageSize),
+    total: matched.length,
+    page,
+    pageSize,
+    allTags: Array.from(tagSet).sort((a, b) => a.localeCompare(b)),
+  };
+}
+
+export function buildFlashcardStats(input: {
+  decks: readonly FlashcardDeckRecord[];
+  cards: readonly FlashcardCardRecord[];
+  statesByCardId: ReadonlyMap<string, FlashcardStateRecord>;
+  logs: readonly FlashcardReviewLogRecord[];
+  nowIso: string;
+}): FlashcardStatsResponse {
+  const { decks, cards, statesByCardId, logs, nowIso } = input;
+  const nowMs = Date.parse(nowIso) || Date.now();
+  const todayKey = localDayKey(nowMs);
+  const deckById = new Map(decks.map((d) => [d.deckId, d]));
+
+  let masteredCards = 0;
+  let learningCards = 0;
+  let newCards = 0;
+  let suspendedCards = 0;
+  let leechCards = 0;
+
+  const forecastMap = new Map<string, number>();
+  const forecastDays: FlashcardForecastDay[] = [];
+  for (let offset = 0; offset < 7; offset++) {
+    const dayMs = nowMs + offset * MS_PER_DAY;
+    const key = localDayKey(dayMs);
+    const label = offset === 0
+      ? 'Today'
+      : new Intl.DateTimeFormat('en-AU', { timeZone: SYDNEY_TZ, weekday: 'short' }).format(new Date(dayMs));
+    forecastMap.set(key, 0);
+    forecastDays.push({ date: key, label, dueCount: 0 });
+  }
+
+  for (const card of cards) {
+    const cardDeck = deckById.get(card.deckId);
+    const state = getOrCreateStateRecord(card, statesByCardId, nowIso);
+    if (isCardLeech(state, cardDeck)) leechCards++;
+    if (card.suspended) {
+      suspendedCards++;
+      continue;
+    }
+    if (state.state === 'new') {
+      newCards++;
+    } else if (state.state === 'learning' || state.state === 'relearning') {
+      learningCards++;
+      forecastMap.set(todayKey, (forecastMap.get(todayKey) || 0) + 1);
+    } else {
+      if (state.scheduledDays >= 21) masteredCards++;
+      const dueMs = Date.parse(state.dueAtIso);
+      if (!Number.isFinite(dueMs) || dueMs <= nowMs) {
+        forecastMap.set(todayKey, (forecastMap.get(todayKey) || 0) + 1);
+      } else {
+        const dueKey = localDayKey(dueMs);
+        if (forecastMap.has(dueKey)) {
+          forecastMap.set(dueKey, (forecastMap.get(dueKey) || 0) + 1);
+        }
+      }
+    }
+  }
+
+  for (const day of forecastDays) {
+    day.dueCount = forecastMap.get(day.date) || 0;
+  }
+
+  // Review counts per day + 30-day retention (non-new cards rated >= 2).
+  const countsByDay = new Map<string, number>();
+  const thirtyDaysAgoMs = nowMs - 30 * MS_PER_DAY;
+  let retentionTotal = 0;
+  let retentionPassed = 0;
+
+  for (const log of logs) {
+    const dayKey = localDayKey(log.reviewedAtIso);
+    countsByDay.set(dayKey, (countsByDay.get(dayKey) || 0) + 1);
+    const reviewedMs = Date.parse(log.reviewedAtIso);
+    if (Number.isFinite(reviewedMs) && reviewedMs >= thirtyDaysAgoMs && log.stateBefore === 'review') {
+      retentionTotal++;
+      if (log.rating >= 2) retentionPassed++;
+    }
+  }
+
+  // 84-day (12-week) heatmap ending today.
+  const heatmap: FlashcardHeatmapDay[] = [];
+  for (let offset = 83; offset >= 0; offset--) {
+    const key = localDayKey(nowMs - offset * MS_PER_DAY);
+    heatmap.push({ date: key, count: countsByDay.get(key) || 0 });
+  }
+
+  // Streak ending today (or yesterday if today hasn't started yet).
+  let streakDays = 0;
+  let cursorOffset = (countsByDay.get(todayKey) || 0) > 0 ? 0 : 1;
+  while (cursorOffset < 365) {
+    const key = localDayKey(nowMs - cursorOffset * MS_PER_DAY);
+    if ((countsByDay.get(key) || 0) > 0) {
+      streakDays++;
+      cursorOffset++;
+    } else {
+      break;
+    }
+  }
+
+  return {
+    todayReviewed: countsByDay.get(todayKey) || 0,
+    streakDays,
+    retentionRate30d: retentionTotal > 0 ? Math.round((retentionPassed / retentionTotal) * 100) : null,
+    totalCards: cards.length,
+    masteredCards,
+    learningCards,
+    newCards,
+    suspendedCards,
+    leechCards,
+    heatmap,
+    forecast7d: forecastDays,
+  };
+}
