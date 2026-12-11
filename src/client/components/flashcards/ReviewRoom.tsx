@@ -674,8 +674,15 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
         </div>
       )}
 
-      {/* Card stage */}
-      <div className="flex min-h-0 flex-1 items-center justify-center px-4 py-4 sm:px-6" onClick={handleStageClick}>
+      {/* Card stage: top-anchored while studying so revealing answers and diagrams never shifts the prompt upward. */}
+      <div
+        className={`flex min-h-0 flex-1 justify-center px-4 sm:px-6 ${
+          !loadError && (queue === null || pendingCheck || current)
+            ? 'items-start pt-5 pb-4 sm:pt-10 md:pt-14'
+            : 'items-center py-4'
+        }`}
+        onClick={handleStageClick}
+      >
         {loadError ? (
           <div className="max-w-md text-center" role="alert">
             <p className="text-[15px] text-ink-soft">{loadError}</p>

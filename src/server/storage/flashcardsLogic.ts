@@ -205,6 +205,8 @@ export function buildStudyQueue(input: {
   const targetDeckName = targetDeckSummary?.name ?? null;
 
   // Count how many new/review cards were already introduced/reviewed today in scope.
+  // When opening a specific deck directly, count only logs inside that deck so hitting
+  // the 5-card global cap on "Start today's session" never blocks extra deck study.
   const reviewedCardIdsToday = new Set<string>();
   const cardById = new Map(cards.map((c) => [c.cardId, c]));
   const newByDeckToday = new Map<string, number>();
@@ -212,9 +214,11 @@ export function buildStudyQueue(input: {
   let reviewsDoneToday = 0;
   for (const log of todayLogs) {
     reviewedCardIdsToday.add(log.cardId);
+    const loggedCard = cardById.get(log.cardId);
+    const loggedDeck = loggedCard ? deckById.get(loggedCard.deckId) : undefined;
+    if (targetDeckName && (!loggedDeck || !deckMatchesScope(loggedDeck.name, targetDeckName))) continue;
     if (log.stateBefore === 'new') {
       newIntroducedToday++;
-      const loggedCard = cardById.get(log.cardId);
       if (loggedCard) {
         newByDeckToday.set(loggedCard.deckId, (newByDeckToday.get(loggedCard.deckId) ?? 0) + 1);
       }

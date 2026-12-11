@@ -308,6 +308,31 @@ test('buildStudyQueue interleaves new cards across sections respecting 5/day cap
   );
   assert.deepEqual(queue.counts.bySection, { MATH: 2, THINK: 1, READ: 1, WRIT: 1 });
 
+  // After finishing Today's 5 global new cards, Today's session has 0 new left (no carryover/overflow),
+  // while opening a specific deck with remaining per-deck budget still allows extra study.
+  const fiveNewLogs = queue.items.map((item, idx) => ({
+    logId: `nl_${idx}`,
+    cardId: item.card.cardId,
+    ownerId: 'u1',
+    rating: 3 as const,
+    stateBefore: 'new' as const,
+    stateAfter: 'learning' as const,
+    prevState: {} as never,
+    durationMs: 3000,
+    reviewedAtIso: nowIso,
+  }));
+  const globalAfter5 = buildStudyQueue({ decks, cards, statesByCardId: new Map(), todayLogs: fiveNewLogs, nowIso });
+  assert.equal(globalAfter5.counts.new, 0);
+  const thinkingExtra = buildStudyQueue({
+    decks,
+    cards,
+    statesByCardId: new Map(),
+    todayLogs: fiveNewLogs,
+    deckId: 'd_t',
+    nowIso,
+  });
+  assert.equal(thinkingExtra.counts.new, 1);
+
   const stats = buildFlashcardStats({
     decks,
     cards,
