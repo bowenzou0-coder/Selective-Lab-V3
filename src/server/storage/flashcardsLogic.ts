@@ -9,6 +9,7 @@ import {
   type FlashcardHeatmapDay,
   type FlashcardQueueResponse,
   type FlashcardReviewLogRecord,
+  type FlashcardSection,
   type FlashcardStateRecord,
   type FlashcardStatsResponse,
   type FlashcardWithState,
@@ -224,38 +225,59 @@ export function buildStudyQueue(input: {
 
   const cappedReviews = reviewDue.slice(0, remainingReviewBudget);
 
-  // When studying all decks ("Today's session"), round-robin new cards across decks respecting
-  // each deck's newPerDay cap so the student gets a balanced mix without choosing a deck.
+  // When studying all decks ("Today's session"), round-robin new cards across sections
+  // (MATH -> THINK -> READ -> WRIT -> GENERAL), alternating subdecks within each section,
+  // so 5 new/day always gives a balanced spread without the student choosing a deck.
   let cappedNew: FlashcardWithState[];
   if (!deckId && remainingNewBudget > 0 && newCards.length > 0) {
+    const SECTION_PRIORITY: FlashcardSection[] = ['MATH', 'THINK', 'READ', 'WRIT', 'GENERAL'];
     const byDeck = new Map<string, FlashcardWithState[]>();
     for (const item of newCards) {
       const list = byDeck.get(item.card.deckId);
       if (list) list.push(item);
       else byDeck.set(item.card.deckId, [item]);
     }
-    const orderedDeckIds = Array.from(byDeck.keys()).sort((a, b) => {
-      const da = deckById.get(a);
-      const db = deckById.get(b);
-      return (da?.sortOrder ?? 0) - (db?.sortOrder ?? 0) || (da?.name ?? a).localeCompare(db?.name ?? b);
-    });
+    const decksBySection = new Map<FlashcardSection, string[]>();
+    for (const did of byDeck.keys()) {
+      const sec = deckById.get(did)?.section ?? 'GENERAL';
+      const list = decksBySection.get(sec);
+      if (list) list.push(did);
+      else decksBySection.set(sec, [did]);
+    }
+    for (const list of decksBySection.values()) {
+      list.sort((a, b) => {
+        const da = deckById.get(a);
+        const db = deckById.get(b);
+        return (da?.sortOrder ?? 0) - (db?.sortOrder ?? 0) || (da?.name ?? a).localeCompare(db?.name ?? b);
+      });
+    }
+    const sectionCursor = new Map<FlashcardSection, number>();
     const takenByDeck = new Map<string, number>();
     const mixed: FlashcardWithState[] = [];
     let progressed = true;
     while (mixed.length < remainingNewBudget && progressed) {
       progressed = false;
-      for (const did of orderedDeckIds) {
+      for (const sec of SECTION_PRIORITY) {
         if (mixed.length >= remainingNewBudget) break;
-        const deckCap = deckById.get(did)?.config.newPerDay ?? DEFAULT_FLASHCARD_DECK_CONFIG.newPerDay;
-        const alreadyToday = newByDeckToday.get(did) ?? 0;
-        const taken = takenByDeck.get(did) ?? 0;
-        if (alreadyToday + taken >= deckCap) continue;
-        const bucket = byDeck.get(did);
-        const next = bucket?.shift();
-        if (!next) continue;
-        mixed.push(next);
-        takenByDeck.set(did, taken + 1);
-        progressed = true;
+        const deckIds = decksBySection.get(sec);
+        if (!deckIds || deckIds.length === 0) continue;
+        const startIdx = sectionCursor.get(sec) ?? 0;
+        for (let offset = 0; offset < deckIds.length; offset++) {
+          const idx = (startIdx + offset) % deckIds.length;
+          const did = deckIds[idx];
+          const deckCap = deckById.get(did)?.config.newPerDay ?? DEFAULT_FLASHCARD_DECK_CONFIG.newPerDay;
+          const alreadyToday = newByDeckToday.get(did) ?? 0;
+          const taken = takenByDeck.get(did) ?? 0;
+          if (alreadyToday + taken >= deckCap) continue;
+          const bucket = byDeck.get(did);
+          const next = bucket?.shift();
+          if (!next) continue;
+          mixed.push(next);
+          takenByDeck.set(did, taken + 1);
+          sectionCursor.set(sec, (idx + 1) % deckIds.length);
+          progressed = true;
+          break;
+        }
       }
     }
     cappedNew = mixed;
@@ -263,9 +285,13 @@ export function buildStudyQueue(input: {
     cappedNew = newCards.slice(0, remainingNewBudget);
   }
 
-  // Anki-style order: due learning cards first, then due reviews, then new cards, then learn-ahead cards.
+  // Easy-first momentum: due learning -> due reviews (easier warm-up) -> new cards (hardest) -> learn-ahead.
   const ordered = [...learningDueNow, ...cappedReviews, ...cappedNew, ...learningAhead];
   const learningCount = learningDueNow.length + learningAhead.length;
+  const bySection: Partial<Record<FlashcardSection, number>> = {};
+  for (const item of ordered) {
+    bySection[item.deckSection] = (bySection[item.deckSection] ?? 0) + 1;
+  }
 
   return {
     deck: targetDeckSummary,
@@ -274,6 +300,7 @@ export function buildStudyQueue(input: {
       learning: learningCount,
       due: cappedReviews.length,
       totalRemaining: ordered.length,
+      bySection,
     },
     todayReviewed: todayLogs.length,
     items: ordered.slice(0, limit),

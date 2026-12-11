@@ -33,7 +33,7 @@ export interface FlashcardDeckConfig {
 }
 
 export const DEFAULT_FLASHCARD_DECK_CONFIG: FlashcardDeckConfig = {
-  newPerDay: 12,
+  newPerDay: 5,
   reviewPerDay: 200,
   desiredRetention: 0.9,
   leechThreshold: 8,
@@ -120,6 +120,7 @@ export interface FlashcardQueueResponse {
     learning: number;
     due: number;
     totalRemaining: number;
+    bySection?: Partial<Record<FlashcardSection, number>>;
   };
   todayReviewed: number;
   items: FlashcardWithState[];

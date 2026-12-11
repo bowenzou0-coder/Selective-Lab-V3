@@ -41,6 +41,7 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
           learning: todayQueue.counts.learning,
           due: todayQueue.counts.due,
           total: todayQueue.counts.totalRemaining,
+          bySection: todayQueue.counts.bySection ?? {},
         },
         todayReviewed: stats.todayReviewed,
         streakDays: stats.streakDays,

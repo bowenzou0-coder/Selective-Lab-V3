@@ -3,7 +3,12 @@ import { Check, Layers, Loader2, MoreHorizontal, Play, Plus, Search, Trash2 } fr
 import { api } from '../../api';
 import { useI18n } from '../../i18n';
 import { SECTION_TONE, isSectionCode } from '../../sectionTheme';
-import type { FlashcardDeckSummary, FlashcardStatsResponse, FlashcardWithState } from '../../../shared/flashcards';
+import type {
+  FlashcardDeckSummary,
+  FlashcardSection,
+  FlashcardStatsResponse,
+  FlashcardWithState,
+} from '../../../shared/flashcards';
 import { Collapsible, DisclosureChevron } from '../ui/Collapsible';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { PAGE_MAIN_CLASS, PageHeader } from '../ui/PageHeader';
@@ -53,10 +58,18 @@ interface DeckSettingsState {
   retention: string;
 }
 
+const TODAY_SECTION_ORDER: readonly FlashcardSection[] = ['MATH', 'THINK', 'READ', 'WRIT', 'GENERAL'];
+
 export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const { t } = useI18n();
+  const { t, sectionShortLabel } = useI18n();
   const [decks, setDecks] = useState<FlashcardDeckSummary[] | null>(null);
-  const [todayQueue, setTodayQueue] = useState<{ new: number; learning: number; due: number; total: number } | null>(null);
+  const [todayQueue, setTodayQueue] = useState<{
+    new: number;
+    learning: number;
+    due: number;
+    total: number;
+    bySection?: Partial<Record<FlashcardSection, number>>;
+  } | null>(null);
   const [stats, setStats] = useState<FlashcardStatsResponse | null>(null);
   const [decksOpen, setDecksOpen] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -96,6 +109,14 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
     total: totals.new + totals.learning + totals.due,
   };
   const studyable = todayCounts.total;
+  const todaySections = useMemo(() => {
+    const map = todayQueue?.bySection;
+    if (!map) return [];
+    return TODAY_SECTION_ORDER.map((section) => ({
+      section,
+      count: map[section] ?? 0,
+    })).filter((entry) => entry.count > 0);
+  }, [todayQueue]);
   const leafDeckCount = useMemo(() => rows.filter((r) => !r.hasChildren).length || rows.length, [rows]);
   const estMinutes = estimateSessionMinutes(studyable);
 
@@ -261,13 +282,36 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
           {studyable > 0 ? (
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-serif-display text-[40px] leading-[44px] tabular-nums text-ink">
-                    {studyable}
-                  </span>
-                  <span className="font-sans-display text-[20px] font-semibold leading-[26px] text-ink">
-                    {t(studyable === 1 ? 'flash.todayCardOne' : 'flash.todayCardMany')}
-                  </span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="flex items-baseline gap-x-2.5">
+                    <span className="font-serif-display text-[40px] leading-[44px] tabular-nums text-ink">
+                      {studyable}
+                    </span>
+                    <span className="font-sans-display text-[20px] font-semibold leading-[26px] text-ink">
+                      {t(studyable === 1 ? 'flash.todayCardOne' : 'flash.todayCardMany')}
+                    </span>
+                  </div>
+                  {todaySections.length > 0 && (
+                    <ul className="flex flex-wrap items-center gap-2" aria-label={t('flash.colDeck')}>
+                      {todaySections.map(({ section, count }) => {
+                        const tone = isSectionCode(section) ? SECTION_TONE[section] : null;
+                        const label = isSectionCode(section) ? sectionShortLabel(section) : t('flash.allDecks');
+                        return (
+                          <li
+                            key={section}
+                            className="inline-flex items-center gap-1.5 rounded-[8px] border border-line bg-canvas px-2.5 py-1 font-sans-display text-[13px] font-medium text-ink"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`h-2 w-2 shrink-0 rounded-full ${tone ? tone.fill : 'bg-seen'}`}
+                            />
+                            <span className="tabular-nums font-semibold">{count}</span>
+                            <span className="text-ink-soft">{label}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] leading-[20px] text-ink-soft">
                   {todayCounts.due > 0 && (

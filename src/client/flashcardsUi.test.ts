@@ -257,14 +257,14 @@ test('buildShuffledSpotCheck preserves exactly one correct option and estimateSe
   assert.equal(estimateSessionMinutes(12), 4);
 });
 
-test('buildStudyQueue interleaves new cards across decks respecting per-deck caps and tracks integrity stats', () => {
+test('buildStudyQueue interleaves new cards across sections respecting 5/day cap and tracks integrity stats', () => {
   const nowIso = '2026-12-11T04:00:00.000Z';
-  const mkDeck = (deckId: string, name: string, newPerDay: number) => ({
+  const mkDeck = (deckId: string, name: string, section: 'MATH' | 'THINK' | 'READ' | 'WRIT', newPerDay: number) => ({
     deckId,
     ownerId: 'u1',
     name,
     description: '',
-    section: 'MATH' as const,
+    section,
     config: { ...DEFAULT_FLASHCARD_DECK_CONFIG, newPerDay },
     sortOrder: 0,
     archived: false,
@@ -286,13 +286,27 @@ test('buildStudyQueue interleaves new cards across decks respecting per-deck cap
     createdAtIso: nowIso,
     updatedAtIso: nowIso,
   });
-  const decks = [mkDeck('d1', 'Alpha', 2), mkDeck('d2', 'Beta', 2)];
-  const cards = [mkCard('a1', 'd1'), mkCard('a2', 'd1'), mkCard('a3', 'd1'), mkCard('b1', 'd2'), mkCard('b2', 'd2')];
+  const decks = [
+    mkDeck('d_m1', 'Maths::Formulas', 'MATH', 3),
+    mkDeck('d_m2', 'Maths::Patterns', 'MATH', 2),
+    mkDeck('d_t', 'Thinking::Logic', 'THINK', 2),
+    mkDeck('d_r', 'Reading::Tone', 'READ', 2),
+    mkDeck('d_w', 'Writing', 'WRIT', 1),
+  ];
+  const cards = [
+    mkCard('m1a', 'd_m1'),
+    mkCard('m2a', 'd_m2'),
+    mkCard('t1', 'd_t'),
+    mkCard('r1', 'd_r'),
+    mkCard('w1', 'd_w'),
+    mkCard('t2', 'd_t'),
+  ];
   const queue = buildStudyQueue({ decks, cards, statesByCardId: new Map(), todayLogs: [], nowIso });
   assert.deepEqual(
     queue.items.map((i) => i.card.cardId),
-    ['a1', 'b1', 'a2', 'b2']
+    ['m1a', 't1', 'r1', 'w1', 'm2a']
   );
+  assert.deepEqual(queue.counts.bySection, { MATH: 2, THINK: 1, READ: 1, WRIT: 1 });
 
   const stats = buildFlashcardStats({
     decks,
@@ -301,7 +315,7 @@ test('buildStudyQueue interleaves new cards across decks respecting per-deck cap
     logs: [
       {
         logId: 'l1',
-        cardId: 'a1',
+        cardId: 'm1a',
         ownerId: 'u1',
         rating: 3,
         stateBefore: 'review',
@@ -314,7 +328,7 @@ test('buildStudyQueue interleaves new cards across decks respecting per-deck cap
       },
       {
         logId: 'l2',
-        cardId: 'b1',
+        cardId: 't1',
         ownerId: 'u1',
         rating: 1,
         stateBefore: 'review',

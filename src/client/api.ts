@@ -1195,7 +1195,13 @@ export const api = {
   getFlashcardDecks: () =>
     request<{
       decks: FlashcardDeckSummary[];
-      todayQueue?: { new: number; learning: number; due: number; total: number };
+      todayQueue?: {
+        new: number;
+        learning: number;
+        due: number;
+        total: number;
+        bySection?: Partial<Record<FlashcardSection, number>>;
+      };
       todayReviewed: number;
       streakDays: number;
       retentionRate30d: number | null;
