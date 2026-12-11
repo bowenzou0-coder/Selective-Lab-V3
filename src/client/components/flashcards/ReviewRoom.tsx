@@ -530,7 +530,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
   );
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+    <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
       {/* 60px header */}
       <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-line bg-white px-3 sm:px-5">
         <button
@@ -674,12 +674,12 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
         </div>
       )}
 
-      {/* Card stage: top-anchored while studying so revealing answers and diagrams never shifts the prompt upward. */}
+      {/* Card stage: pure frameless Anki plane (designated top front space + back below divider, zero inner scroll bubble). */}
       <div
-        className={`flex min-h-0 flex-1 justify-center px-4 sm:px-6 ${
+        className={`flex min-h-0 flex-1 justify-center overflow-y-auto px-5 sm:px-8 ${
           !loadError && (queue === null || pendingCheck || current)
-            ? 'items-start pt-5 pb-4 sm:pt-10 md:pt-14'
-            : 'items-center py-4'
+            ? 'items-start pt-5 pb-4 sm:pt-6 md:pt-8'
+            : 'items-center py-6'
         }`}
         onClick={handleStageClick}
       >
@@ -700,24 +700,22 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
             </button>
           </div>
         ) : queue === null ? (
-          <SkeletonRegion label={t('flash.loading')} className="w-full max-w-[760px]">
-            <div className="space-y-3 rounded-[20px] border border-line bg-white p-8 md:p-10">
-              <Skeleton className="h-5 w-3/4 rounded-[6px]" />
-              <Skeleton className="h-5 w-1/2 rounded-[6px]" />
-            </div>
+          <SkeletonRegion label={t('flash.loading')} className="w-full max-w-[720px] space-y-3">
+            <Skeleton className="h-6 w-3/4 rounded-[6px]" />
+            <Skeleton className="h-5 w-1/2 rounded-[6px]" />
           </SkeletonRegion>
         ) : pendingCheck ? (
           <section
             aria-labelledby="flash-quick-check-title"
-            className="max-h-full w-full max-w-[760px] overflow-y-auto overscroll-contain rounded-[20px] border border-line bg-white p-6 sm:p-8 md:p-9"
+            className="w-full max-w-[720px]"
           >
-            <h2 id="flash-quick-check-title" className="font-sans-display text-[15px] font-semibold text-ink">
+            <h2 id="flash-quick-check-title" className="font-sans-display text-[14px] font-semibold text-ink-muted">
               {t('flash.quickCheckTitle')}
             </h2>
-            <div className="mt-4">
+            <div className="mt-3">
               <FormattedText text={pendingCheck.check.prompt} />
             </div>
-            <div role="group" aria-label={t('flash.quickCheckOptionsAria')} className="mt-5 space-y-2.5">
+            <div role="group" aria-label={t('flash.quickCheckOptionsAria')} className="mt-6 space-y-2.5">
               {pendingCheck.check.options.map((opt) => {
                 const answered = pendingCheck.pickedKey !== null;
                 const isPicked = pendingCheck.pickedKey === opt.key;
@@ -779,14 +777,14 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
           <article
             key={currentKey}
             aria-label={t('flash.cardAria')}
-            className={`relative max-h-full w-full max-w-[760px] overflow-y-auto overscroll-contain rounded-[20px] border border-line bg-white p-8 md:p-10 ${
+            className={`relative w-full max-w-[720px] ${
               revealed || !revealReady ? '' : 'cursor-pointer'
             }`}
           >
             {flagColor !== 'none' && (
               <Flag
                 role="img"
-                className={`absolute right-4 top-4 h-4 w-4 fill-current ${FLAG_TEXT[flagColor]}`}
+                className={`absolute right-0 top-1 h-4 w-4 fill-current ${FLAG_TEXT[flagColor]}`}
                 aria-label={t('flash.flagged')}
               />
             )}
@@ -795,7 +793,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
         ) : refilling ? (
           <Loader2 className="h-5 w-5 animate-spin text-ink-muted" aria-label={t('flash.loading')} />
         ) : (
-          <section className="w-full max-w-[520px] rounded-[20px] border border-line bg-white px-8 py-10 text-center">
+          <section className="w-full max-w-[480px] px-4 py-8 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-mastered-bg text-mastered-text" aria-hidden="true">
               <Check className="h-5 w-5" strokeWidth={2.2} />
             </span>

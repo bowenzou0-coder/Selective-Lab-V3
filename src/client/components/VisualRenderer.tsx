@@ -20,7 +20,7 @@ function sanitizeSvg(markup: string): string {
 interface VisualRendererProps {
   visual?: VisualSpec;
   compact?: boolean;
-  variant?: 'default' | 'optionTile';
+  variant?: 'default' | 'optionTile' | 'flashcard';
 }
 
 export const VisualRenderer = memo(function VisualRenderer({
@@ -48,6 +48,7 @@ export const VisualRenderer = memo(function VisualRenderer({
   if (!visual || visual.visualType === 'none') return null;
 
   const isOptionTile = variant === 'optionTile';
+  const isFlashcard = variant === 'flashcard';
   const isCompact = compact || isOptionTile;
 
   const content = (
@@ -58,15 +59,29 @@ export const VisualRenderer = memo(function VisualRenderer({
             className={
               isOptionTile
                 ? 'visual-svg-host w-full h-full flex items-center justify-center [&_svg]:max-h-full [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-full'
-                : isCompact
-                  ? 'visual-svg-host flex justify-center overflow-hidden max-h-28 [&_svg]:max-h-28 [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-auto'
-                  : 'visual-svg-host flex justify-center overflow-x-auto [&_svg]:max-w-full [&_svg]:max-h-[42dvh] [&_svg]:w-auto [&_svg]:h-auto'
+                : isFlashcard
+                  ? `visual-svg-host flex justify-center cursor-zoom-in ${
+                      compact
+                        ? '[&_svg]:max-h-[150px] [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-auto'
+                        : '[&_svg]:max-h-[210px] sm:[&_svg]:max-h-[235px] [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-auto'
+                    }`
+                  : isCompact
+                    ? 'visual-svg-host flex justify-center overflow-hidden max-h-28 [&_svg]:max-h-28 [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-auto'
+                    : 'visual-svg-host flex justify-center overflow-x-auto [&_svg]:max-w-full [&_svg]:max-h-[42dvh] [&_svg]:w-auto [&_svg]:h-auto'
             }
             role="img"
             aria-label={visual.altText}
+            onClick={
+              isFlashcard
+                ? (e) => {
+                    e.stopPropagation();
+                    setZoomOpen(true);
+                  }
+                : undefined
+            }
             dangerouslySetInnerHTML={safeSvg}
           />
-          {!isCompact && (
+          {!isCompact && !isFlashcard && (
             <button
               type="button"
               onClick={() => setZoomOpen(true)}
@@ -172,7 +187,9 @@ export const VisualRenderer = memo(function VisualRenderer({
       )}
 
       {!isOptionTile && visual.caption && visual.visualType !== 'image_asset' && (
-        <figcaption className="mt-2 text-xs text-[var(--text-muted)]">{visual.caption}</figcaption>
+        <figcaption className={`mt-1.5 text-xs text-[var(--text-muted)] ${isFlashcard ? 'text-center' : 'mt-2'}`}>
+          {visual.caption}
+        </figcaption>
       )}
     </>
   );
@@ -181,6 +198,8 @@ export const VisualRenderer = memo(function VisualRenderer({
     <>
       {isOptionTile ? (
         <div className="w-full h-full flex items-center justify-center">{content}</div>
+      ) : isFlashcard ? (
+        <figure className="min-w-0">{content}</figure>
       ) : (
         <figure
           className={`rounded-[12px] border border-line bg-white ${

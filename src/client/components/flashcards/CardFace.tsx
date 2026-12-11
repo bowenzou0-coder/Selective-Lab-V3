@@ -61,8 +61,8 @@ export const CardFace = memo(function CardFace({
     <div className="min-w-0">
       {isCloze ? <ClozeText text={card.front} revealed={revealed} /> : <FormattedText text={card.front} />}
       {card.visual && (
-        <div className={compact ? 'mt-4' : 'mt-5'}>
-          <VisualRenderer visual={card.visual} compact={compact} />
+        <div className={compact ? 'mt-3.5' : 'mt-5'}>
+          <VisualRenderer visual={card.visual} compact={compact} variant="flashcard" />
         </div>
       )}
       {revealed && hasBackContent && (
@@ -74,7 +74,7 @@ export const CardFace = memo(function CardFace({
             ) : (
               <FormattedText text={back} />
             ))}
-          {extra && <FormattedText text={extra} variant="explanation" className={back ? 'mt-4' : undefined} />}
+          {extra && <FormattedText text={extra} variant="explanation" className={back ? 'mt-3.5' : undefined} />}
         </div>
       )}
     </div>
