@@ -4,7 +4,10 @@ import { useI18n } from '../../i18n';
 import { FormattedText, InlineSpans } from '../FormattedText';
 import { VisualRenderer } from '../VisualRenderer';
 
-export type CardFaceContent = Pick<FlashcardCardRecord, 'cardType' | 'front' | 'back' | 'extra' | 'visual'>;
+export type CardFaceContent = Pick<
+  FlashcardCardRecord,
+  'cardType' | 'front' | 'back' | 'extra' | 'visual' | 'backVisual'
+>;
 
 const STEM_CLASS = 'font-sans-text text-[17px] leading-[28px] md:text-[18px] md:leading-[30px] text-ink';
 
@@ -55,14 +58,16 @@ export const CardFace = memo(function CardFace({
   const isCloze = card.cardType === 'cloze' || hasClozeSyntax(card.front);
   const back = card.back.trim();
   const extra = card.extra.trim();
-  const hasBackContent = isCloze ? Boolean(back || extra) : true;
+  const topVisual = revealed && card.visual && card.backVisual ? card.backVisual : card.visual;
+  const bottomBackVisual = revealed && !card.visual && card.backVisual ? card.backVisual : undefined;
+  const hasBackContent = isCloze ? Boolean(back || extra || bottomBackVisual) : true;
 
   return (
     <div className="min-w-0">
       {isCloze ? <ClozeText text={card.front} revealed={revealed} /> : <FormattedText text={card.front} />}
-      {card.visual && (
+      {topVisual && (
         <div className={compact ? 'mt-3.5' : 'mt-5'}>
-          <VisualRenderer visual={card.visual} compact={compact} variant="flashcard" />
+          <VisualRenderer visual={topVisual} compact={compact} variant="flashcard" />
         </div>
       )}
       {revealed && hasBackContent && (
@@ -75,6 +80,11 @@ export const CardFace = memo(function CardFace({
               <FormattedText text={back} />
             ))}
           {extra && <FormattedText text={extra} variant="explanation" className={back ? 'mt-3.5' : undefined} />}
+          {bottomBackVisual && (
+            <div className={compact ? 'mt-3.5' : 'mt-4'}>
+              <VisualRenderer visual={bottomBackVisual} compact={compact} variant="flashcard" />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -44,6 +44,7 @@ import {
   pgGetFlashcardStudyQueue,
   pgImportFlashcardsManifest,
   pgListFlashcardDecks,
+  pgListFlashcardReviewLogs,
   pgListFlashcards,
   pgPatchFlashcard,
   pgResetFlashcardProgress,
@@ -2039,6 +2040,11 @@ export class PostgresRepository implements AppRepository {
   async resetFlashcardProgress(ownerId: string) {
     await this.ensureSchema();
     return pgResetFlashcardProgress((work, begin) => this.transaction(work, begin), ownerId);
+  }
+
+  async listFlashcardReviewLogs(ownerId: string, limit?: number) {
+    await this.ensureSchema();
+    return pgListFlashcardReviewLogs(this.pool, ownerId, limit);
   }
 
   async getFlashcardStats(ownerId: string, nowIso?: string): Promise<FlashcardStatsResponse> {

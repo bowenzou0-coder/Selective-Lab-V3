@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 import { requireFlashcardsAccess, type AuthenticatedRequest } from '../auth.ts';
 import type { AppContext } from '../context.ts';
+import { runLearnerSrsMaintenance, triggerAutoSrsMaintenance } from '../srsMaintenance.ts';
 import { NotFoundError } from '../storage/repository.ts';
 import {
   SHARED_FLASHCARD_OWNER_ID,
@@ -208,6 +209,7 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
         spotCheck,
         requestedRating,
       });
+      triggerAutoSrsMaintenance(repo, viewerId);
       res.json({ ...result, card: annotateCard(result.card, viewerId, isAdmin) });
     } catch (err) {
       if (err instanceof NotFoundError || (err instanceof Error && err.message.includes('not found'))) {
@@ -296,6 +298,7 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
         back,
         extra: typeof body.extra === 'string' ? body.extra : undefined,
         visual: body.visual && typeof body.visual === 'object' ? body.visual : undefined,
+        backVisual: body.backVisual && typeof body.backVisual === 'object' ? body.backVisual : undefined,
         check: body.check !== undefined ? normalizeFlashcardSpotCheck(body.check) : undefined,
         tags,
         sourceQuestionId: typeof body.sourceQuestionId === 'string' ? body.sourceQuestionId : undefined,
@@ -330,6 +333,12 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
         back: typeof body.back === 'string' ? body.back : undefined,
         extra: typeof body.extra === 'string' ? body.extra : undefined,
         visual: body.visual === null ? null : body.visual && typeof body.visual === 'object' ? body.visual : undefined,
+        backVisual:
+          body.backVisual === null
+            ? null
+            : body.backVisual && typeof body.backVisual === 'object'
+              ? body.backVisual
+              : undefined,
         check: body.check === null ? null : body.check !== undefined ? normalizeFlashcardSpotCheck(body.check) : undefined,
         tags,
         suspended: typeof body.suspended === 'boolean' ? body.suspended : undefined,
@@ -392,6 +401,7 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
       }
       const targetId = requestedTarget || viewerId;
       const result = await repo.resetFlashcardProgress(targetId);
+      void runLearnerSrsMaintenance(repo, targetId, { force: true }).catch(() => {});
       res.json({ ok: true, ownerId: targetId, ...result });
     } catch (err) {
       console.error('POST /api/flashcards/progress/reset error:', err);

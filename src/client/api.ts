@@ -10,6 +10,7 @@ import type {
   DifficultyPreset,
   ImportBatchRecord,
   LearnerPreferences,
+  LearnerSrsHealthSnapshot,
   LearningConfig,
   MarkingResult,
   MediaAssetRecord,
@@ -1169,6 +1170,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ config, notes }),
     })),
+  getAdminSrsHealth: (studentId?: string) => {
+    const query = studentId ? `?studentId=${encodeURIComponent(studentId)}` : '';
+    return request<{ studentId: string | null; srsHealth: LearnerSrsHealthSnapshot | null }>(
+      `/api/admin/srs-health${query}`
+    );
+  },
+  optimizeAdminSrsHealth: (studentId?: string) =>
+    request<{ ok: boolean; studentId: string; srsHealth: LearnerSrsHealthSnapshot }>('/api/admin/srs-health/optimize', {
+      method: 'POST',
+      body: JSON.stringify(studentId ? { studentId } : {}),
+    }),
   getAdminFlags: () =>
     request<{ flags: QuestionFlagRecord[] }>('/api/admin/flags'),
   resolveFlag: (flagId: string) =>
@@ -1301,6 +1313,7 @@ export const api = {
     back?: string;
     extra?: string;
     visual?: VisualSpec;
+    backVisual?: VisualSpec;
     tags?: string[];
     sourceQuestionId?: string | null;
     flagColor?: FlashcardFlagColor;
@@ -1318,6 +1331,7 @@ export const api = {
       back?: string;
       extra?: string;
       visual?: VisualSpec | null;
+      backVisual?: VisualSpec | null;
       tags?: string[];
       suspended?: boolean;
       buryForToday?: boolean;

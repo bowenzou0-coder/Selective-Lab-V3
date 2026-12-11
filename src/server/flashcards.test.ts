@@ -270,6 +270,62 @@ test('Flashcards lifecycle: review, undo, idempotent re-import preserves FSRS, d
     });
     assert.equal(del.status, 200);
     assert.equal(await srv.repo.getFlashcard(JOY_FLASHCARD_OWNER_ID, 'vocab_2'), null);
+
+    // backVisual round-trip via import + queue, and automated SRS health endpoint
+    const prevAdmins = process.env.ADMIN_EMAILS;
+    process.env.ADMIN_EMAILS = 'admin.test@gmail.com';
+    try {
+      const adminCookie = cookieFor({
+        role: 'admin',
+        studentId: 'google_admin_sub_12345',
+        email: 'admin.test@gmail.com',
+        googleSub: 'admin_sub_12345',
+        authMethod: 'google',
+      });
+      const impBack = await fetch(`${srv.baseUrl}/api/flashcards/import`, {
+        method: 'POST',
+        headers: { Cookie: adminCookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cards: [
+            {
+              cardId: 'cube_net_back_test',
+              deck: 'Maths',
+              front: 'What two patterns make a cube net invalid? [2]',
+              back: '• 2×2 block\n• 4-in-a-row same side',
+              backVisual: {
+                visualType: 'inline_svg',
+                svgMarkup: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><rect width="100" height="50"/></svg>',
+                altText: 'Invalid cube nets',
+              },
+            },
+          ],
+        }),
+      });
+      assert.equal(impBack.status, 200);
+      const fetchedCard = await srv.repo.getFlashcard(JOY_FLASHCARD_OWNER_ID, 'cube_net_back_test');
+      assert.equal(fetchedCard?.card.backVisual?.visualType, 'inline_svg');
+
+      const healthRes = await fetch(`${srv.baseUrl}/api/admin/srs-health?studentId=${JOY_FLASHCARD_OWNER_ID}`, {
+        headers: { Cookie: adminCookie },
+      });
+      assert.equal(healthRes.status, 200);
+      const healthJson = await healthRes.json();
+      assert.equal(healthJson.studentId, JOY_FLASHCARD_OWNER_ID);
+      assert.equal(healthJson.srsHealth.flashcards.status, 'insufficient_data');
+      assert.equal(typeof healthJson.srsHealth.questionBank.spacedWeightMultiplier, 'number');
+
+      const optRes = await fetch(`${srv.baseUrl}/api/admin/srs-health/optimize`, {
+        method: 'POST',
+        headers: { Cookie: adminCookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId: JOY_FLASHCARD_OWNER_ID }),
+      });
+      assert.equal(optRes.status, 200);
+      const optJson = await optRes.json();
+      assert.equal(optJson.ok, true);
+    } finally {
+      if (prevAdmins === undefined) delete process.env.ADMIN_EMAILS;
+      else process.env.ADMIN_EMAILS = prevAdmins;
+    }
   } finally {
     await srv.close();
   }

@@ -195,8 +195,9 @@ export function buildStudyQueue(input: {
   deckId?: string;
   limit?: number;
   nowIso: string;
+  fsrsWeights?: readonly number[];
 }): FlashcardQueueResponse {
-  const { decks, cards, statesByCardId, todayLogs, deckId, nowIso } = input;
+  const { decks, cards, statesByCardId, todayLogs, deckId, nowIso, fsrsWeights } = input;
   const limit = Math.min(100, Math.max(1, input.limit ?? 40));
   const nowMs = Date.parse(nowIso) || Date.now();
   const deckById = new Map(decks.map((d) => [d.deckId, d]));
@@ -252,6 +253,7 @@ export function buildStudyQueue(input: {
         desiredRetention: cardDeck.config.desiredRetention,
         learningStepsMin: cardDeck.config.learningStepsMin,
         relearningStepsMin: cardDeck.config.relearningStepsMin,
+        weights: fsrsWeights,
       }),
     };
 

@@ -2015,6 +2015,7 @@ export class MemoryRepository implements AppRepository {
       back: input.back !== undefined ? input.back.trim() : existing?.back ?? '',
       extra: input.extra !== undefined ? input.extra.trim() : existing?.extra ?? '',
       visual: input.visual !== undefined ? structuredClone(input.visual) : existing?.visual,
+      backVisual: input.backVisual !== undefined ? structuredClone(input.backVisual) : existing?.backVisual,
       check: input.check !== undefined ? structuredClone(input.check) : existing?.check,
       tags: input.tags !== undefined
         ? Array.from(new Set(input.tags.map((t) => t.trim()).filter(Boolean)))
@@ -2054,6 +2055,7 @@ export class MemoryRepository implements AppRepository {
       patch.back !== undefined ||
       patch.extra !== undefined ||
       patch.visual !== undefined ||
+      patch.backVisual !== undefined ||
       patch.check !== undefined ||
       patch.tags !== undefined;
     if (isShared && editsContent && !patch.allowSharedEdit) {
@@ -2074,6 +2076,8 @@ export class MemoryRepository implements AppRepository {
         back: patch.back !== undefined ? patch.back.trim() : existing.back,
         extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
         visual: patch.visual === null ? undefined : patch.visual !== undefined ? structuredClone(patch.visual) : existing.visual,
+        backVisual:
+          patch.backVisual === null ? undefined : patch.backVisual !== undefined ? structuredClone(patch.backVisual) : existing.backVisual,
         check: patch.check === null ? undefined : patch.check !== undefined ? structuredClone(patch.check) : existing.check,
         tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
         suspended: patch.suspended ?? existing.suspended,
@@ -2091,6 +2095,8 @@ export class MemoryRepository implements AppRepository {
         back: patch.back !== undefined ? patch.back.trim() : existing.back,
         extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
         visual: patch.visual === null ? undefined : patch.visual !== undefined ? structuredClone(patch.visual) : existing.visual,
+        backVisual:
+          patch.backVisual === null ? undefined : patch.backVisual !== undefined ? structuredClone(patch.backVisual) : existing.backVisual,
         check: patch.check === null ? undefined : patch.check !== undefined ? structuredClone(patch.check) : existing.check,
         tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
         updatedAtIso: nowIso,
@@ -2176,6 +2182,7 @@ export class MemoryRepository implements AppRepository {
     const todayLogs = this.flashcardReviewLogs.filter(
       (l) => l.ownerId === ownerId && localDayKey(l.reviewedAtIso) === todayKey
     );
+    const fsrsWeights = this.getUserFsrsWeights(ownerId);
     return structuredClone(
       buildStudyQueue({
         decks,
@@ -2185,6 +2192,7 @@ export class MemoryRepository implements AppRepository {
         deckId: options?.deckId,
         limit: options?.limit,
         nowIso,
+        fsrsWeights,
       })
     );
   }
@@ -2213,11 +2221,13 @@ export class MemoryRepository implements AppRepository {
       updatedAtIso: nowIso,
     };
 
+    const fsrsWeights = this.getUserFsrsWeights(ownerId);
     const wasLeech = isCardLeech(prevState, deck);
     const { nextState } = scheduleFsrs(prevState, input.rating, nowMs, {
       desiredRetention: deck?.config.desiredRetention,
       learningStepsMin: deck?.config.learningStepsMin,
       relearningStepsMin: deck?.config.relearningStepsMin,
+      weights: fsrsWeights,
     });
     const isNowLeech = isCardLeech(nextState, deck);
     const becameLeech = !wasLeech && isNowLeech;
@@ -2288,6 +2298,7 @@ export class MemoryRepository implements AppRepository {
           desiredRetention: deck?.config.desiredRetention,
           learningStepsMin: deck?.config.learningStepsMin,
           relearningStepsMin: deck?.config.relearningStepsMin,
+          weights: fsrsWeights,
         }),
       },
       logId,
@@ -2334,6 +2345,7 @@ export class MemoryRepository implements AppRepository {
     const card = this.findVisibleMemoryCard(ownerId, log.cardId);
     if (!card) return { undone: true, restoredCard: null };
     const deck = this.findVisibleMemoryDeck(ownerId, card.deckId, card.ownerId);
+    const fsrsWeights = this.getUserFsrsWeights(ownerId);
     return structuredClone({
       undone: true,
       restoredCard: {
@@ -2346,9 +2358,25 @@ export class MemoryRepository implements AppRepository {
           desiredRetention: deck?.config.desiredRetention,
           learningStepsMin: deck?.config.learningStepsMin,
           relearningStepsMin: deck?.config.relearningStepsMin,
+          weights: fsrsWeights,
         }),
       },
     });
+  }
+
+  private getUserFsrsWeights(ownerId: string): readonly number[] | undefined {
+    const w = this.learnerPreferencesByStudent.get(ownerId)?.srsHealth?.flashcards?.weights;
+    return Array.isArray(w) && w.length >= 19 ? w : undefined;
+  }
+
+  async listFlashcardReviewLogs(ownerId: string, limit = 5000): Promise<FlashcardReviewLogRecord[]> {
+    const safeLimit = Math.min(20_000, Math.max(1, Math.round(limit)));
+    return structuredClone(
+      this.flashcardReviewLogs
+        .filter((l) => l.ownerId === ownerId)
+        .sort((a, b) => Date.parse(a.reviewedAtIso) - Date.parse(b.reviewedAtIso))
+        .slice(0, safeLimit)
+    );
   }
 
   async resetFlashcardProgress(ownerId: string): Promise<{ clearedStates: number; clearedLogs: number }> {
@@ -2433,6 +2461,7 @@ export class MemoryRepository implements AppRepository {
         back: c.back ?? '',
         extra: c.extra ?? '',
         visual: c.visual ? structuredClone(c.visual) : undefined,
+        backVisual: c.backVisual ? structuredClone(c.backVisual) : undefined,
         check: c.check ? structuredClone(c.check) : undefined,
         tags: c.tags ?? [],
         sourceQuestionId: c.sourceQuestionId ?? existing?.sourceQuestionId ?? null,
@@ -2487,6 +2516,7 @@ export class MemoryRepository implements AppRepository {
         back: c.back,
         extra: c.extra || undefined,
         visual: c.visual ? structuredClone(c.visual) : undefined,
+        backVisual: c.backVisual ? structuredClone(c.backVisual) : undefined,
         check: c.check ? structuredClone(c.check) : undefined,
         tags: [...c.tags],
         sourceQuestionId: c.sourceQuestionId ?? undefined,

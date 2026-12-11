@@ -10,6 +10,7 @@ import type {
 } from '../../shared/contracts.ts';
 import { gradeSubmission, toStudentQuestionView } from '../../shared/engine.ts';
 import type { AppContext } from '../context.ts';
+import { triggerAutoSrsMaintenance } from '../srsMaintenance.ts';
 import { GeminiServiceError } from '../geminiClient.ts';
 import { enforcePracticeGenRateLimit } from '../rateLimit.ts';
 import { registerSessionCreateRoute } from './sessionCreate.ts';
@@ -842,6 +843,10 @@ export function registerSessionRoutes(app: Express, ctx: AppContext): void {
         } else {
           throw err;
         }
+      }
+
+      if (!finalResult.alreadySubmitted && !finalResult.session.isSandbox && finalResult.session.studentId) {
+        triggerAutoSrsMaintenance(repo, finalResult.session.studentId);
       }
 
       res.json({

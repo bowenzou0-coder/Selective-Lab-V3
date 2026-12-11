@@ -71,6 +71,7 @@ export interface CreateOrUpdateFlashcardInput {
   back?: string;
   extra?: string;
   visual?: VisualSpec;
+  backVisual?: VisualSpec;
   check?: FlashcardSpotCheck;
   tags?: string[];
   sourceQuestionId?: string | null;
@@ -86,6 +87,7 @@ export interface PatchFlashcardInput {
   back?: string;
   extra?: string;
   visual?: VisualSpec | null;
+  backVisual?: VisualSpec | null;
   check?: FlashcardSpotCheck | null;
   tags?: string[];
   suspended?: boolean;
@@ -104,9 +106,28 @@ function hasCardContentPatch(patch: PatchFlashcardInput): boolean {
     patch.back !== undefined ||
     patch.extra !== undefined ||
     patch.visual !== undefined ||
+    patch.backVisual !== undefined ||
     patch.check !== undefined ||
     patch.tags !== undefined
   );
+}
+
+async function loadUserFsrsWeights(
+  client: Pool | PoolClient,
+  ownerId: string
+): Promise<readonly number[] | undefined> {
+  if (!ownerId || ownerId === SHARED_FLASHCARD_OWNER_ID) return undefined;
+  const res = await client.query<{ weights: unknown }>(
+    `SELECT data->'srsHealth'->'flashcards'->'weights' AS weights
+     FROM learner_preferences
+     WHERE student_id = $1`,
+    [ownerId]
+  );
+  const w = res.rows[0]?.weights;
+  if (Array.isArray(w) && w.length >= 19 && w.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    return w as number[];
+  }
+  return undefined;
 }
 
 async function loadOwnerFlashcardSnapshot(client: Pool | PoolClient, viewerId: string) {
@@ -377,6 +398,7 @@ export async function pgCreateOrUpdateFlashcard(
       back: input.back !== undefined ? input.back.trim() : existing?.back ?? '',
       extra: input.extra !== undefined ? input.extra.trim() : existing?.extra ?? '',
       visual: input.visual !== undefined ? input.visual : existing?.visual,
+      backVisual: input.backVisual !== undefined ? input.backVisual : existing?.backVisual,
       check: input.check !== undefined ? input.check : existing?.check,
       tags: input.tags !== undefined
         ? Array.from(new Set(input.tags.map((t) => t.trim()).filter(Boolean)))
@@ -450,6 +472,8 @@ export async function pgPatchFlashcard(
         back: patch.back !== undefined ? patch.back.trim() : existing.back,
         extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
         visual: patch.visual === null ? undefined : patch.visual !== undefined ? patch.visual : existing.visual,
+        backVisual:
+          patch.backVisual === null ? undefined : patch.backVisual !== undefined ? patch.backVisual : existing.backVisual,
         check: patch.check === null ? undefined : patch.check !== undefined ? patch.check : existing.check,
         tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
         suspended: patch.suspended ?? existing.suspended,
@@ -471,6 +495,8 @@ export async function pgPatchFlashcard(
         back: patch.back !== undefined ? patch.back.trim() : existing.back,
         extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
         visual: patch.visual === null ? undefined : patch.visual !== undefined ? patch.visual : existing.visual,
+        backVisual:
+          patch.backVisual === null ? undefined : patch.backVisual !== undefined ? patch.backVisual : existing.backVisual,
         check: patch.check === null ? undefined : patch.check !== undefined ? patch.check : existing.check,
         tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
         updatedAtIso: nowIso,
@@ -581,12 +607,13 @@ export async function pgGetFlashcardStudyQueue(
   // Look back 36h to safely capture all reviews from today's local Sydney day.
   const lookbackIso = new Date(nowMs - 36 * 3600_000).toISOString();
 
-  const [{ decks, cards, statesByCardId }, logsRes] = await Promise.all([
+  const [{ decks, cards, statesByCardId }, logsRes, fsrsWeights] = await Promise.all([
     loadOwnerFlashcardSnapshot(pool, ownerId),
     pool.query<{ data: FlashcardReviewLogRecord }>(
       'SELECT data FROM flashcard_review_logs WHERE owner_id = $1 AND reviewed_at >= $2 ORDER BY reviewed_at DESC',
       [ownerId, lookbackIso]
     ),
+    loadUserFsrsWeights(pool, ownerId),
   ]);
   const todayLogs = logsRes.rows.map((r) => r.data).filter((l) => localDayKey(l.reviewedAtIso) === todayKey);
 
@@ -598,6 +625,7 @@ export async function pgGetFlashcardStudyQueue(
     deckId: options?.deckId,
     limit: options?.limit,
     nowIso,
+    fsrsWeights,
   });
 }
 
@@ -620,12 +648,13 @@ export async function pgSubmitFlashcardReview(
     const card = await findVisibleCard(client, ownerId, input.cardId, true);
     if (!card) throw new Error(`Flashcard "${input.cardId}" not found.`);
 
-    const [deck, stateRes] = await Promise.all([
+    const [deck, stateRes, fsrsWeights] = await Promise.all([
       findVisibleDeck(client, ownerId, card.deckId, card.ownerId),
       client.query<{ data: FlashcardStateRecord }>(
         'SELECT data FROM flashcard_states WHERE owner_id = $1 AND card_id = $2 FOR UPDATE',
         [ownerId, input.cardId]
       ),
+      loadUserFsrsWeights(client, ownerId),
     ]);
     const prevState: FlashcardStateRecord = stateRes.rows[0]?.data ?? {
       ...createInitialFsrsState(nowIso),
@@ -639,6 +668,7 @@ export async function pgSubmitFlashcardReview(
       desiredRetention: deck?.config.desiredRetention,
       learningStepsMin: deck?.config.learningStepsMin,
       relearningStepsMin: deck?.config.relearningStepsMin,
+      weights: fsrsWeights,
     });
 
     const isNowLeech = isCardLeech(nextState, deck ?? undefined);
@@ -727,6 +757,7 @@ export async function pgSubmitFlashcardReview(
           desiredRetention: deck?.config.desiredRetention,
           learningStepsMin: deck?.config.learningStepsMin,
           relearningStepsMin: deck?.config.relearningStepsMin,
+          weights: fsrsWeights,
         }),
       },
       logId,
@@ -789,7 +820,10 @@ export async function pgUndoLastFlashcardReview(
 
     const card = await findVisibleCard(client, ownerId, log.cardId);
     if (!card) return { undone: true, restoredCard: null };
-    const deck = await findVisibleDeck(client, ownerId, card.deckId, card.ownerId);
+    const [deck, fsrsWeights] = await Promise.all([
+      findVisibleDeck(client, ownerId, card.deckId, card.ownerId),
+      loadUserFsrsWeights(client, ownerId),
+    ]);
 
     return {
       undone: true,
@@ -803,10 +837,27 @@ export async function pgUndoLastFlashcardReview(
           desiredRetention: deck?.config.desiredRetention,
           learningStepsMin: deck?.config.learningStepsMin,
           relearningStepsMin: deck?.config.relearningStepsMin,
+          weights: fsrsWeights,
         }),
       },
     };
   });
+}
+
+export async function pgListFlashcardReviewLogs(
+  pool: Pool,
+  ownerId: string,
+  limit = 5000
+): Promise<FlashcardReviewLogRecord[]> {
+  const safeLimit = Math.min(20_000, Math.max(1, Math.round(limit)));
+  const res = await pool.query<{ data: FlashcardReviewLogRecord }>(
+    `SELECT data FROM flashcard_review_logs
+     WHERE owner_id = $1
+     ORDER BY reviewed_at ASC
+     LIMIT $2`,
+    [ownerId, safeLimit]
+  );
+  return res.rows.map((r) => r.data);
 }
 
 export async function pgResetFlashcardProgress(
@@ -937,6 +988,7 @@ export async function pgImportFlashcardsManifest(
         back: c.back ?? '',
         extra: c.extra ?? '',
         visual: c.visual,
+        backVisual: c.backVisual,
         check: c.check,
         tags: c.tags ?? [],
         sourceQuestionId: c.sourceQuestionId ?? existing?.sourceQuestionId ?? null,
@@ -1032,6 +1084,7 @@ export async function pgExportFlashcardsForCli(
       back: c.back,
       extra: c.extra || undefined,
       visual: c.visual,
+      backVisual: c.backVisual,
       check: c.check,
       tags: c.tags,
       sourceQuestionId: c.sourceQuestionId ?? undefined,

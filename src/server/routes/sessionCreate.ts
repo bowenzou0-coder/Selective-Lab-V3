@@ -324,7 +324,12 @@ export function registerSessionCreateRoute(app: Express, ctx: AppContext): void 
         } else {
           const cappedDrillCount =
             questionCount !== undefined ? Math.min(50, Math.max(1, questionCount)) : undefined;
-          const baseAdj = clampAlgorithmAdjustments(dailyPlan?.algorithmAdjustments);
+          const autoSpacedMult = learnerPrefs?.srsHealth?.questionBank?.spacedWeightMultiplier;
+          const baseAdj = clampAlgorithmAdjustments({
+            ...dailyPlan?.algorithmAdjustments,
+            spacedReviewWeightMultiplier:
+              dailyPlan?.algorithmAdjustments?.spacedReviewWeightMultiplier ?? autoSpacedMult,
+          });
           const dailyLimitsOverride =
             effectiveConfig.autoCalibrate?.enabled && dailyPlan?.dailyQuestionLimitBySection
               ? dailyPlan.dailyQuestionLimitBySection

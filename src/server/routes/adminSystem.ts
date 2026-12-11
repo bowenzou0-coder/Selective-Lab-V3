@@ -4,6 +4,7 @@ import type { SyncHydratePayload } from '../storage/repository.ts';
 import { DEFAULT_BENCHMARK_POLICY, DEFAULT_LEARNING_CONFIG, type LearningConfig } from '../../shared/contracts.ts';
 import { V3_MANIFEST_JSON_SCHEMA, V3_STARTER_MANIFEST_EXAMPLE } from '../../shared/v3Schema.ts';
 import type { AppContext } from '../context.ts';
+import { runLearnerSrsMaintenance } from '../srsMaintenance.ts';
 import { UPLOADS_DIR } from '../paths.ts';
 
 
@@ -80,6 +81,46 @@ export function registerAdminSystemRoutes(app: Express, ctx: AppContext): void {
     } catch (err) {
       console.error('POST /api/admin/config error:', err);
       res.status(500).json({ error: 'Failed to save config version.' });
+    }
+  });
+
+  app.get('/api/admin/srs-health', requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const activeCfg = await repo.getActiveConfig();
+      const targetStudentId =
+        typeof req.query.studentId === 'string' && req.query.studentId.trim()
+          ? req.query.studentId.trim()
+          : await ctx.resolveDefaultMonitoredStudentId(activeCfg.config);
+      if (!targetStudentId) {
+        res.json({ studentId: null, srsHealth: null });
+        return;
+      }
+      const srsHealth = await runLearnerSrsMaintenance(repo, targetStudentId, { force: false });
+      res.json({ studentId: targetStudentId, srsHealth });
+    } catch (err) {
+      console.error('GET /api/admin/srs-health error:', err);
+      res.status(500).json({ error: 'Failed to load spaced-repetition health.' });
+    }
+  });
+
+  app.post('/api/admin/srs-health/optimize', requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const activeCfg = await repo.getActiveConfig();
+      const targetStudentId =
+        typeof req.body?.studentId === 'string' && req.body.studentId.trim()
+          ? req.body.studentId.trim()
+          : await ctx.resolveDefaultMonitoredStudentId(activeCfg.config);
+      if (!targetStudentId) {
+        res.status(400).json({ error: 'Select a learner to run spaced-repetition maintenance.' });
+        return;
+      }
+      const srsHealth = await runLearnerSrsMaintenance(repo, targetStudentId, { force: true });
+      res.json({ ok: true, studentId: targetStudentId, srsHealth });
+    } catch (err) {
+      console.error('POST /api/admin/srs-health/optimize error:', err);
+      res.status(500).json({ error: 'Failed to run spaced-repetition maintenance.' });
     }
   });
 

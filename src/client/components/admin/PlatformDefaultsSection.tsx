@@ -1,8 +1,7 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { Save, Sparkles } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { SegmentedControl } from '../ui/SegmentedControl';
-import { Collapsible, DisclosureChevron } from '../ui/Collapsible';
 import {
   DAILY_PLAN_LIMITS,
   DEFAULT_AUTO_CALIBRATE,
@@ -13,19 +12,10 @@ import {
 } from '../../../shared/contracts';
 import { NumericInput } from '../ui/NumericInput';
 
-export interface ConfigVersionSummary {
-  configVersionId: string;
-  versionNumber: number;
-  notes?: string;
-  createdAt: string;
-}
-
 interface PlatformDefaultsSectionProps {
   config: LearningConfig;
   setConfig: Dispatch<SetStateAction<LearningConfig>>;
   globalDirty: boolean;
-  versionNumber: number;
-  history: ConfigVersionSummary[];
   notes: string;
   onChangeNotes: (notes: string) => void;
   savingGlobal: boolean;
@@ -33,21 +23,18 @@ interface PlatformDefaultsSectionProps {
   onDiscard: () => void;
 }
 
-/** Platform-wide daily plan defaults, pool policy, advanced scheduling weights and the save bar. */
+/** Platform-wide daily plan defaults, pool policy, and the save bar. */
 export function PlatformDefaultsSection({
   config,
   setConfig,
   globalDirty,
-  versionNumber,
-  history,
   notes,
   onChangeNotes,
   savingGlobal,
   onSave,
   onDiscard,
 }: PlatformDefaultsSectionProps) {
-  const { t, sectionShortLabel, formatDate } = useI18n();
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const { t, sectionShortLabel } = useI18n();
 
   const autoCal = config.autoCalibrate ?? DEFAULT_AUTO_CALIBRATE;
   const poolPolicy = config.poolPolicy ?? DEFAULT_POOL_POLICY;
@@ -325,141 +312,6 @@ export function PlatformDefaultsSection({
             />
           </div>
         </div>
-      </section>
-
-      {/* Collapsible Advanced Scheduling Weights & Version History (Admin-Only) */}
-      <section className="rounded-[20px] bg-white border border-line overflow-hidden">
-        <button
-          type="button"
-          id="cfg-advanced-trigger"
-          aria-expanded={showAdvanced}
-          aria-controls="cfg-advanced-panel"
-          data-press="off"
-          data-focus-ring="inset"
-          onClick={() => setShowAdvanced((v) => !v)}
-          className={`w-full px-6 py-4 flex items-center justify-between gap-3 text-left transition-tactile duration-150 hover:bg-canvas active:bg-shell cursor-pointer ${
-            showAdvanced ? 'rounded-t-[20px]' : 'rounded-[20px]'
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="font-sans-display font-semibold text-sm text-ink">
-              {t('cfg.advancedTitle')}
-            </div>
-            <div className="text-xs text-ink-muted">
-              {t('cfg.advancedSub', { version: versionNumber, count: history.length })}
-            </div>
-          </div>
-          <DisclosureChevron open={showAdvanced} className="w-4 h-4 text-ink-muted" />
-        </button>
-
-        <Collapsible
-          open={showAdvanced}
-          id="cfg-advanced-panel"
-          labelledBy="cfg-advanced-trigger"
-          innerClassName="px-6 pb-6 pt-3 border-t border-line space-y-5"
-        >
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="cfg-spaced-weight" className="block text-xs text-ink-soft">{t('cfg.spacedWeight')}</label>
-                <NumericInput
-                  id="cfg-spaced-weight"
-                  showRange
-                  stepper
-                  label={t('cfg.spacedWeight')}
-                  value={config.scheduling.spacedReviewWeight}
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                  onCommit={(v) =>
-                    setConfig((p) => ({
-                      ...p,
-                      scheduling: { ...p.scheduling, spacedReviewWeight: v },
-                    }))
-                  }
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="cfg-weakest-weight" className="block text-xs text-ink-soft">{t('cfg.weakestWeight')}</label>
-                <NumericInput
-                  id="cfg-weakest-weight"
-                  showRange
-                  stepper
-                  label={t('cfg.weakestWeight')}
-                  value={config.scheduling.weakestSkillWeight}
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                  onCommit={(v) =>
-                    setConfig((p) => ({
-                      ...p,
-                      scheduling: { ...p.scheduling, weakestSkillWeight: v },
-                    }))
-                  }
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="cfg-novelty-weight" className="block text-xs text-ink-soft">{t('cfg.noveltyWeight')}</label>
-                <NumericInput
-                  id="cfg-novelty-weight"
-                  showRange
-                  stepper
-                  label={t('cfg.noveltyWeight')}
-                  value={config.scheduling.noveltyCoverageWeight}
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                  onCommit={(v) =>
-                    setConfig((p) => ({
-                      ...p,
-                      scheduling: { ...p.scheduling, noveltyCoverageWeight: v },
-                    }))
-                  }
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="cfg-cooldown-hours" className="block text-xs text-ink-soft">{t('cfg.cooldownHours')}</label>
-                <NumericInput
-                  id="cfg-cooldown-hours"
-                  showRange
-                  stepper
-                  label={t('cfg.cooldownHours')}
-                  value={config.scheduling.minRepeatCooldownHours}
-                  min={1}
-                  max={168}
-                  onCommit={(v) =>
-                    setConfig((p) => ({
-                      ...p,
-                      scheduling: { ...p.scheduling, minRepeatCooldownHours: v },
-                    }))
-                  }
-                />
-              </div>
-            </div>
-
-            {history.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-xs font-sans-display font-semibold text-ink">
-                  {t('cfg.recentVersions')}
-                </div>
-                <div className="divide-y divide-line border border-line rounded-[12px] bg-canvas">
-                  {history.slice(0, 6).map((h) => (
-                    <div
-                      key={h.configVersionId}
-                      className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft"
-                    >
-                      <span className="min-w-0 break-words">
-                        <strong className="text-ink">v{h.versionNumber}</strong>{' '}
-                        {h.notes ? `— ${h.notes}` : ''}
-                      </span>
-                      <span className="text-ink-muted tabular-nums shrink-0">
-                        {formatDate(h.createdAt, true)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-        </Collapsible>
       </section>
 
       {/* Save Platform Defaults Bar (only appears when platform defaults have unsaved changes) */}

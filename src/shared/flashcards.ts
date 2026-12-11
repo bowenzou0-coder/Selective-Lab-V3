@@ -77,6 +77,7 @@ export interface FlashcardCardRecord {
   back: string;
   extra: string;
   visual?: VisualSpec;
+  backVisual?: VisualSpec;
   check?: FlashcardSpotCheck;
   tags: string[];
   sourceQuestionId?: string | null;
@@ -180,6 +181,7 @@ export interface FlashcardImportCardInput {
   back?: string;
   extra?: string;
   visual?: VisualSpec;
+  backVisual?: VisualSpec;
   check?: FlashcardSpotCheck;
   tags?: string[];
   sourceQuestionId?: string | null;
@@ -407,19 +409,24 @@ export function validateFlashcardManifest(raw: unknown): {
       }
     }
 
-    let visual: VisualSpec | undefined;
-    if (c?.visual !== undefined) {
-      const v = c.visual as Record<string, unknown>;
+    const parseVisualField = (rawVisual: unknown, fieldName: 'visual' | 'backVisual'): VisualSpec | undefined => {
+      if (rawVisual === undefined) return undefined;
+      const v = rawVisual as Record<string, unknown>;
       const vt = typeof v?.visualType === 'string' ? v.visualType : '';
       const validVt = vt === 'inline_svg' || vt === 'image_asset' || vt === 'structured_table' || vt === 'none';
       if (!v || typeof v !== 'object' || !validVt) {
-        errors.push(`cards[${i}] (${cardId || i}): "visual" must specify visualType ("inline_svg" | "image_asset" | "structured_table" | "none").`);
-      } else if (vt === 'inline_svg' && (typeof v.svgMarkup !== 'string' || !v.svgMarkup.trim())) {
-        errors.push(`cards[${i}] (${cardId || i}): inline_svg visual requires non-empty "svgMarkup".`);
-      } else {
-        visual = v as unknown as VisualSpec;
+        errors.push(`cards[${i}] (${cardId || i}): "${fieldName}" must specify visualType ("inline_svg" | "image_asset" | "structured_table" | "none").`);
+        return undefined;
       }
-    }
+      if (vt === 'inline_svg' && (typeof v.svgMarkup !== 'string' || !v.svgMarkup.trim())) {
+        errors.push(`cards[${i}] (${cardId || i}): inline_svg ${fieldName} requires non-empty "svgMarkup".`);
+        return undefined;
+      }
+      return v as unknown as VisualSpec;
+    };
+
+    const visual = parseVisualField(c?.visual, 'visual');
+    const backVisual = parseVisualField(c?.backVisual, 'backVisual');
 
     cards.push({
       cardId,
@@ -429,6 +436,7 @@ export function validateFlashcardManifest(raw: unknown): {
       back,
       extra: typeof c?.extra === 'string' ? c.extra.trim() : '',
       visual,
+      backVisual,
       check,
       tags,
       sourceQuestionId: typeof c?.sourceQuestionId === 'string' && c.sourceQuestionId.trim() ? c.sourceQuestionId.trim() : null,

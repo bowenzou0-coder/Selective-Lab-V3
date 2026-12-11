@@ -219,6 +219,37 @@ export interface BenchmarkLockStatus {
   adminUnlockOverrideAtIso?: string | null;
 }
 
+export interface FlashcardFsrsHealthState {
+  status: 'insufficient_data' | 'using_defaults' | 'optimized';
+  /** Personalized 19-element FSRS-5 weight vector when adopted; null uses FSRS5_DEFAULT_WEIGHTS. */
+  weights: number[] | null;
+  logLoss: number | null;
+  baselineLogLoss: number | null;
+  rmse: number | null;
+  observedRetention: number | null;
+  reviewLogCount: number;
+  reviewTransitions: number;
+  lastCheckedAtIso: string;
+  lastOptimizedAtIso: string | null;
+  lastOptimizedAtLogCount: number;
+}
+
+export interface QuestionSrsHealthState {
+  trackedFamilies: number;
+  dueNow: number;
+  needsRepair: number;
+  repeatAccuracy: number | null;
+  avgEaseFactor: number | null;
+  spacedWeightMultiplier: number;
+  lastCheckedAtIso: string;
+}
+
+export interface LearnerSrsHealthSnapshot {
+  flashcards: FlashcardFsrsHealthState;
+  questionBank: QuestionSrsHealthState;
+  updatedAtIso: string;
+}
+
 export interface LearnerPreferences {
   autoCalibrate?: AutoCalibrateConfig;
   dailyQuestionLimitBySection?: Record<SectionCode, number>;
@@ -229,6 +260,8 @@ export interface LearnerPreferences {
   /** Admin bypass timestamp: unlocks the next benchmark when >= latest completed benchmark timestamp. */
   benchmarkUnlockOverrideAtIso?: string | null;
   onboardingCompletedAtIso?: string | null;
+  /** Automated FSRS-5 optimizer & Question-Bank SRS health state (updated automatically). */
+  srsHealth?: LearnerSrsHealthSnapshot | null;
   updatedBy?: 'student' | 'admin';
   updatedAtIso?: string;
 }
