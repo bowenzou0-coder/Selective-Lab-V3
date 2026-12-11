@@ -88,6 +88,74 @@ test('Flashcards API strictly enforces Joy Zou + Admin access control', async ()
     }).then((r) => r.json());
     assert.equal(joyQueue.items.length, 1);
     assert.equal(joyQueue.items[0].card.cardId, 'sync_test_1');
+    assert.equal(joyQueue.items[0].canEdit, false);
+
+    // Joy reviews the shared card -> Joy's stats update, Admin's stats stay at 0!
+    const joyRev = await fetch(`${srv.baseUrl}/api/flashcards/reviews`, {
+      method: 'POST',
+      headers: { Cookie: joyCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cardId: 'sync_test_1', rating: 4, durationMs: 2500 }),
+    });
+    assert.equal(joyRev.status, 200);
+    const [joyStats, adminStats, adminQueue] = await Promise.all([
+      fetch(`${srv.baseUrl}/api/flashcards/stats`, { headers: { Cookie: joyCookie } }).then((r) => r.json()),
+      fetch(`${srv.baseUrl}/api/flashcards/stats`, { headers: { Cookie: adminCookie } }).then((r) => r.json()),
+      fetch(`${srv.baseUrl}/api/flashcards/queue`, { headers: { Cookie: adminCookie } }).then((r) => r.json()),
+    ]);
+    assert.equal(joyStats.todayReviewed, 1);
+    assert.equal(adminStats.todayReviewed, 0);
+    assert.equal(adminQueue.items.length, 1);
+    assert.equal(adminQueue.items[0].state.state, 'new');
+    assert.equal(adminQueue.items[0].canEdit, true);
+
+    // Joy flags/suspends a shared card -> isolated to Joy only, Admin still sees it unsuspended & unflagged
+    const joyFlag = await fetch(`${srv.baseUrl}/api/flashcards/cards/sync_test_1`, {
+      method: 'PATCH',
+      headers: { Cookie: joyCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ flagColor: 'red', suspended: true }),
+    });
+    assert.equal(joyFlag.status, 200);
+    const adminQueueAfterFlag = await fetch(`${srv.baseUrl}/api/flashcards/queue`, {
+      headers: { Cookie: adminCookie },
+    }).then((r) => r.json());
+    assert.equal(adminQueueAfterFlag.items.length, 1);
+    assert.equal(adminQueueAfterFlag.items[0].card.flagColor, 'none');
+    assert.equal(adminQueueAfterFlag.items[0].card.suspended, false);
+
+    // Joy cannot edit content or delete a shared card (403), but can add & delete her own personal card
+    const forbiddenEdit = await fetch(`${srv.baseUrl}/api/flashcards/cards/sync_test_1`, {
+      method: 'PATCH',
+      headers: { Cookie: joyCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ front: 'Hacked front' }),
+    });
+    assert.equal(forbiddenEdit.status, 403);
+    const forbiddenDel = await fetch(`${srv.baseUrl}/api/flashcards/cards/sync_test_1`, {
+      method: 'DELETE',
+      headers: { Cookie: joyCookie },
+    });
+    assert.equal(forbiddenDel.status, 403);
+
+    const personalCreate = await fetch(`${srv.baseUrl}/api/flashcards/cards`, {
+      method: 'POST',
+      headers: { Cookie: joyCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cardId: 'joy_personal_1',
+        deckName: 'Selective::Maths',
+        front: 'My personal reminder',
+        back: 'Check units!',
+      }),
+    });
+    assert.equal(personalCreate.status, 201);
+    const adminCards = await fetch(`${srv.baseUrl}/api/flashcards/cards`, {
+      headers: { Cookie: adminCookie },
+    }).then((r) => r.json());
+    assert.equal(adminCards.items.some((i: { card: { cardId: string } }) => i.card.cardId === 'joy_personal_1'), false);
+
+    const personalDel = await fetch(`${srv.baseUrl}/api/flashcards/cards/joy_personal_1`, {
+      method: 'DELETE',
+      headers: { Cookie: joyCookie },
+    });
+    assert.equal(personalDel.status, 200);
   } finally {
     if (prevAdmins === undefined) delete process.env.ADMIN_EMAILS;
     else process.env.ADMIN_EMAILS = prevAdmins;

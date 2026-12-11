@@ -2,10 +2,12 @@ import type { SectionCode, VisualSpec } from './contracts.ts';
 import type { FsrsCardState, FsrsMemoryState, FsrsRating, FsrsRatingPreviews } from './fsrs.ts';
 
 /**
- * Flashcards are strictly restricted to Joy Zou and admins.
- * All decks, cards, FSRS states, and review logs belong to Joy's single
- * collection so CLI pushes, admin edits, and Joy's iPad stay automatically in sync.
+ * Flashcards access is currently gated to Joy Zou and admins.
+ * Curated starter decks/cards live under SHARED_FLASHCARD_OWNER_ID so every
+ * authorised learner shares the curated pool while keeping FSRS memory states,
+ * review logs, flags/suspensions, and personal cards strictly per-user.
  */
+export const SHARED_FLASHCARD_OWNER_ID = '__shared__';
 export const JOY_FLASHCARD_OWNER_ID = 'google_118256779606068039729';
 export const JOY_FLASHCARD_EMAIL = 'joyzou846@gmail.com';
 
@@ -63,6 +65,7 @@ export interface FlashcardDeckSummary extends FlashcardDeckRecord {
   suspendedCount: number;
   leechCount: number;
   masteredCount: number;
+  canEdit?: boolean;
 }
 
 export interface FlashcardCardRecord {
@@ -88,6 +91,10 @@ export interface FlashcardStateRecord extends FsrsMemoryState {
   cardId: string;
   ownerId: string;
   updatedAtIso: string;
+  /** Per-user overrides for shared-pool cards (never mutate the shared card record). */
+  suspended?: boolean;
+  buriedUntilIso?: string | null;
+  flagColor?: FlashcardFlagColor;
 }
 
 export interface FlashcardReviewLogRecord {
@@ -110,6 +117,7 @@ export interface FlashcardWithState {
   deckName: string;
   deckSection: FlashcardSection;
   isLeech: boolean;
+  canEdit?: boolean;
   previews?: FsrsRatingPreviews;
 }
 

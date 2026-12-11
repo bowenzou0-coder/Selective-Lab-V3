@@ -459,7 +459,7 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
                             >
                               {t('flash.addCardToDeck')}
                             </button>
-                            {deck && (
+                            {deck && deck.canEdit !== false && (
                               <>
                                 <button
                                   type="button"

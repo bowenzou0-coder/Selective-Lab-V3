@@ -489,7 +489,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
       if (key === 'z') {
         e.preventDefault();
         void undo();
-      } else if (key === 'e' && current) {
+      } else if (key === 'e' && current && current.canEdit !== false) {
         e.preventDefault();
         setMenuOpen(false);
         setEditingItem(current);
@@ -594,10 +594,12 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
           >
             {(close) => (
               <div className="flex flex-col">
-                <button type="button" className={MENU_ITEM} onClick={() => { close(); setEditingItem(current); setEditorOpen(true); }}>
-                  {t('flash.editCard')}
-                  <Kbd>E</Kbd>
-                </button>
+                {current?.canEdit !== false && (
+                  <button type="button" className={MENU_ITEM} onClick={() => { close(); setEditingItem(current); setEditorOpen(true); }}>
+                    {t('flash.editCard')}
+                    <Kbd>E</Kbd>
+                  </button>
+                )}
                 <button type="button" className={MENU_ITEM} onClick={() => { close(); removeCurrent('bury'); }}>
                   {t('flash.buryCard')}
                   <Kbd>B</Kbd>
@@ -630,17 +632,21 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
                     );
                   })}
                 </div>
-                <div className="my-1 h-px bg-line" aria-hidden="true" />
-                <button
-                  type="button"
-                  className={`${MENU_ITEM} !text-repair-text`}
-                  onClick={() => {
-                    close();
-                    setConfirmDelete(true);
-                  }}
-                >
-                  {t('flash.deleteCard')}
-                </button>
+                {current?.canEdit !== false && (
+                  <>
+                    <div className="my-1 h-px bg-line" aria-hidden="true" />
+                    <button
+                      type="button"
+                      className={`${MENU_ITEM} !text-repair-text`}
+                      onClick={() => {
+                        close();
+                        setConfirmDelete(true);
+                      }}
+                    >
+                      {t('flash.deleteCard')}
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </Popover>

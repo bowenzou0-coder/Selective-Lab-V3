@@ -2,14 +2,18 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import dotenv from 'dotenv';
 import { createPostgresPool, PostgresRepository } from '../src/server/storage/postgresRepository.ts';
-import { JOY_FLASHCARD_OWNER_ID, validateFlashcardManifest } from '../src/shared/flashcards.ts';
+import {
+  JOY_FLASHCARD_OWNER_ID,
+  SHARED_FLASHCARD_OWNER_ID,
+  validateFlashcardManifest,
+} from '../src/shared/flashcards.ts';
 
 function printHelp() {
   console.log(`Usage:
-  npm run flashcards:push -- <manifest.json> [--dry-run] [--prune-deck <deckId>]
-  npm run flashcards:pull -- [--deck <nameOrId>] [--out <file.json>]
-  npm run flashcards:delete -- --card <cardId> | --deck <deckId>
-  npm run flashcards:stats`);
+  npm run flashcards:push -- <manifest.json> [--dry-run] [--prune-deck <deckId>] [--owner <ownerId>]
+  npm run flashcards:pull -- [--deck <nameOrId>] [--out <file.json>] [--owner <ownerId>]
+  npm run flashcards:delete -- --card <cardId> | --deck <deckId> [--owner <ownerId>]
+  npm run flashcards:stats [-- --owner <learnerId>]`);
 }
 
 async function main() {
@@ -20,6 +24,7 @@ async function main() {
       deck: { type: 'string' },
       card: { type: 'string' },
       out: { type: 'string' },
+      owner: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
     allowPositionals: true,
@@ -40,7 +45,8 @@ async function main() {
 
   const pool = createPostgresPool();
   const repo = new PostgresRepository(pool);
-  const ownerId = JOY_FLASHCARD_OWNER_ID;
+  const poolOwnerId = values.owner?.trim() || SHARED_FLASHCARD_OWNER_ID;
+  const statsOwnerId = values.owner?.trim() || JOY_FLASHCARD_OWNER_ID;
 
   try {
     if (command === 'push') {
@@ -55,13 +61,13 @@ async function main() {
       }
       const dryRun = values['dry-run'] ?? false;
       const pruneDeckIds = values['prune-deck'] ? [values['prune-deck']] : undefined;
-      const result = await repo.importFlashcardsManifest(ownerId, validated.manifest, { dryRun, pruneDeckIds });
-      console.log(JSON.stringify({ ok: true, ownerId, result }, null, 2));
+      const result = await repo.importFlashcardsManifest(poolOwnerId, validated.manifest, { dryRun, pruneDeckIds });
+      console.log(JSON.stringify({ ok: true, ownerId: poolOwnerId, result }, null, 2));
       return;
     }
 
     if (command === 'pull') {
-      const manifest = await repo.exportFlashcardsForCli(ownerId, values.deck);
+      const manifest = await repo.exportFlashcardsForCli(poolOwnerId, values.deck);
       const json = `${JSON.stringify(manifest, null, 2)}\n`;
       if (values.out) {
         await writeFile(values.out, json, 'utf8');
@@ -74,13 +80,13 @@ async function main() {
 
     if (command === 'delete') {
       if (values.card) {
-        const deleted = await repo.deleteFlashcard(ownerId, values.card);
+        const deleted = await repo.deleteFlashcard(poolOwnerId, values.card);
         console.log(JSON.stringify({ ok: deleted, deletedCardId: values.card }, null, 2));
         if (!deleted) process.exitCode = 1;
         return;
       }
       if (values.deck) {
-        const result = await repo.deleteFlashcardDeck(ownerId, values.deck);
+        const result = await repo.deleteFlashcardDeck(poolOwnerId, values.deck);
         console.log(JSON.stringify({ ok: result.deletedDeck, ...result }, null, 2));
         if (!result.deletedDeck) process.exitCode = 1;
         return;
@@ -90,13 +96,13 @@ async function main() {
 
     if (command === 'stats') {
       const [decks, stats] = await Promise.all([
-        repo.listFlashcardDecks(ownerId),
-        repo.getFlashcardStats(ownerId),
+        repo.listFlashcardDecks(statsOwnerId),
+        repo.getFlashcardStats(statsOwnerId),
       ]);
       console.log(
         JSON.stringify(
           {
-            ownerId,
+            ownerId: statsOwnerId,
             todayReviewed: stats.todayReviewed,
             streakDays: stats.streakDays,
             retentionRate30d: stats.retentionRate30d,

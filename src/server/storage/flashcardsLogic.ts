@@ -1,6 +1,7 @@
 import { createInitialFsrsState, previewFsrsRatings, type FsrsMemoryState } from '../../shared/fsrs.ts';
 import {
   DEFAULT_FLASHCARD_DECK_CONFIG,
+  SHARED_FLASHCARD_OWNER_ID,
   type FlashcardCardRecord,
   type FlashcardDeckRecord,
   type FlashcardDeckSummary,
@@ -57,6 +58,62 @@ export function getOrCreateStateRecord(
     ownerId: card.ownerId,
     updatedAtIso: card.createdAtIso || nowIso,
   };
+}
+
+export function applyUserStateOverlay(
+  card: FlashcardCardRecord,
+  state?: FlashcardStateRecord
+): FlashcardCardRecord {
+  if (!state || card.ownerId !== SHARED_FLASHCARD_OWNER_ID) return card;
+  const suspended = state.suspended !== undefined ? state.suspended : card.suspended;
+  const buriedUntilIso = state.buriedUntilIso !== undefined ? state.buriedUntilIso : card.buriedUntilIso;
+  const flagColor = state.flagColor !== undefined ? state.flagColor : card.flagColor;
+  if (suspended === card.suspended && buriedUntilIso === card.buriedUntilIso && flagColor === card.flagColor) {
+    return card;
+  }
+  return { ...card, suspended, buriedUntilIso, flagColor };
+}
+
+/**
+ * Merges the global curated pool (`__shared__`) with a viewer's personal decks/cards,
+ * overlaying per-user suspension/bury/flag state onto shared cards without mutating them.
+ */
+export function mergeVisibleFlashcards(input: {
+  decks: readonly FlashcardDeckRecord[];
+  cards: readonly FlashcardCardRecord[];
+  statesByCardId: ReadonlyMap<string, FlashcardStateRecord>;
+  viewerId: string;
+}): {
+  decks: FlashcardDeckRecord[];
+  cards: FlashcardCardRecord[];
+  statesByCardId: ReadonlyMap<string, FlashcardStateRecord>;
+} {
+  const { statesByCardId, viewerId } = input;
+  const deckMap = new Map<string, FlashcardDeckRecord>();
+  for (const d of input.decks) {
+    if (d.ownerId === SHARED_FLASHCARD_OWNER_ID) deckMap.set(d.deckId, d);
+  }
+  for (const d of input.decks) {
+    if (d.ownerId === viewerId) deckMap.set(d.deckId, d);
+  }
+  const decks = Array.from(deckMap.values()).sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+  );
+
+  const cardMap = new Map<string, FlashcardCardRecord>();
+  for (const c of input.cards) {
+    if (c.ownerId === SHARED_FLASHCARD_OWNER_ID) {
+      cardMap.set(c.cardId, applyUserStateOverlay(c, statesByCardId.get(c.cardId)));
+    }
+  }
+  for (const c of input.cards) {
+    if (c.ownerId === viewerId) cardMap.set(c.cardId, c);
+  }
+  const cards = Array.from(cardMap.values()).sort(
+    (a, b) => (Date.parse(b.updatedAtIso) || 0) - (Date.parse(a.updatedAtIso) || 0) || a.cardId.localeCompare(b.cardId)
+  );
+
+  return { decks, cards, statesByCardId };
 }
 
 export function isCardLeech(state: FsrsMemoryState, deck?: FlashcardDeckRecord): boolean {

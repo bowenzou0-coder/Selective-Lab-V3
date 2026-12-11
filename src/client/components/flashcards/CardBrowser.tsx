@@ -442,9 +442,11 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => openEditor(selected)} className={SECONDARY_BTN}>
-                    {t('flash.editCard')}
-                  </button>
+                  {selected.canEdit !== false && (
+                    <button type="button" onClick={() => openEditor(selected)} className={SECONDARY_BTN}>
+                      {t('flash.editCard')}
+                    </button>
+                  )}
                   <button type="button" onClick={() => void toggleSuspend(selected)} disabled={busy !== null} className={SECONDARY_BTN}>
                     {busy === 'suspend' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                     {selected.card.suspended ? t('flash.unsuspendCard') : t('flash.suspendCard')}
@@ -453,15 +455,17 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     {t('flash.resetProgress')}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirm('delete')}
-                    disabled={busy !== null}
-                    className={`${SECONDARY_BTN} !text-repair-text`}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    {t('flash.deleteCard')}
-                  </button>
+                  {selected.canEdit !== false && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirm('delete')}
+                      disabled={busy !== null}
+                      className={`${SECONDARY_BTN} !text-repair-text`}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {t('flash.deleteCard')}
+                    </button>
+                  )}
                 </div>
 
                 <dl className="grid grid-cols-2 gap-x-5 gap-y-4 rounded-[20px] border border-line bg-white p-5 sm:grid-cols-3">

@@ -26,6 +26,7 @@ import type {
 import { DEFAULT_LEARNING_CONFIG, type SectionCode } from '../../shared/contracts.ts';
 import {
   DEFAULT_FLASHCARD_DECK_CONFIG,
+  SHARED_FLASHCARD_OWNER_ID,
   hasClozeSyntax,
   normalizeDeckConfig,
   normalizeFlashcardFlag,
@@ -46,6 +47,7 @@ import {
 } from '../../shared/flashcards.ts';
 import { createInitialFsrsState, previewFsrsRatings, scheduleFsrs, type FsrsRating } from '../../shared/fsrs.ts';
 import {
+  applyUserStateOverlay,
   buildDeckSummaries,
   buildFlashcardStats,
   buildStudyQueue,
@@ -53,6 +55,7 @@ import {
   getOrCreateStateRecord,
   isCardLeech,
   localDayKey,
+  mergeVisibleFlashcards,
 } from './flashcardsLogic.ts';
 import {
   inferSectionFromDeckName,
@@ -1852,14 +1855,33 @@ export class MemoryRepository implements AppRepository {
   // Flashcards
   // ---------------------------------------------------------------------------
 
-  private getOwnerFlashcardData(ownerId: string) {
-    const decks = Array.from(this.flashcardDecks.values()).filter((d) => d.ownerId === ownerId);
-    const cards = Array.from(this.flashcardCards.values()).filter((c) => c.ownerId === ownerId);
+  private getOwnerFlashcardData(viewerId: string) {
+    const decks = Array.from(this.flashcardDecks.values()).filter(
+      (d) => d.ownerId === viewerId || d.ownerId === SHARED_FLASHCARD_OWNER_ID
+    );
+    const cards = Array.from(this.flashcardCards.values()).filter(
+      (c) => c.ownerId === viewerId || c.ownerId === SHARED_FLASHCARD_OWNER_ID
+    );
     const statesByCardId = new Map<string, FlashcardStateRecord>();
     for (const s of this.flashcardStates.values()) {
-      if (s.ownerId === ownerId) statesByCardId.set(s.cardId, s);
+      if (s.ownerId === viewerId) statesByCardId.set(s.cardId, s);
     }
-    return { decks, cards, statesByCardId };
+    return mergeVisibleFlashcards({ decks, cards, statesByCardId, viewerId });
+  }
+
+  private findVisibleMemoryCard(viewerId: string, cardId: string): FlashcardCardRecord | undefined {
+    return (
+      this.flashcardCards.get(`${viewerId}::${cardId}`) ??
+      (viewerId !== SHARED_FLASHCARD_OWNER_ID ? this.flashcardCards.get(`${SHARED_FLASHCARD_OWNER_ID}::${cardId}`) : undefined)
+    );
+  }
+
+  private findVisibleMemoryDeck(viewerId: string, deckId: string, preferredOwnerId?: string): FlashcardDeckRecord | undefined {
+    return (
+      (preferredOwnerId ? this.flashcardDecks.get(`${preferredOwnerId}::${deckId}`) : undefined) ??
+      this.flashcardDecks.get(`${viewerId}::${deckId}`) ??
+      this.flashcardDecks.get(`${SHARED_FLASHCARD_OWNER_ID}::${deckId}`)
+    );
   }
 
   private ensureMemoryDeck(
@@ -1869,12 +1891,15 @@ export class MemoryRepository implements AppRepository {
     nowIso: string
   ): FlashcardDeckRecord {
     if (deckIdOrUndefined) {
-      const existing = this.flashcardDecks.get(`${ownerId}::${deckIdOrUndefined}`);
+      const existing = this.findVisibleMemoryDeck(ownerId, deckIdOrUndefined, ownerId);
       if (existing) return existing;
     }
     const name = (deckNameOrUndefined || 'Selective::General').trim();
-    for (const d of this.flashcardDecks.values()) {
-      if (d.ownerId === ownerId && d.name.toLowerCase() === name.toLowerCase()) return d;
+    const tryOwners = ownerId === SHARED_FLASHCARD_OWNER_ID ? [SHARED_FLASHCARD_OWNER_ID] : [ownerId, SHARED_FLASHCARD_OWNER_ID];
+    for (const oid of tryOwners) {
+      for (const d of this.flashcardDecks.values()) {
+        if (d.ownerId === oid && d.name.toLowerCase() === name.toLowerCase()) return d;
+      }
     }
     const deckId = deckIdOrUndefined || slugifyDeckId(name);
     const record: FlashcardDeckRecord = {
@@ -1929,14 +1954,22 @@ export class MemoryRepository implements AppRepository {
     for (const [key, card] of Array.from(this.flashcardCards.entries())) {
       if (card.ownerId === ownerId && card.deckId === deckId) {
         this.flashcardCards.delete(key);
-        this.flashcardStates.delete(`${ownerId}::${card.cardId}`);
+        if (ownerId === SHARED_FLASHCARD_OWNER_ID) {
+          for (const [sKey, s] of Array.from(this.flashcardStates.entries())) {
+            if (s.cardId === card.cardId) this.flashcardStates.delete(sKey);
+          }
+        } else {
+          this.flashcardStates.delete(`${ownerId}::${card.cardId}`);
+        }
         removedIds.add(card.cardId);
         deletedCards++;
       }
     }
     if (removedIds.size > 0) {
-      this.flashcardReviewLogs = this.flashcardReviewLogs.filter(
-        (l) => !(l.ownerId === ownerId && removedIds.has(l.cardId))
+      this.flashcardReviewLogs = this.flashcardReviewLogs.filter((l) =>
+        ownerId === SHARED_FLASHCARD_OWNER_ID
+          ? !removedIds.has(l.cardId)
+          : !(l.ownerId === ownerId && removedIds.has(l.cardId))
       );
     }
     return { deletedDeck, deletedCards };
@@ -1948,15 +1981,15 @@ export class MemoryRepository implements AppRepository {
   }
 
   async getFlashcard(ownerId: string, cardId: string, nowIso = new Date().toISOString()): Promise<FlashcardWithState | null> {
-    const card = this.flashcardCards.get(`${ownerId}::${cardId}`);
+    const card = this.findVisibleMemoryCard(ownerId, cardId);
     if (!card) return null;
-    const deck = this.flashcardDecks.get(`${ownerId}::${card.deckId}`);
+    const deck = this.findVisibleMemoryDeck(ownerId, card.deckId, card.ownerId);
     const stateMap = new Map<string, FlashcardStateRecord>();
     const existing = this.flashcardStates.get(`${ownerId}::${cardId}`);
     if (existing) stateMap.set(cardId, existing);
     const state = getOrCreateStateRecord(card, stateMap, nowIso);
     return structuredClone({
-      card,
+      card: applyUserStateOverlay(card, existing),
       state,
       deckName: deck?.name ?? card.deckId,
       deckSection: deck?.section ?? 'GENERAL',
@@ -2011,39 +2044,103 @@ export class MemoryRepository implements AppRepository {
 
   async patchFlashcard(ownerId: string, cardId: string, patch: PatchFlashcardInput): Promise<FlashcardWithState | null> {
     const nowIso = new Date().toISOString();
-    const key = `${ownerId}::${cardId}`;
-    const existing = this.flashcardCards.get(key);
+    const existing = this.findVisibleMemoryCard(ownerId, cardId);
     if (!existing) return null;
+    const isShared = existing.ownerId === SHARED_FLASHCARD_OWNER_ID;
+    const editsContent =
+      patch.deckId !== undefined ||
+      patch.cardType !== undefined ||
+      patch.front !== undefined ||
+      patch.back !== undefined ||
+      patch.extra !== undefined ||
+      patch.visual !== undefined ||
+      patch.check !== undefined ||
+      patch.tags !== undefined;
+    if (isShared && editsContent && !patch.allowSharedEdit) {
+      throw new Error('Forbidden: shared cards can only be edited by an admin.');
+    }
+
     const targetDeckId = patch.deckId ?? existing.deckId;
-    const deck = this.flashcardDecks.get(`${ownerId}::${targetDeckId}`);
+    const deck = this.findVisibleMemoryDeck(ownerId, targetDeckId, existing.ownerId);
     if (!deck) return null;
 
-    const updated: FlashcardCardRecord = {
-      ...existing,
-      deckId: deck.deckId,
-      cardType: patch.cardType ?? existing.cardType,
-      front: patch.front !== undefined ? patch.front.trim() : existing.front,
-      back: patch.back !== undefined ? patch.back.trim() : existing.back,
-      extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
-      visual: patch.visual === null ? undefined : patch.visual !== undefined ? structuredClone(patch.visual) : existing.visual,
-      check: patch.check === null ? undefined : patch.check !== undefined ? structuredClone(patch.check) : existing.check,
-      tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
-      suspended: patch.suspended ?? existing.suspended,
-      buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : existing.buriedUntilIso,
-      flagColor: patch.flagColor !== undefined ? normalizeFlashcardFlag(patch.flagColor) : existing.flagColor,
-      updatedAtIso: nowIso,
-    };
-    this.flashcardCards.set(key, updated);
+    let updatedCard = existing;
+    if (!isShared) {
+      updatedCard = {
+        ...existing,
+        deckId: deck.deckId,
+        cardType: patch.cardType ?? existing.cardType,
+        front: patch.front !== undefined ? patch.front.trim() : existing.front,
+        back: patch.back !== undefined ? patch.back.trim() : existing.back,
+        extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
+        visual: patch.visual === null ? undefined : patch.visual !== undefined ? structuredClone(patch.visual) : existing.visual,
+        check: patch.check === null ? undefined : patch.check !== undefined ? structuredClone(patch.check) : existing.check,
+        tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
+        suspended: patch.suspended ?? existing.suspended,
+        buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : existing.buriedUntilIso,
+        flagColor: patch.flagColor !== undefined ? normalizeFlashcardFlag(patch.flagColor) : existing.flagColor,
+        updatedAtIso: nowIso,
+      };
+      this.flashcardCards.set(`${existing.ownerId}::${cardId}`, updatedCard);
+    } else if (editsContent) {
+      updatedCard = {
+        ...existing,
+        deckId: deck.deckId,
+        cardType: patch.cardType ?? existing.cardType,
+        front: patch.front !== undefined ? patch.front.trim() : existing.front,
+        back: patch.back !== undefined ? patch.back.trim() : existing.back,
+        extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
+        visual: patch.visual === null ? undefined : patch.visual !== undefined ? structuredClone(patch.visual) : existing.visual,
+        check: patch.check === null ? undefined : patch.check !== undefined ? structuredClone(patch.check) : existing.check,
+        tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
+        updatedAtIso: nowIso,
+      };
+      this.flashcardCards.set(`${SHARED_FLASHCARD_OWNER_ID}::${cardId}`, updatedCard);
+    }
+
+    const stateKey = `${ownerId}::${cardId}`;
+    const prevState = this.flashcardStates.get(stateKey);
+    const hasPerUserOverlayPatch =
+      isShared && (patch.suspended !== undefined || patch.buriedUntilIso !== undefined || patch.flagColor !== undefined);
 
     let state: FlashcardStateRecord;
     if (patch.resetProgress) {
-      this.flashcardStates.delete(key);
-      state = { ...createInitialFsrsState(nowIso), cardId, ownerId, updatedAtIso: nowIso };
+      const nextOverlay = isShared
+        ? {
+            suspended: patch.suspended !== undefined ? patch.suspended : prevState?.suspended,
+            buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : prevState?.buriedUntilIso,
+            flagColor: patch.flagColor !== undefined ? normalizeFlashcardFlag(patch.flagColor) : prevState?.flagColor,
+          }
+        : {};
+      const hasOverlay = Boolean(
+        nextOverlay.suspended || nextOverlay.buriedUntilIso || (nextOverlay.flagColor && nextOverlay.flagColor !== 'none')
+      );
+      state = {
+        ...createInitialFsrsState(nowIso),
+        cardId,
+        ownerId,
+        updatedAtIso: nowIso,
+        ...(nextOverlay.suspended !== undefined ? { suspended: nextOverlay.suspended } : {}),
+        ...(nextOverlay.buriedUntilIso !== undefined ? { buriedUntilIso: nextOverlay.buriedUntilIso } : {}),
+        ...(nextOverlay.flagColor !== undefined ? { flagColor: nextOverlay.flagColor } : {}),
+      };
+      if (hasOverlay) this.flashcardStates.set(stateKey, state);
+      else this.flashcardStates.delete(stateKey);
+    } else if (hasPerUserOverlayPatch) {
+      state = {
+        ...(prevState ?? { ...createInitialFsrsState(nowIso), cardId, ownerId }),
+        updatedAtIso: nowIso,
+        ...(patch.suspended !== undefined ? { suspended: patch.suspended } : {}),
+        ...(patch.buriedUntilIso !== undefined ? { buriedUntilIso: patch.buriedUntilIso } : {}),
+        ...(patch.flagColor !== undefined ? { flagColor: normalizeFlashcardFlag(patch.flagColor) } : {}),
+      };
+      this.flashcardStates.set(stateKey, state);
     } else {
-      state = this.flashcardStates.get(key) ?? { ...createInitialFsrsState(nowIso), cardId, ownerId, updatedAtIso: nowIso };
+      state = prevState ?? { ...createInitialFsrsState(nowIso), cardId, ownerId, updatedAtIso: nowIso };
     }
+
     return structuredClone({
-      card: updated,
+      card: isShared ? applyUserStateOverlay(updatedCard, state) : updatedCard,
       state,
       deckName: deck.name,
       deckSection: deck.section,
@@ -2054,11 +2151,19 @@ export class MemoryRepository implements AppRepository {
   async deleteFlashcard(ownerId: string, cardId: string): Promise<boolean> {
     const key = `${ownerId}::${cardId}`;
     const existed = this.flashcardCards.delete(key);
-    this.flashcardStates.delete(key);
-    this.flashcardReviewLogs = this.flashcardReviewLogs.filter(
-      (l) => !(l.ownerId === ownerId && l.cardId === cardId)
-    );
-    return existed;
+    if (!existed) return false;
+    if (ownerId === SHARED_FLASHCARD_OWNER_ID) {
+      for (const [sKey, s] of Array.from(this.flashcardStates.entries())) {
+        if (s.cardId === cardId) this.flashcardStates.delete(sKey);
+      }
+      this.flashcardReviewLogs = this.flashcardReviewLogs.filter((l) => l.cardId !== cardId);
+    } else {
+      this.flashcardStates.delete(key);
+      this.flashcardReviewLogs = this.flashcardReviewLogs.filter(
+        (l) => !(l.ownerId === ownerId && l.cardId === cardId)
+      );
+    }
+    return true;
   }
 
   async getFlashcardStudyQueue(
@@ -2097,11 +2202,11 @@ export class MemoryRepository implements AppRepository {
   ) {
     const nowIso = input.nowIso || new Date().toISOString();
     const nowMs = Date.parse(nowIso) || Date.now();
-    const key = `${ownerId}::${input.cardId}`;
-    const card = this.flashcardCards.get(key);
+    const stateKey = `${ownerId}::${input.cardId}`;
+    const card = this.findVisibleMemoryCard(ownerId, input.cardId);
     if (!card) throw new NotFoundError(`Flashcard "${input.cardId}" not found.`);
-    const deck = this.flashcardDecks.get(`${ownerId}::${card.deckId}`);
-    const prevState: FlashcardStateRecord = this.flashcardStates.get(key) ?? {
+    const deck = this.findVisibleMemoryDeck(ownerId, card.deckId, card.ownerId);
+    const prevState: FlashcardStateRecord = this.flashcardStates.get(stateKey) ?? {
       ...createInitialFsrsState(nowIso),
       cardId: card.cardId,
       ownerId,
@@ -2114,23 +2219,37 @@ export class MemoryRepository implements AppRepository {
       learningStepsMin: deck?.config.learningStepsMin,
       relearningStepsMin: deck?.config.relearningStepsMin,
     });
-    const nextStateRecord: FlashcardStateRecord = { ...nextState, cardId: card.cardId, ownerId, updatedAtIso: nowIso };
-    this.flashcardStates.set(key, nextStateRecord);
-
-    const isNowLeech = isCardLeech(nextStateRecord, deck);
+    const isNowLeech = isCardLeech(nextState, deck);
     const becameLeech = !wasLeech && isNowLeech;
+    const isShared = card.ownerId === SHARED_FLASHCARD_OWNER_ID;
     let updatedCard = card;
     let autoSuspended = false;
+
+    const nextStateRecord: FlashcardStateRecord = {
+      ...nextState,
+      cardId: card.cardId,
+      ownerId,
+      updatedAtIso: nowIso,
+      ...(prevState.suspended !== undefined ? { suspended: prevState.suspended } : {}),
+      ...(prevState.buriedUntilIso !== undefined ? { buriedUntilIso: prevState.buriedUntilIso } : {}),
+      ...(prevState.flagColor !== undefined ? { flagColor: prevState.flagColor } : {}),
+    };
+
     if (becameLeech) {
       autoSuspended = Boolean(deck?.config.autoSuspendLeeches);
-      updatedCard = {
-        ...card,
-        tags: card.tags.includes('leech') ? card.tags : [...card.tags, 'leech'],
-        suspended: autoSuspended ? true : card.suspended,
-        updatedAtIso: nowIso,
-      };
-      this.flashcardCards.set(key, updatedCard);
+      if (isShared) {
+        if (autoSuspended) nextStateRecord.suspended = true;
+      } else {
+        updatedCard = {
+          ...card,
+          tags: card.tags.includes('leech') ? card.tags : [...card.tags, 'leech'],
+          suspended: autoSuspended ? true : card.suspended,
+          updatedAtIso: nowIso,
+        };
+        this.flashcardCards.set(`${ownerId}::${card.cardId}`, updatedCard);
+      }
     }
+    this.flashcardStates.set(stateKey, nextStateRecord);
 
     const logId = `flog_${crypto.randomUUID().slice(0, 12)}`;
     this.flashcardReviewLogs.push({
@@ -2160,7 +2279,7 @@ export class MemoryRepository implements AppRepository {
 
     return structuredClone({
       card: {
-        card: updatedCard,
+        card: isShared ? applyUserStateOverlay(updatedCard, nextStateRecord) : updatedCard,
         state: nextStateRecord,
         deckName: deck?.name ?? card.deckId,
         deckSection: deck?.section ?? 'GENERAL',
@@ -2193,20 +2312,32 @@ export class MemoryRepository implements AppRepository {
     }
     if (idx < 0) return { undone: false, restoredCard: null };
     const [log] = this.flashcardReviewLogs.splice(idx, 1);
-    const key = `${ownerId}::${log.cardId}`;
-    const restoredState: FlashcardStateRecord = { ...log.prevState, cardId: log.cardId, ownerId, updatedAtIso: nowIso };
-    if (restoredState.state === 'new' && restoredState.reps === 0) {
-      this.flashcardStates.delete(key);
+    const stateKey = `${ownerId}::${log.cardId}`;
+    const curOverlay = this.flashcardStates.get(stateKey);
+    const restoredState: FlashcardStateRecord = {
+      ...log.prevState,
+      cardId: log.cardId,
+      ownerId,
+      updatedAtIso: nowIso,
+      ...(curOverlay?.suspended !== undefined ? { suspended: curOverlay.suspended } : {}),
+      ...(curOverlay?.buriedUntilIso !== undefined ? { buriedUntilIso: curOverlay.buriedUntilIso } : {}),
+      ...(curOverlay?.flagColor !== undefined ? { flagColor: curOverlay.flagColor } : {}),
+    };
+    const hasOverlay = Boolean(
+      restoredState.suspended || restoredState.buriedUntilIso || (restoredState.flagColor && restoredState.flagColor !== 'none')
+    );
+    if (restoredState.state === 'new' && restoredState.reps === 0 && !hasOverlay) {
+      this.flashcardStates.delete(stateKey);
     } else {
-      this.flashcardStates.set(key, restoredState);
+      this.flashcardStates.set(stateKey, restoredState);
     }
-    const card = this.flashcardCards.get(key);
+    const card = this.findVisibleMemoryCard(ownerId, log.cardId);
     if (!card) return { undone: true, restoredCard: null };
-    const deck = this.flashcardDecks.get(`${ownerId}::${card.deckId}`);
+    const deck = this.findVisibleMemoryDeck(ownerId, card.deckId, card.ownerId);
     return structuredClone({
       undone: true,
       restoredCard: {
-        card,
+        card: applyUserStateOverlay(card, restoredState),
         state: restoredState,
         deckName: deck?.name ?? card.deckId,
         deckSection: deck?.section ?? 'GENERAL',
@@ -2318,7 +2449,8 @@ export class MemoryRepository implements AppRepository {
   }
 
   async exportFlashcardsForCli(ownerId: string, deckNameOrId?: string): Promise<FlashcardImportManifest> {
-    const { decks, cards } = this.getOwnerFlashcardData(ownerId);
+    const decks = Array.from(this.flashcardDecks.values()).filter((d) => d.ownerId === ownerId);
+    const cards = Array.from(this.flashcardCards.values()).filter((c) => c.ownerId === ownerId);
     const deckById = new Map(decks.map((d) => [d.deckId, d]));
     const needle = deckNameOrId?.trim().toLowerCase();
     const filteredDecks = needle

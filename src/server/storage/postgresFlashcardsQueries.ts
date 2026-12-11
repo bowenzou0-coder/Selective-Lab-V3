@@ -4,6 +4,7 @@ import type { VisualSpec } from '../../shared/contracts.ts';
 import { createInitialFsrsState, previewFsrsRatings, scheduleFsrs, type FsrsRating } from '../../shared/fsrs.ts';
 import {
   DEFAULT_FLASHCARD_DECK_CONFIG,
+  SHARED_FLASHCARD_OWNER_ID,
   hasClozeSyntax,
   normalizeDeckConfig,
   normalizeFlashcardFlag,
@@ -27,6 +28,7 @@ import {
   type FlashcardWithState,
 } from '../../shared/flashcards.ts';
 import {
+  applyUserStateOverlay,
   buildDeckSummaries,
   buildFlashcardStats,
   buildStudyQueue,
@@ -34,6 +36,7 @@ import {
   getOrCreateStateRecord,
   isCardLeech,
   localDayKey,
+  mergeVisibleFlashcards,
 } from './flashcardsLogic.ts';
 
 type Transaction = <T>(work: (client: PoolClient) => Promise<T>, begin?: string) => Promise<T>;
@@ -89,27 +92,85 @@ export interface PatchFlashcardInput {
   buriedUntilIso?: string | null;
   flagColor?: FlashcardFlagColor;
   resetProgress?: boolean;
+  /** True for admins curating the shared pool; students can only edit content of their own cards. */
+  allowSharedEdit?: boolean;
 }
 
-async function loadOwnerFlashcardSnapshot(client: Pool | PoolClient, ownerId: string) {
+function hasCardContentPatch(patch: PatchFlashcardInput): boolean {
+  return (
+    patch.deckId !== undefined ||
+    patch.cardType !== undefined ||
+    patch.front !== undefined ||
+    patch.back !== undefined ||
+    patch.extra !== undefined ||
+    patch.visual !== undefined ||
+    patch.check !== undefined ||
+    patch.tags !== undefined
+  );
+}
+
+async function loadOwnerFlashcardSnapshot(client: Pool | PoolClient, viewerId: string) {
+  const owners = viewerId === SHARED_FLASHCARD_OWNER_ID ? [SHARED_FLASHCARD_OWNER_ID] : [viewerId, SHARED_FLASHCARD_OWNER_ID];
   const [decksRes, cardsRes, statesRes] = await Promise.all([
     client.query<{ data: FlashcardDeckRecord }>(
-      'SELECT data FROM flashcard_decks WHERE owner_id = $1 ORDER BY sort_order ASC, name ASC',
-      [ownerId]
+      'SELECT data FROM flashcard_decks WHERE owner_id = ANY($1::text[]) ORDER BY sort_order ASC, name ASC',
+      [owners]
     ),
     client.query<{ data: FlashcardCardRecord }>(
-      'SELECT data FROM flashcard_cards WHERE owner_id = $1 ORDER BY updated_at DESC, card_id ASC',
-      [ownerId]
+      'SELECT data FROM flashcard_cards WHERE owner_id = ANY($1::text[]) ORDER BY updated_at DESC, card_id ASC',
+      [owners]
     ),
     client.query<{ card_id: string; data: FlashcardStateRecord }>(
       'SELECT card_id, data FROM flashcard_states WHERE owner_id = $1',
-      [ownerId]
+      [viewerId]
     ),
   ]);
-  const decks = decksRes.rows.map((r) => r.data);
-  const cards = cardsRes.rows.map((r) => r.data);
   const statesByCardId = new Map<string, FlashcardStateRecord>(statesRes.rows.map((r) => [r.card_id, r.data]));
-  return { decks, cards, statesByCardId };
+  return mergeVisibleFlashcards({
+    decks: decksRes.rows.map((r) => r.data),
+    cards: cardsRes.rows.map((r) => r.data),
+    statesByCardId,
+    viewerId,
+  });
+}
+
+async function findVisibleCard(
+  client: Pool | PoolClient,
+  viewerId: string,
+  cardId: string,
+  forUpdate = false
+): Promise<FlashcardCardRecord | null> {
+  const suffix = forUpdate ? ' FOR UPDATE' : '';
+  const own = await client.query<{ data: FlashcardCardRecord }>(
+    `SELECT data FROM flashcard_cards WHERE owner_id = $1 AND card_id = $2${suffix}`,
+    [viewerId, cardId]
+  );
+  if (own.rows[0]) return own.rows[0].data;
+  if (viewerId === SHARED_FLASHCARD_OWNER_ID) return null;
+  const shared = await client.query<{ data: FlashcardCardRecord }>(
+    `SELECT data FROM flashcard_cards WHERE owner_id = $1 AND card_id = $2${suffix}`,
+    [SHARED_FLASHCARD_OWNER_ID, cardId]
+  );
+  return shared.rows[0]?.data ?? null;
+}
+
+async function findVisibleDeck(
+  client: Pool | PoolClient,
+  viewerId: string,
+  deckId: string,
+  preferredOwnerId?: string
+): Promise<FlashcardDeckRecord | null> {
+  const tryOwners = Array.from(
+    new Set([preferredOwnerId, viewerId, SHARED_FLASHCARD_OWNER_ID].filter((id): id is string => Boolean(id)))
+  );
+  for (const oid of tryOwners) {
+    const res = await client.query<{ data: FlashcardDeckRecord }>(
+      'SELECT data FROM flashcard_decks WHERE owner_id = $1 AND deck_id = $2',
+      [oid, deckId]
+    );
+    if (res.rows[0]) return res.rows[0].data;
+  }
+  return null;
 }
 
 async function ensureDeckByNameOrId(
@@ -120,19 +181,19 @@ async function ensureDeckByNameOrId(
   nowIso: string
 ): Promise<FlashcardDeckRecord> {
   if (deckIdOrUndefined) {
-    const existing = await client.query<{ data: FlashcardDeckRecord }>(
-      'SELECT data FROM flashcard_decks WHERE owner_id = $1 AND deck_id = $2',
-      [ownerId, deckIdOrUndefined]
-    );
-    if (existing.rows[0]) return existing.rows[0].data;
+    const existing = await findVisibleDeck(client, ownerId, deckIdOrUndefined, ownerId);
+    if (existing) return existing;
   }
 
   const name = (deckNameOrUndefined || 'Selective::General').trim();
-  const byName = await client.query<{ data: FlashcardDeckRecord }>(
-    'SELECT data FROM flashcard_decks WHERE owner_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1',
-    [ownerId, name]
-  );
-  if (byName.rows[0]) return byName.rows[0].data;
+  const owners = ownerId === SHARED_FLASHCARD_OWNER_ID ? [SHARED_FLASHCARD_OWNER_ID] : [ownerId, SHARED_FLASHCARD_OWNER_ID];
+  for (const oid of owners) {
+    const byName = await client.query<{ data: FlashcardDeckRecord }>(
+      'SELECT data FROM flashcard_decks WHERE owner_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1',
+      [oid, name]
+    );
+    if (byName.rows[0]) return byName.rows[0].data;
+  }
 
   const deckId = deckIdOrUndefined || slugifyDeckId(name);
   const record: FlashcardDeckRecord = {
@@ -227,14 +288,19 @@ export async function pgDeleteFlashcardDeck(
     );
     const cardIds = cardIdsRes.rows.map((r) => r.card_id);
     if (cardIds.length > 0) {
-      await client.query('DELETE FROM flashcard_review_logs WHERE owner_id = $1 AND card_id = ANY($2::text[])', [
-        ownerId,
-        cardIds,
-      ]);
-      await client.query('DELETE FROM flashcard_states WHERE owner_id = $1 AND card_id = ANY($2::text[])', [
-        ownerId,
-        cardIds,
-      ]);
+      if (ownerId === SHARED_FLASHCARD_OWNER_ID) {
+        await client.query('DELETE FROM flashcard_review_logs WHERE card_id = ANY($1::text[])', [cardIds]);
+        await client.query('DELETE FROM flashcard_states WHERE card_id = ANY($1::text[])', [cardIds]);
+      } else {
+        await client.query('DELETE FROM flashcard_review_logs WHERE owner_id = $1 AND card_id = ANY($2::text[])', [
+          ownerId,
+          cardIds,
+        ]);
+        await client.query('DELETE FROM flashcard_states WHERE owner_id = $1 AND card_id = ANY($2::text[])', [
+          ownerId,
+          cardIds,
+        ]);
+      }
       await client.query('DELETE FROM flashcard_cards WHERE owner_id = $1 AND card_id = ANY($2::text[])', [
         ownerId,
         cardIds,
@@ -264,32 +330,24 @@ export async function pgGetFlashcard(
   cardId: string,
   nowIso = new Date().toISOString()
 ): Promise<FlashcardWithState | null> {
-  const cardRes = await pool.query<{ data: FlashcardCardRecord }>(
-    'SELECT data FROM flashcard_cards WHERE owner_id = $1 AND card_id = $2',
-    [ownerId, cardId]
-  );
-  const card = cardRes.rows[0]?.data;
+  const card = await findVisibleCard(pool, ownerId, cardId);
   if (!card) return null;
-  const [deckRes, stateRes] = await Promise.all([
-    pool.query<{ data: FlashcardDeckRecord }>(
-      'SELECT data FROM flashcard_decks WHERE owner_id = $1 AND deck_id = $2',
-      [ownerId, card.deckId]
-    ),
+  const [deck, stateRes] = await Promise.all([
+    findVisibleDeck(pool, ownerId, card.deckId, card.ownerId),
     pool.query<{ data: FlashcardStateRecord }>(
       'SELECT data FROM flashcard_states WHERE owner_id = $1 AND card_id = $2',
       [ownerId, cardId]
     ),
   ]);
-  const deck = deckRes.rows[0]?.data;
   const stateMap = new Map<string, FlashcardStateRecord>();
   if (stateRes.rows[0]?.data) stateMap.set(cardId, stateRes.rows[0].data);
   const state = getOrCreateStateRecord(card, stateMap, nowIso);
   return {
-    card,
+    card: applyUserStateOverlay(card, stateRes.rows[0]?.data),
     state,
     deckName: deck?.name ?? card.deckId,
     deckSection: deck?.section ?? 'GENERAL',
-    isLeech: isCardLeech(state, deck),
+    isLeech: isCardLeech(state, deck ?? undefined),
   };
 }
 
@@ -369,57 +427,122 @@ export async function pgPatchFlashcard(
 ): Promise<FlashcardWithState | null> {
   const nowIso = new Date().toISOString();
   return transaction(async (client) => {
-    const existingRes = await client.query<{ data: FlashcardCardRecord }>(
-      'SELECT data FROM flashcard_cards WHERE owner_id = $1 AND card_id = $2',
-      [ownerId, cardId]
-    );
-    const existing = existingRes.rows[0]?.data;
+    const existing = await findVisibleCard(client, ownerId, cardId, true);
     if (!existing) return null;
 
+    const isShared = existing.ownerId === SHARED_FLASHCARD_OWNER_ID;
+    const editsContent = hasCardContentPatch(patch);
+    if (isShared && editsContent && !patch.allowSharedEdit) {
+      throw new Error('Forbidden: shared cards can only be edited by an admin.');
+    }
+
     const targetDeckId = patch.deckId ?? existing.deckId;
-    const deckRes = await client.query<{ data: FlashcardDeckRecord }>(
-      'SELECT data FROM flashcard_decks WHERE owner_id = $1 AND deck_id = $2',
-      [ownerId, targetDeckId]
-    );
-    const deck = deckRes.rows[0]?.data;
+    const deck = await findVisibleDeck(client, ownerId, targetDeckId, existing.ownerId);
     if (!deck) return null;
 
-    const updated: FlashcardCardRecord = {
-      ...existing,
-      deckId: deck.deckId,
-      cardType: patch.cardType ?? existing.cardType,
-      front: patch.front !== undefined ? patch.front.trim() : existing.front,
-      back: patch.back !== undefined ? patch.back.trim() : existing.back,
-      extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
-      visual: patch.visual === null ? undefined : patch.visual !== undefined ? patch.visual : existing.visual,
-      check: patch.check === null ? undefined : patch.check !== undefined ? patch.check : existing.check,
-      tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
-      suspended: patch.suspended ?? existing.suspended,
-      buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : existing.buriedUntilIso,
-      flagColor: patch.flagColor !== undefined ? normalizeFlashcardFlag(patch.flagColor) : existing.flagColor,
-      updatedAtIso: nowIso,
-    };
+    let updatedCard = existing;
+    if (!isShared) {
+      updatedCard = {
+        ...existing,
+        deckId: deck.deckId,
+        cardType: patch.cardType ?? existing.cardType,
+        front: patch.front !== undefined ? patch.front.trim() : existing.front,
+        back: patch.back !== undefined ? patch.back.trim() : existing.back,
+        extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
+        visual: patch.visual === null ? undefined : patch.visual !== undefined ? patch.visual : existing.visual,
+        check: patch.check === null ? undefined : patch.check !== undefined ? patch.check : existing.check,
+        tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
+        suspended: patch.suspended ?? existing.suspended,
+        buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : existing.buriedUntilIso,
+        flagColor: patch.flagColor !== undefined ? normalizeFlashcardFlag(patch.flagColor) : existing.flagColor,
+        updatedAtIso: nowIso,
+      };
+      await client.query(
+        `UPDATE flashcard_cards SET deck_id = $3, suspended = $4, data = $5, updated_at = $6
+         WHERE owner_id = $1 AND card_id = $2`,
+        [existing.ownerId, cardId, updatedCard.deckId, updatedCard.suspended, JSON.stringify(updatedCard), nowIso]
+      );
+    } else if (editsContent) {
+      updatedCard = {
+        ...existing,
+        deckId: deck.deckId,
+        cardType: patch.cardType ?? existing.cardType,
+        front: patch.front !== undefined ? patch.front.trim() : existing.front,
+        back: patch.back !== undefined ? patch.back.trim() : existing.back,
+        extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
+        visual: patch.visual === null ? undefined : patch.visual !== undefined ? patch.visual : existing.visual,
+        check: patch.check === null ? undefined : patch.check !== undefined ? patch.check : existing.check,
+        tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
+        updatedAtIso: nowIso,
+      };
+      await client.query(
+        `UPDATE flashcard_cards SET deck_id = $3, suspended = $4, data = $5, updated_at = $6
+         WHERE owner_id = $1 AND card_id = $2`,
+        [SHARED_FLASHCARD_OWNER_ID, cardId, updatedCard.deckId, updatedCard.suspended, JSON.stringify(updatedCard), nowIso]
+      );
+    }
 
-    await client.query(
-      `UPDATE flashcard_cards SET deck_id = $3, suspended = $4, data = $5, updated_at = $6
-       WHERE owner_id = $1 AND card_id = $2`,
-      [ownerId, cardId, updated.deckId, updated.suspended, JSON.stringify(updated), nowIso]
+    const stateRes = await client.query<{ data: FlashcardStateRecord }>(
+      'SELECT data FROM flashcard_states WHERE owner_id = $1 AND card_id = $2',
+      [ownerId, cardId]
     );
+    const prevState = stateRes.rows[0]?.data;
+    const hasPerUserOverlayPatch =
+      isShared && (patch.suspended !== undefined || patch.buriedUntilIso !== undefined || patch.flagColor !== undefined);
 
     let state: FlashcardStateRecord;
     if (patch.resetProgress) {
-      await client.query('DELETE FROM flashcard_states WHERE owner_id = $1 AND card_id = $2', [ownerId, cardId]);
-      state = { ...createInitialFsrsState(nowIso), cardId, ownerId, updatedAtIso: nowIso };
-    } else {
-      const stateRes = await client.query<{ data: FlashcardStateRecord }>(
-        'SELECT data FROM flashcard_states WHERE owner_id = $1 AND card_id = $2',
-        [ownerId, cardId]
+      const nextOverlay = isShared
+        ? {
+            suspended: patch.suspended !== undefined ? patch.suspended : prevState?.suspended,
+            buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : prevState?.buriedUntilIso,
+            flagColor: patch.flagColor !== undefined ? normalizeFlashcardFlag(patch.flagColor) : prevState?.flagColor,
+          }
+        : {};
+      const hasOverlay = Boolean(
+        nextOverlay.suspended || nextOverlay.buriedUntilIso || (nextOverlay.flagColor && nextOverlay.flagColor !== 'none')
       );
-      state = stateRes.rows[0]?.data ?? { ...createInitialFsrsState(nowIso), cardId, ownerId, updatedAtIso: nowIso };
+      state = {
+        ...createInitialFsrsState(nowIso),
+        cardId,
+        ownerId,
+        updatedAtIso: nowIso,
+        ...(nextOverlay.suspended !== undefined ? { suspended: nextOverlay.suspended } : {}),
+        ...(nextOverlay.buriedUntilIso !== undefined ? { buriedUntilIso: nextOverlay.buriedUntilIso } : {}),
+        ...(nextOverlay.flagColor !== undefined ? { flagColor: nextOverlay.flagColor } : {}),
+      };
+      if (hasOverlay) {
+        await client.query(
+          `INSERT INTO flashcard_states (owner_id, card_id, state, due_at, data, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (owner_id, card_id) DO UPDATE
+             SET state = EXCLUDED.state, due_at = EXCLUDED.due_at, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
+          [ownerId, cardId, state.state, state.dueAtIso, JSON.stringify(state), nowIso]
+        );
+      } else {
+        await client.query('DELETE FROM flashcard_states WHERE owner_id = $1 AND card_id = $2', [ownerId, cardId]);
+      }
+    } else if (hasPerUserOverlayPatch) {
+      state = {
+        ...(prevState ?? { ...createInitialFsrsState(nowIso), cardId, ownerId }),
+        updatedAtIso: nowIso,
+        ...(patch.suspended !== undefined ? { suspended: patch.suspended } : {}),
+        ...(patch.buriedUntilIso !== undefined ? { buriedUntilIso: patch.buriedUntilIso } : {}),
+        ...(patch.flagColor !== undefined ? { flagColor: normalizeFlashcardFlag(patch.flagColor) } : {}),
+      };
+      await client.query(
+        `INSERT INTO flashcard_states (owner_id, card_id, state, due_at, data, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (owner_id, card_id) DO UPDATE
+           SET state = EXCLUDED.state, due_at = EXCLUDED.due_at, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
+        [ownerId, cardId, state.state, state.dueAtIso, JSON.stringify(state), nowIso]
+      );
+    } else {
+      state = prevState ?? { ...createInitialFsrsState(nowIso), cardId, ownerId, updatedAtIso: nowIso };
     }
 
     return {
-      card: updated,
+      card: isShared ? applyUserStateOverlay(updatedCard, state) : updatedCard,
       state,
       deckName: deck.name,
       deckSection: deck.section,
@@ -434,10 +557,16 @@ export async function pgDeleteFlashcard(
   cardId: string
 ): Promise<boolean> {
   return transaction(async (client) => {
-    await client.query('DELETE FROM flashcard_review_logs WHERE owner_id = $1 AND card_id = $2', [ownerId, cardId]);
-    await client.query('DELETE FROM flashcard_states WHERE owner_id = $1 AND card_id = $2', [ownerId, cardId]);
     const res = await client.query('DELETE FROM flashcard_cards WHERE owner_id = $1 AND card_id = $2', [ownerId, cardId]);
-    return (res.rowCount ?? 0) > 0;
+    if ((res.rowCount ?? 0) === 0) return false;
+    if (ownerId === SHARED_FLASHCARD_OWNER_ID) {
+      await client.query('DELETE FROM flashcard_review_logs WHERE card_id = $1', [cardId]);
+      await client.query('DELETE FROM flashcard_states WHERE card_id = $1', [cardId]);
+    } else {
+      await client.query('DELETE FROM flashcard_review_logs WHERE owner_id = $1 AND card_id = $2', [ownerId, cardId]);
+      await client.query('DELETE FROM flashcard_states WHERE owner_id = $1 AND card_id = $2', [ownerId, cardId]);
+    }
+    return true;
   });
 }
 
@@ -488,24 +617,16 @@ export async function pgSubmitFlashcardReview(
   const nowMs = Date.parse(nowIso) || Date.now();
 
   return transaction(async (client) => {
-    const cardRes = await client.query<{ data: FlashcardCardRecord }>(
-      'SELECT data FROM flashcard_cards WHERE owner_id = $1 AND card_id = $2 FOR UPDATE',
-      [ownerId, input.cardId]
-    );
-    const card = cardRes.rows[0]?.data;
+    const card = await findVisibleCard(client, ownerId, input.cardId, true);
     if (!card) throw new Error(`Flashcard "${input.cardId}" not found.`);
 
-    const [deckRes, stateRes] = await Promise.all([
-      client.query<{ data: FlashcardDeckRecord }>(
-        'SELECT data FROM flashcard_decks WHERE owner_id = $1 AND deck_id = $2',
-        [ownerId, card.deckId]
-      ),
+    const [deck, stateRes] = await Promise.all([
+      findVisibleDeck(client, ownerId, card.deckId, card.ownerId),
       client.query<{ data: FlashcardStateRecord }>(
         'SELECT data FROM flashcard_states WHERE owner_id = $1 AND card_id = $2 FOR UPDATE',
         [ownerId, input.cardId]
       ),
     ]);
-    const deck = deckRes.rows[0]?.data;
     const prevState: FlashcardStateRecord = stateRes.rows[0]?.data ?? {
       ...createInitialFsrsState(nowIso),
       cardId: card.cardId,
@@ -513,38 +634,46 @@ export async function pgSubmitFlashcardReview(
       updatedAtIso: nowIso,
     };
 
-    const wasLeech = isCardLeech(prevState, deck);
+    const wasLeech = isCardLeech(prevState, deck ?? undefined);
     const { nextState } = scheduleFsrs(prevState, input.rating, nowMs, {
       desiredRetention: deck?.config.desiredRetention,
       learningStepsMin: deck?.config.learningStepsMin,
       relearningStepsMin: deck?.config.relearningStepsMin,
     });
 
+    const isNowLeech = isCardLeech(nextState, deck ?? undefined);
+    const becameLeech = !wasLeech && isNowLeech;
+    const isShared = card.ownerId === SHARED_FLASHCARD_OWNER_ID;
+    let updatedCard = card;
+    let autoSuspended = false;
+
     const nextStateRecord: FlashcardStateRecord = {
       ...nextState,
       cardId: card.cardId,
       ownerId,
       updatedAtIso: nowIso,
+      ...(prevState.suspended !== undefined ? { suspended: prevState.suspended } : {}),
+      ...(prevState.buriedUntilIso !== undefined ? { buriedUntilIso: prevState.buriedUntilIso } : {}),
+      ...(prevState.flagColor !== undefined ? { flagColor: prevState.flagColor } : {}),
     };
 
-    const isNowLeech = isCardLeech(nextStateRecord, deck);
-    const becameLeech = !wasLeech && isNowLeech;
-    let updatedCard = card;
-    let autoSuspended = false;
-
     if (becameLeech) {
-      const nextTags = card.tags.includes('leech') ? card.tags : [...card.tags, 'leech'];
       autoSuspended = Boolean(deck?.config.autoSuspendLeeches);
-      updatedCard = {
-        ...card,
-        tags: nextTags,
-        suspended: autoSuspended ? true : card.suspended,
-        updatedAtIso: nowIso,
-      };
-      await client.query(
-        'UPDATE flashcard_cards SET suspended = $3, data = $4, updated_at = $5 WHERE owner_id = $1 AND card_id = $2',
-        [ownerId, card.cardId, updatedCard.suspended, JSON.stringify(updatedCard), nowIso]
-      );
+      if (isShared) {
+        if (autoSuspended) nextStateRecord.suspended = true;
+      } else {
+        const nextTags = card.tags.includes('leech') ? card.tags : [...card.tags, 'leech'];
+        updatedCard = {
+          ...card,
+          tags: nextTags,
+          suspended: autoSuspended ? true : card.suspended,
+          updatedAtIso: nowIso,
+        };
+        await client.query(
+          'UPDATE flashcard_cards SET suspended = $3, data = $4, updated_at = $5 WHERE owner_id = $1 AND card_id = $2',
+          [ownerId, card.cardId, updatedCard.suspended, JSON.stringify(updatedCard), nowIso]
+        );
+      }
     }
 
     await client.query(
@@ -589,7 +718,7 @@ export async function pgSubmitFlashcardReview(
 
     return {
       card: {
-        card: updatedCard,
+        card: isShared ? applyUserStateOverlay(updatedCard, nextStateRecord) : updatedCard,
         state: nextStateRecord,
         deckName: deck?.name ?? card.deckId,
         deckSection: deck?.section ?? 'GENERAL',
@@ -629,13 +758,24 @@ export async function pgUndoLastFlashcardReview(
 
     await client.query('DELETE FROM flashcard_review_logs WHERE owner_id = $1 AND log_id = $2', [ownerId, log.logId]);
 
+    const curStateRes = await client.query<{ data: FlashcardStateRecord }>(
+      'SELECT data FROM flashcard_states WHERE owner_id = $1 AND card_id = $2',
+      [ownerId, log.cardId]
+    );
+    const curOverlay = curStateRes.rows[0]?.data;
     const restoredState: FlashcardStateRecord = {
       ...log.prevState,
       cardId: log.cardId,
       ownerId,
       updatedAtIso: nowIso,
+      ...(curOverlay?.suspended !== undefined ? { suspended: curOverlay.suspended } : {}),
+      ...(curOverlay?.buriedUntilIso !== undefined ? { buriedUntilIso: curOverlay.buriedUntilIso } : {}),
+      ...(curOverlay?.flagColor !== undefined ? { flagColor: curOverlay.flagColor } : {}),
     };
-    if (restoredState.state === 'new' && restoredState.reps === 0) {
+    const hasOverlay = Boolean(
+      restoredState.suspended || restoredState.buriedUntilIso || (restoredState.flagColor && restoredState.flagColor !== 'none')
+    );
+    if (restoredState.state === 'new' && restoredState.reps === 0 && !hasOverlay) {
       await client.query('DELETE FROM flashcard_states WHERE owner_id = $1 AND card_id = $2', [ownerId, log.cardId]);
     } else {
       await client.query(
@@ -647,26 +787,18 @@ export async function pgUndoLastFlashcardReview(
       );
     }
 
-    const cardRes = await client.query<{ data: FlashcardCardRecord }>(
-      'SELECT data FROM flashcard_cards WHERE owner_id = $1 AND card_id = $2',
-      [ownerId, log.cardId]
-    );
-    const card = cardRes.rows[0]?.data;
+    const card = await findVisibleCard(client, ownerId, log.cardId);
     if (!card) return { undone: true, restoredCard: null };
-    const deckRes = await client.query<{ data: FlashcardDeckRecord }>(
-      'SELECT data FROM flashcard_decks WHERE owner_id = $1 AND deck_id = $2',
-      [ownerId, card.deckId]
-    );
-    const deck = deckRes.rows[0]?.data;
+    const deck = await findVisibleDeck(client, ownerId, card.deckId, card.ownerId);
 
     return {
       undone: true,
       restoredCard: {
-        card,
+        card: applyUserStateOverlay(card, restoredState),
         state: restoredState,
         deckName: deck?.name ?? card.deckId,
         deckSection: deck?.section ?? 'GENERAL',
-        isLeech: isCardLeech(restoredState, deck),
+        isLeech: isCardLeech(restoredState, deck ?? undefined),
         previews: previewFsrsRatings(restoredState, nowMs, {
           desiredRetention: deck?.config.desiredRetention,
           learningStepsMin: deck?.config.learningStepsMin,
@@ -848,7 +980,18 @@ export async function pgExportFlashcardsForCli(
   ownerId: string,
   deckNameOrId?: string
 ): Promise<FlashcardImportManifest> {
-  const { decks, cards } = await loadOwnerFlashcardSnapshot(pool, ownerId);
+  const [decksRes, cardsRes] = await Promise.all([
+    pool.query<{ data: FlashcardDeckRecord }>(
+      'SELECT data FROM flashcard_decks WHERE owner_id = $1 ORDER BY sort_order ASC, name ASC',
+      [ownerId]
+    ),
+    pool.query<{ data: FlashcardCardRecord }>(
+      'SELECT data FROM flashcard_cards WHERE owner_id = $1 ORDER BY updated_at DESC, card_id ASC',
+      [ownerId]
+    ),
+  ]);
+  const decks = decksRes.rows.map((r) => r.data);
+  const cards = cardsRes.rows.map((r) => r.data);
   const deckById = new Map(decks.map((d) => [d.deckId, d]));
   const needle = deckNameOrId?.trim().toLowerCase();
   const filteredDecks = needle
