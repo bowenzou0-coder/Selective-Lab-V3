@@ -200,12 +200,10 @@ export function StudioShell({
         e.preventDefault();
         handleNav('dashboard');
       }}
-      className={`flex min-w-0 items-center gap-[7px] rounded-[10px] text-ink ${rail ? 'h-11 w-11 justify-center' : 'h-11 px-1.5'}`}
+      className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] pl-[13px] pr-1 text-ink"
     >
-      <FlaskConical className="h-[19px] w-[19px] shrink-0" strokeWidth={1.6} aria-hidden="true" />
-      {!rail && (
-        <span className="truncate font-serif-display text-[17px] font-bold leading-none tracking-[-0.02em]">{t('app.name')}</span>
-      )}
+      <FlaskConical className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} aria-hidden="true" />
+      <span className="truncate font-serif-display text-[17px] font-bold leading-none tracking-[-0.02em]">{t('app.name')}</span>
     </a>
   );
 
@@ -275,26 +273,25 @@ export function StudioShell({
             if (e.key === 'Escape') (e.target as HTMLElement).closest('.group')?.setAttribute('data-tip-dismissed', '');
           }}
           onBlurCapture={(e) => (e.target as HTMLElement).closest('.group')?.removeAttribute('data-tip-dismissed')}
-          className={`flex h-dvh flex-col ${
+          className={`flex h-dvh flex-col px-3 py-4 ${
             overlay
               ? 'fixed left-0 top-0 z-50 w-[var(--sidebar-open)] border-r border-line bg-shell shadow-[0_22px_54px_rgba(31,30,29,0.18)]'
               : 'sticky top-0 z-30'
-          } ${rail ? 'items-center px-3 py-4' : 'px-2.5 py-4'}`}
+          } ${rail ? 'items-center' : ''}`}
         >
           {rail ? (
-            <div className="flex flex-col items-center gap-1 pb-3">
-              {brandLink}
+            <div className="flex h-11 items-center justify-center pb-4 box-content">
               {toggleButton}
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-0.5 pb-4">
+            <div className="flex h-11 items-center justify-between gap-0.5 pb-4 box-content">
               {brandLink}
               {toggleButton}
             </div>
           )}
 
           <nav
-            className={`flex-1 min-h-0 flex flex-col gap-1 ${rail ? 'items-center pt-2' : 'overflow-y-auto'}`}
+            className={`flex-1 min-h-0 flex flex-col gap-1 ${rail ? 'items-center' : 'overflow-y-auto'}`}
             aria-label={t('nav.mainAria')}
           >
             {navItems.map((item) => {
@@ -313,7 +310,7 @@ export function StudioShell({
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={rail ? item.label : undefined}
                   className={`group relative flex items-center rounded-[10px] text-[15px] transition-[background-color,color,box-shadow,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap ${
-                    rail ? 'h-11 w-11 justify-center' : 'h-11 gap-3 px-3'
+                    rail ? 'h-11 w-11 justify-center' : 'h-11 gap-3 pl-[13px] pr-3'
                   } ${
                     isActive
                       ? 'bg-white text-ink font-sans-display font-semibold shadow-[0_0_0_1px_var(--border-hairline),0_1px_2px_rgba(31,30,29,0.04)]'
@@ -344,13 +341,13 @@ export function StudioShell({
                 aria-label={t('nav.signOut')}
                 className="group relative grid h-11 w-11 cursor-pointer place-items-center rounded-[10px] text-ink-soft transition-tactile hover:bg-stone hover:text-ink"
               >
-                <LogOut className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
+                <LogOut className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                 <RailTip label={t('nav.signOut')} />
               </button>
             </div>
           ) : (
             <div className="pt-3 border-t border-line flex flex-col gap-2">
-              <p className="px-3 pt-1 text-[12.5px] text-ink-muted truncate">
+              <p className="px-[13px] pt-1 text-[12.5px] text-ink-muted truncate">
                 {role === 'admin' ? t('nav.adminWorkspace') : email || t('nav.syncedAccount')}
               </p>
               <div className="px-2">
@@ -359,9 +356,9 @@ export function StudioShell({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="w-full flex items-center gap-2.5 h-11 px-3 rounded-[10px] text-[14px] font-sans-text text-ink-soft hover:text-ink hover:bg-white/60 transition-tactile cursor-pointer whitespace-nowrap"
+                className="w-full flex items-center gap-3 h-11 pl-[13px] pr-3 rounded-[10px] text-[14px] font-sans-text text-ink-soft hover:text-ink hover:bg-white/60 transition-tactile cursor-pointer whitespace-nowrap"
               >
-                <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <LogOut className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
                 <span>{t('nav.signOut')}</span>
               </button>
             </div>
