@@ -22,6 +22,9 @@ Use `docs/selective-lab-question-skill/SKILL.md` for both authoring and pasted q
    `node docs/selective-lab-question-skill/scripts/merge_manifests.mjs <inputs...> --out batches/ready-to-import.json --batch-label YYYY-MM-DD_b01 --append-scenarios batches/scenarios-log.txt`, copy to `batches/archive/YYYY-MM-DD_b01.json`, re-validate strictly, then `npm run db:push -- batches/ready-to-import.json --dry-run` (runs the server-side `manifestValidator.ts` checks read-only).
 5. Sync per the skill's "Output and local sync": generated batches ask once before publishing; pasted batches publish after validation. "Review only" overrides.
 
+## Flashcards
+Use `.agents/skills/selective-flashcards/SKILL.md` (which reads `~/.agents/skills/anki-cards/SKILL.md` live for card-craft and diagrams, and overrides only rendering format, Year 6 scope/pronumeral keys, and Neon CLI sync). Write manifests to `batches/flashcards/` (gitignored), verify with `npm run flashcards:push -- <file> --dry-run`, then push with `npm run flashcards:push -- <file>`.
+
 ## Publishing and deploy
 - No preview step. Do not auto-start `dev:demo` or any local preview after changes; verify with tests, e2e and screenshots instead. A temporary local server for screenshots/e2e is fine (`npm run dev:demo`, in-memory DB, PIN `1234` / admin `admin-dev`, so live Neon is never touched) — stop it when done.
 - Ship verified work: when a change or coherent batch passes `npm run lint && npm test && npm run build` (plus e2e/screenshots where relevant), commit it, push to `main`, and deploy that exact commit with `npm run deploy`. Never deploy a dirty or uncommitted tree. In a multi-item loop, ship at verified milestones rather than after every edit, and always ship the finished verified work at the end. Docs/playbook-only changes: commit and push only; they ride the next app deploy.
