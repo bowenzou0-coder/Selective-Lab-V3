@@ -2351,6 +2351,19 @@ export class MemoryRepository implements AppRepository {
     });
   }
 
+  async resetFlashcardProgress(ownerId: string): Promise<{ clearedStates: number; clearedLogs: number }> {
+    let clearedStates = 0;
+    for (const [key, state] of Array.from(this.flashcardStates.entries())) {
+      if (state.ownerId === ownerId) {
+        this.flashcardStates.delete(key);
+        clearedStates++;
+      }
+    }
+    const beforeLogs = this.flashcardReviewLogs.length;
+    this.flashcardReviewLogs = this.flashcardReviewLogs.filter((l) => l.ownerId !== ownerId);
+    return { clearedStates, clearedLogs: beforeLogs - this.flashcardReviewLogs.length };
+  }
+
   async getFlashcardStats(ownerId: string, nowIso = new Date().toISOString()): Promise<FlashcardStatsResponse> {
     const { decks, cards, statesByCardId } = this.getOwnerFlashcardData(ownerId);
     const logs = this.flashcardReviewLogs.filter((l) => l.ownerId === ownerId);

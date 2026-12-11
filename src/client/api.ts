@@ -1335,6 +1335,11 @@ export const api = {
       method: 'DELETE',
     }),
   getFlashcardStats: () => request<FlashcardStatsResponse>('/api/flashcards/stats'),
+  resetFlashcardProgress: (ownerId?: string) =>
+    request<{ ok: boolean; ownerId: string; clearedStates: number; clearedLogs: number }>('/api/flashcards/progress/reset', {
+      method: 'POST',
+      body: JSON.stringify(ownerId ? { ownerId } : {}),
+    }),
   importFlashcards: (manifest: FlashcardImportManifest, dryRun = false) =>
     request<{ ok: boolean; result: FlashcardImportResult }>('/api/flashcards/import', {
       method: 'POST',

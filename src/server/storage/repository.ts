@@ -623,6 +623,7 @@ export interface AppRepository {
     ownerId: string,
     logId?: string
   ): Promise<{ undone: boolean; restoredCard: FlashcardWithState | null }>;
+  resetFlashcardProgress(ownerId: string): Promise<{ clearedStates: number; clearedLogs: number }>;
   getFlashcardStats(ownerId: string, nowIso?: string): Promise<FlashcardStatsResponse>;
   importFlashcardsManifest(
     ownerId: string,

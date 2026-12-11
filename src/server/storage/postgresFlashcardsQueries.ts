@@ -809,6 +809,22 @@ export async function pgUndoLastFlashcardReview(
   });
 }
 
+export async function pgResetFlashcardProgress(
+  transaction: Transaction,
+  ownerId: string
+): Promise<{ clearedStates: number; clearedLogs: number }> {
+  return transaction(async (client) => {
+    const [logsRes, statesRes] = await Promise.all([
+      client.query('DELETE FROM flashcard_review_logs WHERE owner_id = $1', [ownerId]),
+      client.query('DELETE FROM flashcard_states WHERE owner_id = $1', [ownerId]),
+    ]);
+    return {
+      clearedStates: statesRes.rowCount ?? 0,
+      clearedLogs: logsRes.rowCount ?? 0,
+    };
+  });
+}
+
 export async function pgGetFlashcardStats(
   pool: Pool,
   ownerId: string,

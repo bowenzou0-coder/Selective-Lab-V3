@@ -7,6 +7,7 @@ import {
   FileCode2,
   Flag,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import {
 import { buildBankQuestionHref } from './adminDeepLink';
 import type { QuestionFlagRecord } from '../../../shared/contracts';
 import { useI18n } from '../../i18n';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 interface DataAndDesignPanelProps {
   /** Opens a flagged question in the Question Bank inspector. */
@@ -43,6 +45,8 @@ export function DataAndDesignPanel({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [resetting, setResetting] = useState(false);
+  const [flashResetOpen, setFlashResetOpen] = useState(false);
+  const [flashResetting, setFlashResetting] = useState(false);
 
   // Frontend Design Spec (frontend.md)
   const [specText, setSpecText] = useState('');
@@ -110,6 +114,19 @@ export function DataAndDesignPanel({
       onError(err instanceof Error ? err.message : 'Progress reset failed.');
     } finally {
       setResetting(false);
+    }
+  };
+
+  const handleConfirmFlashReset = async () => {
+    setFlashResetting(true);
+    try {
+      const res = await api.resetFlashcardProgress();
+      setFlashResetOpen(false);
+      onNotice(t('data.flashResetSuccess', { states: res.clearedStates, logs: res.clearedLogs }));
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Flashcard reset failed.');
+    } finally {
+      setFlashResetting(false);
     }
   };
 
@@ -268,15 +285,25 @@ export function DataAndDesignPanel({
                   {t('data.selectLearnerToReset')}
                 </p>
               ) : null}
-              <button
-                type="button"
-                disabled={monitoredStudentId === null}
-                onClick={() => setConfirmOpen(true)}
-                className="px-4 py-2 rounded-[10px] border border-repair-text/35 bg-repair-bg hover:bg-repair-text hover:text-white text-repair-text text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-tactile cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{learnerName ? t('data.resetForLearner', { name: learnerName }) : t('data.resetProgressBtn')}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={monitoredStudentId === null}
+                  onClick={() => setConfirmOpen(true)}
+                  className="px-4 py-2 rounded-[10px] border border-repair-text/35 bg-repair-bg hover:bg-repair-text hover:text-white text-repair-text text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-tactile cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{learnerName ? t('data.resetForLearner', { name: learnerName }) : t('data.resetProgressBtn')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFlashResetOpen(true)}
+                  className="px-4 py-2 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-ink text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 transition-tactile cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{t('data.resetFlashcardsBtn')}</span>
+                </button>
+              </div>
             </div>
           </div>
         ) : (
@@ -505,6 +532,19 @@ export function DataAndDesignPanel({
           </dl>
         )}
       </section>
+
+      <ConfirmDialog
+        open={flashResetOpen}
+        onClose={() => !flashResetting && setFlashResetOpen(false)}
+        onConfirm={() => void handleConfirmFlashReset()}
+        tone="danger"
+        icon={<RotateCcw className="h-4 w-4" />}
+        title={t('data.flashResetTitle')}
+        description={t('data.flashResetBody')}
+        confirmLabel={flashResetting ? t('data.clearing') : t('data.flashResetConfirm')}
+        cancelLabel={t('home.modalCancel')}
+        busy={flashResetting}
+      />
     </div>
   );
 }

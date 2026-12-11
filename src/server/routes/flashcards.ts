@@ -381,6 +381,24 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
   // -------------------------------------------------------------------------
   // Stats & Bulk Import
   // -------------------------------------------------------------------------
+  app.post('/api/flashcards/progress/reset', requireFlashcardsAccess, async (req: AuthenticatedRequest, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const { viewerId, isAdmin } = resolveViewer(req);
+      const requestedTarget = typeof req.body?.ownerId === 'string' ? req.body.ownerId.trim() : '';
+      if (requestedTarget && requestedTarget !== viewerId && !isAdmin) {
+        res.status(403).json({ error: 'Only admins can reset another learner’s flashcard progress.' });
+        return;
+      }
+      const targetId = requestedTarget || viewerId;
+      const result = await repo.resetFlashcardProgress(targetId);
+      res.json({ ok: true, ownerId: targetId, ...result });
+    } catch (err) {
+      console.error('POST /api/flashcards/progress/reset error:', err);
+      res.status(500).json({ error: 'Failed to reset flashcard progress.' });
+    }
+  });
+
   app.get('/api/flashcards/stats', requireFlashcardsAccess, async (req: AuthenticatedRequest, res) => {
     try {
       await ctx.ensureSeeded();

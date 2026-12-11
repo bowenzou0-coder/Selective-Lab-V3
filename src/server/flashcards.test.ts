@@ -156,6 +156,28 @@ test('Flashcards API strictly enforces Joy Zou + Admin access control', async ()
       headers: { Cookie: joyCookie },
     });
     assert.equal(personalDel.status, 200);
+
+    // Admin reviews sync_test_1, then resets ONLY their own flashcard progress -> Joy's review stays intact!
+    await fetch(`${srv.baseUrl}/api/flashcards/reviews`, {
+      method: 'POST',
+      headers: { Cookie: adminCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cardId: 'sync_test_1', rating: 3, durationMs: 2000 }),
+    });
+    const resetRes = await fetch(`${srv.baseUrl}/api/flashcards/progress/reset`, {
+      method: 'POST',
+      headers: { Cookie: adminCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }).then((r) => r.json());
+    assert.equal(resetRes.ok, true);
+    assert.equal(resetRes.clearedStates, 1);
+    assert.equal(resetRes.clearedLogs, 1);
+
+    const [adminStatsAfterReset, joyStatsAfterReset] = await Promise.all([
+      fetch(`${srv.baseUrl}/api/flashcards/stats`, { headers: { Cookie: adminCookie } }).then((r) => r.json()),
+      fetch(`${srv.baseUrl}/api/flashcards/stats`, { headers: { Cookie: joyCookie } }).then((r) => r.json()),
+    ]);
+    assert.equal(adminStatsAfterReset.todayReviewed, 0);
+    assert.equal(joyStatsAfterReset.todayReviewed, 1);
   } finally {
     if (prevAdmins === undefined) delete process.env.ADMIN_EMAILS;
     else process.env.ADMIN_EMAILS = prevAdmins;

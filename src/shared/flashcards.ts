@@ -407,6 +407,20 @@ export function validateFlashcardManifest(raw: unknown): {
       }
     }
 
+    let visual: VisualSpec | undefined;
+    if (c?.visual !== undefined) {
+      const v = c.visual as Record<string, unknown>;
+      const vt = typeof v?.visualType === 'string' ? v.visualType : '';
+      const validVt = vt === 'inline_svg' || vt === 'image_asset' || vt === 'structured_table' || vt === 'none';
+      if (!v || typeof v !== 'object' || !validVt) {
+        errors.push(`cards[${i}] (${cardId || i}): "visual" must specify visualType ("inline_svg" | "image_asset" | "structured_table" | "none").`);
+      } else if (vt === 'inline_svg' && (typeof v.svgMarkup !== 'string' || !v.svgMarkup.trim())) {
+        errors.push(`cards[${i}] (${cardId || i}): inline_svg visual requires non-empty "svgMarkup".`);
+      } else {
+        visual = v as unknown as VisualSpec;
+      }
+    }
+
     cards.push({
       cardId,
       deck,
@@ -414,7 +428,7 @@ export function validateFlashcardManifest(raw: unknown): {
       front,
       back,
       extra: typeof c?.extra === 'string' ? c.extra.trim() : '',
-      visual: c?.visual && typeof c.visual === 'object' ? (c.visual as VisualSpec) : undefined,
+      visual,
       check,
       tags,
       sourceQuestionId: typeof c?.sourceQuestionId === 'string' && c.sourceQuestionId.trim() ? c.sourceQuestionId.trim() : null,
