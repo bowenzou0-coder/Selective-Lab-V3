@@ -2,6 +2,7 @@ import {
   extractClozeOrdinals,
   type FlashcardDeckSummary,
   type FlashcardSection,
+  type FlashcardSpotCheck,
   type FlashcardWithState,
 } from '../../../shared/flashcards';
 import type { FsrsRating } from '../../../shared/fsrs';
@@ -365,4 +366,70 @@ export function buildSelectiveFlashcardDraft(
     visual: question.visual,
     sourceQuestionId: question.questionId,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Quick-check verification (anti-gaming gate on Good / Easy)
+// ---------------------------------------------------------------------------
+
+export const THINK_PAUSE_MS = 1200;
+export const RATE_GUARD_MS = 500;
+
+export interface ShuffledSpotCheckOption {
+  key: 'A' | 'B' | 'C' | 'D';
+  text: string;
+  isCorrect: boolean;
+}
+
+export interface ShuffledSpotCheck {
+  prompt: string;
+  options: ShuffledSpotCheckOption[];
+  explanation?: string;
+}
+
+/**
+ * Decides whether a Good/Easy tap should pause for a quick verification check.
+ * - Never triggers on Again/Hard (honesty keeps zero extra friction).
+ * - Always triggers on Easy, or when a card graduates to a >= 7 day interval.
+ * - Unpredictably triggers on ~30% of Good taps, and forces one after 3 unchecked Good taps.
+ */
+export function shouldTriggerSpotCheck(input: {
+  item: FlashcardWithState;
+  rating: FsrsRating;
+  uncheckedGoodCount: number;
+  randomValue?: number;
+}): boolean {
+  const { item, rating, uncheckedGoodCount } = input;
+  if (!item.card.check) return false;
+  if (rating === 1 || rating === 2) return false;
+  if (rating === 4) return true;
+  const intervalMs = item.previews?.[rating]?.intervalMs ?? 0;
+  if (intervalMs >= 7 * 86_400_000) return true;
+  if (uncheckedGoodCount >= 3) return true;
+  const roll = input.randomValue ?? Math.random();
+  return roll < 0.3;
+}
+
+const CHECK_KEYS = ['A', 'B', 'C', 'D'] as const;
+
+export function buildShuffledSpotCheck(check: FlashcardSpotCheck, rng: () => number = Math.random): ShuffledSpotCheck {
+  const indices = [0, 1, 2, 3];
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return {
+    prompt: check.prompt,
+    options: indices.map((origIdx, pos) => ({
+      key: CHECK_KEYS[pos],
+      text: check.options[origIdx],
+      isCorrect: origIdx === check.correctIndex,
+    })),
+    explanation: check.explanation,
+  };
+}
+
+export function estimateSessionMinutes(cardCount: number): number {
+  if (cardCount <= 0) return 0;
+  return Math.max(1, Math.round((cardCount * 18) / 60));
 }

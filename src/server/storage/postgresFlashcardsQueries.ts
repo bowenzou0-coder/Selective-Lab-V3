@@ -19,6 +19,8 @@ import {
   type FlashcardQueueResponse,
   type FlashcardReviewLogRecord,
   type FlashcardSection,
+  type FlashcardSpotCheck,
+  type FlashcardSpotCheckOutcome,
   type FlashcardStateRecord,
   type FlashcardStatsResponse,
   type FlashcardType,
@@ -66,6 +68,7 @@ export interface CreateOrUpdateFlashcardInput {
   back?: string;
   extra?: string;
   visual?: VisualSpec;
+  check?: FlashcardSpotCheck;
   tags?: string[];
   sourceQuestionId?: string | null;
   suspended?: boolean;
@@ -80,6 +83,7 @@ export interface PatchFlashcardInput {
   back?: string;
   extra?: string;
   visual?: VisualSpec | null;
+  check?: FlashcardSpotCheck | null;
   tags?: string[];
   suspended?: boolean;
   buriedUntilIso?: string | null;
@@ -315,6 +319,7 @@ export async function pgCreateOrUpdateFlashcard(
       back: input.back !== undefined ? input.back.trim() : existing?.back ?? '',
       extra: input.extra !== undefined ? input.extra.trim() : existing?.extra ?? '',
       visual: input.visual !== undefined ? input.visual : existing?.visual,
+      check: input.check !== undefined ? input.check : existing?.check,
       tags: input.tags !== undefined
         ? Array.from(new Set(input.tags.map((t) => t.trim()).filter(Boolean)))
         : existing?.tags ?? [],
@@ -387,6 +392,7 @@ export async function pgPatchFlashcard(
       back: patch.back !== undefined ? patch.back.trim() : existing.back,
       extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
       visual: patch.visual === null ? undefined : patch.visual !== undefined ? patch.visual : existing.visual,
+      check: patch.check === null ? undefined : patch.check !== undefined ? patch.check : existing.check,
       tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
       suspended: patch.suspended ?? existing.suspended,
       buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : existing.buriedUntilIso,
@@ -469,7 +475,14 @@ export async function pgGetFlashcardStudyQueue(
 export async function pgSubmitFlashcardReview(
   transaction: Transaction,
   ownerId: string,
-  input: { cardId: string; rating: FsrsRating; durationMs: number; nowIso?: string }
+  input: {
+    cardId: string;
+    rating: FsrsRating;
+    durationMs: number;
+    nowIso?: string;
+    spotCheck?: FlashcardSpotCheckOutcome;
+    requestedRating?: FsrsRating;
+  }
 ): Promise<{ card: FlashcardWithState; logId: string; becameLeech: boolean; autoSuspended: boolean }> {
   const nowIso = input.nowIso || new Date().toISOString();
   const nowMs = Date.parse(nowIso) || Date.now();
@@ -564,6 +577,8 @@ export async function pgSubmitFlashcardReview(
       },
       durationMs: Math.max(0, Math.min(300_000, Math.round(input.durationMs || 0))),
       reviewedAtIso: nowIso,
+      ...(input.spotCheck ? { spotCheck: input.spotCheck } : {}),
+      ...(input.requestedRating ? { requestedRating: input.requestedRating } : {}),
     };
 
     await client.query(
@@ -774,6 +789,7 @@ export async function pgImportFlashcardsManifest(
         back: c.back ?? '',
         extra: c.extra ?? '',
         visual: c.visual,
+        check: c.check,
         tags: c.tags ?? [],
         sourceQuestionId: c.sourceQuestionId ?? existing?.sourceQuestionId ?? null,
         suspended: c.suspended ?? existing?.suspended ?? false,
@@ -857,6 +873,7 @@ export async function pgExportFlashcardsForCli(
       back: c.back,
       extra: c.extra || undefined,
       visual: c.visual,
+      check: c.check,
       tags: c.tags,
       sourceQuestionId: c.sourceQuestionId ?? undefined,
       suspended: c.suspended || undefined,

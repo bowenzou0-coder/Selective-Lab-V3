@@ -1,23 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { ArrowLeft, Check, Flag, Loader2, MoreHorizontal, Undo2 } from 'lucide-react';
+import { ArrowLeft, Check, Flag, Loader2, MoreHorizontal, Undo2, X } from 'lucide-react';
 import { api } from '../../api';
 import { useI18n } from '../../i18n';
-import type { FlashcardFlagColor, FlashcardWithState } from '../../../shared/flashcards';
+import type { FlashcardFlagColor, FlashcardSpotCheckOutcome, FlashcardWithState } from '../../../shared/flashcards';
 import type { FsrsRating } from '../../../shared/fsrs';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Popover } from '../ui/Popover';
 import { Skeleton, SkeletonRegion } from '../ui/Skeleton';
 import { Toast } from '../ui/Toast';
+import { FormattedText, MathText } from '../FormattedText';
 import { CardEditorSheet } from './CardEditorSheet';
 import { CardFace } from './CardFace';
 import {
+  buildShuffledSpotCheck,
   countsAfterRating,
   countsRestored,
   countsWithout,
   deckLabel,
   localizeInterval,
+  RATE_GUARD_MS,
   shouldRequeue,
+  shouldTriggerSpotCheck,
+  THINK_PAUSE_MS,
   type QueueCounts,
+  type ShuffledSpotCheck,
+  type ShuffledSpotCheckOption,
 } from './flashcardUtils';
 
 const QUEUE_LIMIT = 100;
@@ -28,6 +35,15 @@ interface UndoEntry {
   counts: QueueCounts;
   /** Resolves to the server's review log id, or null if saving failed. */
   logId: Promise<string | null>;
+}
+
+interface PendingSpotCheck {
+  item: FlashcardWithState;
+  requestedRating: FsrsRating;
+  durationMs: number;
+  check: ShuffledSpotCheck;
+  pickedKey: 'A' | 'B' | 'C' | 'D' | null;
+  outcome: FlashcardSpotCheckOutcome | null;
 }
 
 const FLAG_SWATCHES: { value: FlashcardFlagColor; className: string }[] = [
@@ -98,10 +114,16 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
   const [editingItem, setEditingItem] = useState<FlashcardWithState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  const [revealReady, setRevealReady] = useState(false);
+  const [rateReady, setRateReady] = useState(false);
+  const [pendingCheck, setPendingCheck] = useState<PendingSpotCheck | null>(null);
 
   const chainRef = useRef<Promise<unknown>>(Promise.resolve());
   const shownAtRef = useRef(Date.now());
   const triedRefillRef = useRef(false);
+  const uncheckedGoodRef = useRef(0);
+  const passTimerRef = useRef<number | null>(null);
+  const failedSavedCardRef = useRef<FlashcardWithState | null>(null);
 
   const current = queue?.[0] ?? null;
   const currentKey = current ? `${current.card.cardId}:${current.state.reps}:${current.state.dueAtIso}` : '';
@@ -130,10 +152,31 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
     );
   }, [loadQueue, t]);
 
-  // Reset the answer timer whenever a new card reaches the front.
+  // Reset the answer timer and think-first pause whenever a new card reaches the front.
   useEffect(() => {
     shownAtRef.current = Date.now();
+    setRevealReady(false);
+    setRateReady(false);
+    if (!currentKey) return;
+    const timer = window.setTimeout(() => setRevealReady(true), THINK_PAUSE_MS);
+    return () => window.clearTimeout(timer);
   }, [currentKey]);
+
+  // Brief guard after reveal so double-tapping "Show answer" never accidentally fires Good.
+  useEffect(() => {
+    if (!revealed) {
+      setRateReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setRateReady(true), RATE_GUARD_MS);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
+
+  useEffect(() => {
+    return () => {
+      if (passTimerRef.current !== null) window.clearTimeout(passTimerRef.current);
+    };
+  }, []);
 
   // Empty queue: wait for pending saves, then ask the server once for anything newly due.
   useEffect(() => {
@@ -162,12 +205,15 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
     );
   }, []);
 
-  const rate = useCallback(
-    (rating: FsrsRating) => {
-      if (!current || !revealed || !queue) return;
-      const item = current;
+  const commitRating = useCallback(
+    (
+      item: FlashcardWithState,
+      rating: FsrsRating,
+      durationMs: number,
+      meta?: { spotCheck?: FlashcardSpotCheckOutcome; requestedRating?: FsrsRating; allowUndo?: boolean }
+    ) => {
+      if (!queue) return;
       const requeue = shouldRequeue(item, rating);
-      const durationMs = Math.min(MAX_ANSWER_MS, Math.max(0, Date.now() - shownAtRef.current));
       const countsBefore = counts;
 
       setQueue([...queue.slice(1), ...(requeue ? [item] : [])]);
@@ -176,16 +222,28 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
       setReviewed((n) => n + 1);
       setSaveError('');
 
-      const saved = enqueue(() => api.submitFlashcardReview({ cardId: item.card.cardId, rating, durationMs }));
-      const entry: UndoEntry = {
-        item,
-        counts: countsBefore,
-        logId: saved.then(
-          (res) => res.logId,
-          () => null
-        ),
-      };
-      setUndoStack((stack) => [...stack, entry]);
+      const saved = enqueue(() =>
+        api.submitFlashcardReview({
+          cardId: item.card.cardId,
+          rating,
+          durationMs,
+          ...(meta?.spotCheck ? { spotCheck: meta.spotCheck } : {}),
+          ...(meta?.requestedRating ? { requestedRating: meta.requestedRating } : {}),
+        })
+      );
+
+      let entry: UndoEntry | null = null;
+      if (meta?.allowUndo !== false) {
+        entry = {
+          item,
+          counts: countsBefore,
+          logId: saved.then(
+            (res) => res.logId,
+            () => null
+          ),
+        };
+        setUndoStack((stack) => [...stack, entry!]);
+      }
 
       saved
         .then((res) => {
@@ -199,7 +257,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
         })
         .catch(() => {
           // Put the card back in front so nothing is silently lost.
-          setUndoStack((stack) => stack.filter((e) => e !== entry));
+          if (entry) setUndoStack((stack) => stack.filter((e) => e !== entry));
           setQueue((prev) => [item, ...(prev?.filter((q) => q.card.cardId !== item.card.cardId) ?? [])]);
           setCounts((c) => countsRestored(c, item, requeue));
           setReviewed((n) => Math.max(0, n - 1));
@@ -207,7 +265,108 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
           setSaveError(t('flash.reviewSaveError'));
         });
     },
-    [current, revealed, queue, counts, enqueue, replaceCard, t]
+    [queue, counts, enqueue, replaceCard, t]
+  );
+
+  const rate = useCallback(
+    (rating: FsrsRating) => {
+      if (!current || !revealed || !rateReady || !queue || pendingCheck) return;
+      const durationMs = Math.min(MAX_ANSWER_MS, Math.max(0, Date.now() - shownAtRef.current));
+      if (
+        current.card.check &&
+        shouldTriggerSpotCheck({
+          item: current,
+          rating,
+          uncheckedGoodCount: uncheckedGoodRef.current,
+        })
+      ) {
+        uncheckedGoodRef.current = 0;
+        failedSavedCardRef.current = null;
+        setPendingCheck({
+          item: current,
+          requestedRating: rating,
+          durationMs,
+          check: buildShuffledSpotCheck(current.card.check),
+          pickedKey: null,
+          outcome: null,
+        });
+        return;
+      }
+      if (rating === 3) uncheckedGoodRef.current += 1;
+      commitRating(current, rating, durationMs);
+    },
+    [current, revealed, rateReady, queue, pendingCheck, commitRating]
+  );
+
+  const advanceAfterSpotCheck = useCallback(() => {
+    if (!pendingCheck || !pendingCheck.outcome) return;
+    if (passTimerRef.current !== null) {
+      window.clearTimeout(passTimerRef.current);
+      passTimerRef.current = null;
+    }
+    const checkState = pendingCheck;
+    setPendingCheck(null);
+    if (checkState.outcome === 'passed') {
+      commitRating(checkState.item, checkState.requestedRating, checkState.durationMs, {
+        spotCheck: 'passed',
+        requestedRating: checkState.requestedRating,
+        allowUndo: true,
+      });
+      return;
+    }
+    // Failed check was already persisted as Again (1) immediately upon wrong pick.
+    const nextItem = failedSavedCardRef.current ?? checkState.item;
+    failedSavedCardRef.current = null;
+    setQueue((prev) => (prev ? [...prev.slice(1), nextItem] : prev));
+    setCounts((c) => countsAfterRating(c, checkState.item, true));
+    setRevealed(false);
+    setReviewed((n) => n + 1);
+  }, [pendingCheck, commitRating]);
+
+  const pickSpotCheckOption = useCallback(
+    (opt: ShuffledSpotCheckOption) => {
+      if (!pendingCheck || pendingCheck.pickedKey !== null) return;
+      if (opt.isCorrect) {
+        const nextCheck: PendingSpotCheck = { ...pendingCheck, pickedKey: opt.key, outcome: 'passed' };
+        setPendingCheck(nextCheck);
+        passTimerRef.current = window.setTimeout(() => {
+          passTimerRef.current = null;
+          setPendingCheck(null);
+          commitRating(nextCheck.item, nextCheck.requestedRating, nextCheck.durationMs, {
+            spotCheck: 'passed',
+            requestedRating: nextCheck.requestedRating,
+            allowUndo: true,
+          });
+        }, 550);
+        return;
+      }
+      // Wrong answer: persist rating 1 (Again) immediately so refreshing/backing out cannot bypass it.
+      setPendingCheck({ ...pendingCheck, pickedKey: opt.key, outcome: 'failed' });
+      setSaveError('');
+      enqueue(() =>
+        api.submitFlashcardReview({
+          cardId: pendingCheck.item.card.cardId,
+          rating: 1,
+          durationMs: pendingCheck.durationMs,
+          spotCheck: 'failed',
+          requestedRating: pendingCheck.requestedRating,
+        })
+      )
+        .then((res) => {
+          failedSavedCardRef.current = res.card;
+          if (res.autoSuspended) {
+            setQueue((prev) => prev?.filter((q) => q.card.cardId !== pendingCheck.item.card.cardId) ?? prev);
+            setToast(t('flash.toastLeechSuspended'));
+          } else {
+            replaceCard(res.card);
+            if (res.becameLeech) setToast(t('flash.toastLeech'));
+          }
+        })
+        .catch(() => {
+          setSaveError(t('flash.reviewSaveError'));
+        });
+    },
+    [pendingCheck, commitRating, enqueue, replaceCard, t]
   );
 
   const canUndo = undoStack.length > 0 || serverCanUndo;
@@ -300,14 +459,29 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
       }
       if (e.metaKey || e.ctrlKey) return;
       const onButton = (e.target as HTMLElement | null)?.closest?.('button, a, [role="button"]');
+      if (pendingCheck) {
+        if (pendingCheck.pickedKey === null) {
+          const idx = ['a', 'b', 'c', 'd'].indexOf(key);
+          const numIdx = ['1', '2', '3', '4'].indexOf(key);
+          const pickIdx = idx >= 0 ? idx : numIdx;
+          if (pickIdx >= 0 && pendingCheck.check.options[pickIdx]) {
+            e.preventDefault();
+            pickSpotCheckOption(pendingCheck.check.options[pickIdx]);
+          }
+        } else if ((key === ' ' || key === 'enter') && !onButton) {
+          e.preventDefault();
+          advanceAfterSpotCheck();
+        }
+        return;
+      }
       if ((key === ' ' || key === 'enter') && !onButton) {
-        if (current && !revealed) {
+        if (current && !revealed && revealReady) {
           e.preventDefault();
           setRevealed(true);
         }
         return;
       }
-      if (/^[1-4]$/.test(key) && revealed) {
+      if (/^[1-4]$/.test(key) && revealed && rateReady) {
         e.preventDefault();
         rate(Number(key) as FsrsRating);
         return;
@@ -330,10 +504,10 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [current, revealed, rate, undo, removeCurrent]);
+  }, [current, revealed, revealReady, rateReady, pendingCheck, pickSpotCheckOption, advanceAfterSpotCheck, rate, undo, removeCurrent]);
 
   const handleStageClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (revealed || !current) return;
+    if (revealed || !revealReady || !current || pendingCheck) return;
     if ((e.target as HTMLElement).closest('button, a, input, textarea, [role="button"]')) return;
     if (window.getSelection()?.toString()) return;
     setRevealed(true);
@@ -392,7 +566,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
           <button
             type="button"
             onClick={() => void undo()}
-            disabled={!canUndo || undoing}
+            disabled={!canUndo || undoing || Boolean(pendingCheck)}
             aria-keyshortcuts="Z Meta+Z Control+Z"
             title={`${t('flash.undo')} (Z)`}
             className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-3 font-sans-display text-[14px] font-semibold text-ink-soft transition-tactile hover:bg-stone hover:text-ink disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
@@ -519,12 +693,81 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
               <Skeleton className="h-5 w-1/2 rounded-[6px]" />
             </div>
           </SkeletonRegion>
+        ) : pendingCheck ? (
+          <section
+            aria-labelledby="flash-quick-check-title"
+            className="max-h-full w-full max-w-[760px] overflow-y-auto overscroll-contain rounded-[20px] border border-line bg-white p-6 sm:p-8 md:p-9"
+          >
+            <h2 id="flash-quick-check-title" className="font-sans-display text-[15px] font-semibold text-ink">
+              {t('flash.quickCheckTitle')}
+            </h2>
+            <div className="mt-4">
+              <FormattedText text={pendingCheck.check.prompt} />
+            </div>
+            <div role="group" aria-label={t('flash.quickCheckOptionsAria')} className="mt-5 space-y-2.5">
+              {pendingCheck.check.options.map((opt) => {
+                const answered = pendingCheck.pickedKey !== null;
+                const isPicked = pendingCheck.pickedKey === opt.key;
+                const showCorrect = answered && opt.isCorrect;
+                const showWrong = answered && isPicked && !opt.isCorrect;
+                const rowClass = showCorrect
+                  ? 'border-mastered bg-mastered-bg text-mastered-text'
+                  : showWrong
+                    ? 'border-repair bg-repair-bg text-repair-text'
+                    : answered
+                      ? 'border-line bg-white text-ink-muted opacity-65'
+                      : 'border-line-strong bg-white text-ink hover:border-ink hover:bg-canvas/70';
+                const discClass = showCorrect
+                  ? 'bg-mastered text-white'
+                  : showWrong
+                    ? 'bg-repair text-white'
+                    : 'bg-shell text-ink';
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    disabled={answered}
+                    onClick={() => pickSpotCheckOption(opt)}
+                    className={`flex min-h-[52px] w-full cursor-pointer items-center gap-3.5 rounded-[12px] border px-4 py-3 text-left font-sans-text text-[16px] leading-[23px] transition-tactile disabled:cursor-default ${rowClass}`}
+                  >
+                    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-sans-display text-[13px] font-semibold ${discClass}`}>
+                      {showCorrect ? (
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />
+                      ) : showWrong ? (
+                        <X className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />
+                      ) : (
+                        opt.key
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <MathText text={opt.text} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {pendingCheck.outcome === 'passed' && (
+              <p role="status" className="mt-4 font-sans-display text-[14px] font-semibold text-mastered-text">
+                {t('flash.quickCheckPass')}
+              </p>
+            )}
+            {pendingCheck.outcome === 'failed' && (
+              <div role="status" className="mt-4 rounded-[12px] bg-repair-bg px-4 py-3 text-[14px] leading-[21px] text-repair-text">
+                <p className="font-sans-display font-semibold">{t('flash.quickCheckFail')}</p>
+                {pendingCheck.check.explanation && (
+                  <p className="mt-1 text-ink-soft">
+                    <MathText text={pendingCheck.check.explanation} />
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
         ) : current ? (
           <article
             key={currentKey}
             aria-label={t('flash.cardAria')}
             className={`relative max-h-full w-full max-w-[760px] overflow-y-auto overscroll-contain rounded-[20px] border border-line bg-white p-8 md:p-10 ${
-              revealed ? '' : 'cursor-pointer'
+              revealed || !revealReady ? '' : 'cursor-pointer'
             }`}
           >
             {flagColor !== 'none' && (
@@ -566,7 +809,22 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
       {current && !loadError && (
         <footer className="shrink-0 border-t border-line bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
           <div className="mx-auto w-full max-w-[760px]">
-            {revealed ? (
+            {pendingCheck ? (
+              pendingCheck.outcome ? (
+                <button
+                  type="button"
+                  onClick={advanceAfterSpotCheck}
+                  className="flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[12px] bg-ink font-sans-display text-[16px] font-semibold text-white transition-tactile hover:bg-ink-hover"
+                >
+                  {t('flash.quickCheckContinue')}
+                  <Kbd onInk>{t('flash.keySpace')}</Kbd>
+                </button>
+              ) : (
+                <div className="flex h-14 items-center justify-center text-[14px] text-ink-muted">
+                  {t('flash.quickCheckSubtitle')}
+                </div>
+              )
+            ) : revealed ? (
               <div className="grid grid-cols-4 gap-2 sm:gap-3" role="group" aria-label={t('flash.rateGroup')}>
                 {ratingButtons.map(({ rating, label, className }) => {
                   const preview = current.previews?.[rating]?.intervalLabel;
@@ -575,10 +833,11 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
                     <button
                       key={rating}
                       type="button"
+                      disabled={!rateReady}
                       onClick={() => rate(rating)}
                       aria-keyshortcuts={String(rating)}
                       aria-label={interval ? t('flash.rateAria', { label, interval }) : label}
-                      className={`flex h-14 cursor-pointer flex-col items-center justify-center rounded-[12px] font-sans-display transition-tactile ${className}`}
+                      className={`flex h-14 cursor-pointer flex-col items-center justify-center rounded-[12px] font-sans-display transition-tactile disabled:cursor-default disabled:opacity-55 ${className}`}
                     >
                       <span className={`text-[12px] leading-4 tabular-nums ${rating === 3 ? 'text-white/75' : 'text-ink-muted'}`}>
                         {interval || ' '}
@@ -594,9 +853,10 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
             ) : (
               <button
                 type="button"
+                disabled={!revealReady}
                 onClick={() => setRevealed(true)}
                 aria-keyshortcuts="Space Enter"
-                className="flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[12px] bg-ink font-sans-display text-[16px] font-semibold text-white transition-tactile hover:bg-ink-hover"
+                className="flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[12px] bg-ink font-sans-display text-[16px] font-semibold text-white transition-tactile hover:bg-ink-hover disabled:cursor-default disabled:opacity-55"
               >
                 {t('flash.showAnswer')}
                 <Kbd onInk>{t('flash.keySpace')}</Kbd>

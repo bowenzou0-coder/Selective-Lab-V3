@@ -125,6 +125,10 @@ export const FlashcardStatsPanel = memo(function FlashcardStatsPanel({ stats }: 
   const { t } = useI18n();
   // Server sends a whole-number percent (or null before any graded reviews).
   const retention = stats.retentionRate30d === null ? '–' : `${Math.round(stats.retentionRate30d)}%`;
+  const checkTotal = stats.spotCheckTotal30d ?? 0;
+  const checkPassed = stats.spotCheckPassed30d ?? 0;
+  const checkPct = checkTotal > 0 ? Math.round((checkPassed / checkTotal) * 100) : null;
+  const medianSec = stats.medianDurationSec ?? null;
   return (
     <section
       aria-labelledby="flash-stats-title"
@@ -154,6 +158,14 @@ export const FlashcardStatsPanel = memo(function FlashcardStatsPanel({ stats }: 
             suspended: stats.suspendedCards,
           })}
         </p>
+        {(checkPct !== null || medianSec !== null) && (
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-[18px] tabular-nums text-ink-soft">
+            {checkPct !== null && (
+              <span>{t('flash.integrityChecks', { pct: checkPct, passed: checkPassed, total: checkTotal })}</span>
+            )}
+            {medianSec !== null && <span>{t('flash.integrityPace', { sec: medianSec })}</span>}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -12,6 +12,15 @@ export const JOY_FLASHCARD_EMAIL = 'joyzou846@gmail.com';
 export type FlashcardType = 'basic' | 'cloze';
 export type FlashcardFlagColor = 'none' | 'red' | 'orange' | 'green' | 'blue';
 export type FlashcardSection = SectionCode | 'GENERAL';
+export type FlashcardSpotCheckOutcome = 'passed' | 'failed';
+
+/** Concrete 4-option verification check shown unpredictably on Good/Easy ratings. */
+export interface FlashcardSpotCheck {
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  explanation?: string;
+}
 
 export interface FlashcardDeckConfig {
   newPerDay: number;
@@ -24,7 +33,7 @@ export interface FlashcardDeckConfig {
 }
 
 export const DEFAULT_FLASHCARD_DECK_CONFIG: FlashcardDeckConfig = {
-  newPerDay: 20,
+  newPerDay: 12,
   reviewPerDay: 200,
   desiredRetention: 0.9,
   leechThreshold: 8,
@@ -65,6 +74,7 @@ export interface FlashcardCardRecord {
   back: string;
   extra: string;
   visual?: VisualSpec;
+  check?: FlashcardSpotCheck;
   tags: string[];
   sourceQuestionId?: string | null;
   suspended: boolean;
@@ -90,6 +100,8 @@ export interface FlashcardReviewLogRecord {
   prevState: FsrsMemoryState;
   durationMs: number;
   reviewedAtIso: string;
+  spotCheck?: FlashcardSpotCheckOutcome;
+  requestedRating?: FsrsRating;
 }
 
 export interface FlashcardWithState {
@@ -138,6 +150,9 @@ export interface FlashcardStatsResponse {
   leechCards: number;
   heatmap: FlashcardHeatmapDay[];
   forecast7d: FlashcardForecastDay[];
+  medianDurationSec?: number | null;
+  spotCheckTotal30d?: number;
+  spotCheckPassed30d?: number;
 }
 
 export interface FlashcardImportDeckInput {
@@ -156,6 +171,7 @@ export interface FlashcardImportCardInput {
   back?: string;
   extra?: string;
   visual?: VisualSpec;
+  check?: FlashcardSpotCheck;
   tags?: string[];
   sourceQuestionId?: string | null;
   suspended?: boolean;
@@ -289,6 +305,26 @@ export function normalizeFlashcardFlag(flag?: unknown): FlashcardFlagColor {
   return 'none';
 }
 
+export function normalizeFlashcardSpotCheck(raw: unknown): FlashcardSpotCheck | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const prompt = typeof obj.prompt === 'string' ? obj.prompt.trim() : '';
+  const options = Array.isArray(obj.options)
+    ? obj.options.map((o) => (typeof o === 'string' ? o.trim() : '')).filter(Boolean)
+    : [];
+  const correctIndex = Number(obj.correctIndex);
+  if (!prompt || options.length !== 4 || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) {
+    return undefined;
+  }
+  const explanation = typeof obj.explanation === 'string' && obj.explanation.trim() ? obj.explanation.trim() : undefined;
+  return {
+    prompt,
+    options: [options[0], options[1], options[2], options[3]],
+    correctIndex,
+    ...(explanation ? { explanation } : {}),
+  };
+}
+
 export function validateFlashcardManifest(raw: unknown): {
   valid: boolean;
   manifest: FlashcardImportManifest | null;
@@ -354,6 +390,14 @@ export function validateFlashcardManifest(raw: unknown): {
       ? Array.from(new Set(c.tags.map((t) => String(t).trim()).filter(Boolean)))
       : [];
 
+    let check: FlashcardSpotCheck | undefined;
+    if (c?.check !== undefined) {
+      check = normalizeFlashcardSpotCheck(c.check);
+      if (!check) {
+        errors.push(`cards[${i}] (${cardId || i}): "check" must have prompt, 4 non-empty options, and correctIndex 0..3.`);
+      }
+    }
+
     cards.push({
       cardId,
       deck,
@@ -362,6 +406,7 @@ export function validateFlashcardManifest(raw: unknown): {
       back,
       extra: typeof c?.extra === 'string' ? c.extra.trim() : '',
       visual: c?.visual && typeof c.visual === 'object' ? (c.visual as VisualSpec) : undefined,
+      check,
       tags,
       sourceQuestionId: typeof c?.sourceQuestionId === 'string' && c.sourceQuestionId.trim() ? c.sourceQuestionId.trim() : null,
       suspended: typeof c?.suspended === 'boolean' ? c.suspended : undefined,

@@ -46,6 +46,7 @@ import type {
   FlashcardImportResult,
   FlashcardQueueResponse,
   FlashcardSection,
+  FlashcardSpotCheckOutcome,
   FlashcardStatsResponse,
   FlashcardType,
   FlashcardWithState,
@@ -1194,6 +1195,7 @@ export const api = {
   getFlashcardDecks: () =>
     request<{
       decks: FlashcardDeckSummary[];
+      todayQueue?: { new: number; learning: number; due: number; total: number };
       todayReviewed: number;
       streakDays: number;
       retentionRate30d: number | null;
@@ -1237,7 +1239,13 @@ export const api = {
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return request<FlashcardQueueResponse>(`/api/flashcards/queue${suffix}`);
   },
-  submitFlashcardReview: (payload: { cardId: string; rating: FsrsRating; durationMs: number }) =>
+  submitFlashcardReview: (payload: {
+    cardId: string;
+    rating: FsrsRating;
+    durationMs: number;
+    spotCheck?: FlashcardSpotCheckOutcome;
+    requestedRating?: FsrsRating;
+  }) =>
     request<{
       card: FlashcardWithState;
       logId: string;

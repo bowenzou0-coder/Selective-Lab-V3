@@ -6,8 +6,10 @@ import {
   JOY_FLASHCARD_OWNER_ID,
   normalizeFlashcardFlag,
   normalizeFlashcardSection,
+  normalizeFlashcardSpotCheck,
   validateFlashcardManifest,
   type FlashcardFlagColor,
+  type FlashcardSpotCheckOutcome,
 } from '../../shared/flashcards.ts';
 import type { FsrsRating } from '../../shared/fsrs.ts';
 
@@ -27,12 +29,19 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
   app.get('/api/flashcards/decks', requireFlashcardsAccess, async (_req, res) => {
     try {
       await ctx.ensureSeeded();
-      const [decks, stats] = await Promise.all([
+      const [decks, stats, todayQueue] = await Promise.all([
         repo.listFlashcardDecks(OWNER),
         repo.getFlashcardStats(OWNER),
+        repo.getFlashcardStudyQueue(OWNER, { limit: 1 }),
       ]);
       res.json({
         decks,
+        todayQueue: {
+          new: todayQueue.counts.new,
+          learning: todayQueue.counts.learning,
+          due: todayQueue.counts.due,
+          total: todayQueue.counts.totalRemaining,
+        },
         todayReviewed: stats.todayReviewed,
         streakDays: stats.streakDays,
         retentionRate30d: stats.retentionRate30d,
@@ -142,10 +151,18 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
         res.status(400).json({ error: 'Valid cardId and rating (1-4) are required.' });
         return;
       }
+      const spotCheck: FlashcardSpotCheckOutcome | undefined =
+        body.spotCheck === 'passed' || body.spotCheck === 'failed' ? body.spotCheck : undefined;
+      const requestedRatingNum = Number(body.requestedRating);
+      const requestedRating: FsrsRating | undefined = [1, 2, 3, 4].includes(requestedRatingNum)
+        ? (requestedRatingNum as FsrsRating)
+        : undefined;
       const result = await repo.submitFlashcardReview(OWNER, {
         cardId,
         rating: rating as FsrsRating,
         durationMs: Number.isFinite(durationMs) ? durationMs : 0,
+        spotCheck,
+        requestedRating,
       });
       res.json(result);
     } catch (err) {
@@ -226,6 +243,7 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
         back,
         extra: typeof body.extra === 'string' ? body.extra : undefined,
         visual: body.visual && typeof body.visual === 'object' ? body.visual : undefined,
+        check: body.check !== undefined ? normalizeFlashcardSpotCheck(body.check) : undefined,
         tags,
         sourceQuestionId: typeof body.sourceQuestionId === 'string' ? body.sourceQuestionId : undefined,
         suspended: typeof body.suspended === 'boolean' ? body.suspended : undefined,
@@ -257,6 +275,7 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
         back: typeof body.back === 'string' ? body.back : undefined,
         extra: typeof body.extra === 'string' ? body.extra : undefined,
         visual: body.visual === null ? null : body.visual && typeof body.visual === 'object' ? body.visual : undefined,
+        check: body.check === null ? null : body.check !== undefined ? normalizeFlashcardSpotCheck(body.check) : undefined,
         tags,
         suspended: typeof body.suspended === 'boolean' ? body.suspended : undefined,
         buriedUntilIso,

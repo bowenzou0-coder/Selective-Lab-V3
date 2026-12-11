@@ -29,6 +29,7 @@ import type {
   FlashcardImportManifest,
   FlashcardImportResult,
   FlashcardQueueResponse,
+  FlashcardSpotCheckOutcome,
   FlashcardStatsResponse,
   FlashcardWithState,
 } from '../../shared/flashcards.ts';
@@ -2016,7 +2017,14 @@ export class PostgresRepository implements AppRepository {
 
   async submitFlashcardReview(
     ownerId: string,
-    input: { cardId: string; rating: FsrsRating; durationMs: number; nowIso?: string }
+    input: {
+      cardId: string;
+      rating: FsrsRating;
+      durationMs: number;
+      nowIso?: string;
+      spotCheck?: FlashcardSpotCheckOutcome;
+      requestedRating?: FsrsRating;
+    }
   ) {
     await this.ensureSchema();
     return pgSubmitFlashcardReview((work, begin) => this.transaction(work, begin), ownerId, input);

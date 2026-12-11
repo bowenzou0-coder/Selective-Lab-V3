@@ -25,6 +25,7 @@ Selective Lab renders plain text through `FormattedText`, **not** HTML or MathJa
 - **Emphasis:** Markdown `**bold**` and `*italic*` (at most one bold key term per bullet, matching `anki-cards`).
 - **Maths:** Unicode symbols (`×`, `÷`, `−`, `½`, `⅓`, `⅔`, `π`, `°`, `≠`, `≤`, `≥`, `≈`, `cm²`, `m³`) and caret exponents (`x^2`, `10^3`, `(n−2)^2`, `2^n` — auto-typeset as superscripts). **Never** MathJax `\( ... \)` or `$ ... $`.
 - **Cloze (optional):** `cardType: "cloze"` with `{{c1::answer}}` or `{{c1::answer::hint}}` in `front`.
+- **Quick-check MCQ (recommended for Joy):** attach an optional `check` object (`{ "prompt": "...", "options": ["...", "...", "...", "..."], "correctIndex": 0..3, "explanation": "..." }`) that tests concrete application with 3 plausible distractors (never repeating the card back verbatim). Selective Lab unpredictably triggers it on Good/Easy taps and downgrades failed checks to `Again`.
 - **Visuals (optional):** `visual` uses Selective Lab's `VisualSpec` (`{ "kind": "svg", "svgMarkup": "...", "altText": "...", "caption": "..." }`). Follow `docs/selective-lab-question-skill/SKILL.md` §5 for SVG hygiene, Selective Lab palette, and `AnthropicSansText` font (omit repeated `font-family`). Never leak the answer in `altText` or `caption`.
 
 ### B. Year 6 NSW Selective Scope & Pronumeral Key

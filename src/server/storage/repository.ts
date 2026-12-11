@@ -42,6 +42,7 @@ import type {
   FlashcardImportResult,
   FlashcardQueueResponse,
   FlashcardReviewLogRecord,
+  FlashcardSpotCheckOutcome,
   FlashcardStateRecord,
   FlashcardStatsResponse,
   FlashcardWithState,
@@ -609,7 +610,14 @@ export interface AppRepository {
   ): Promise<FlashcardQueueResponse>;
   submitFlashcardReview(
     ownerId: string,
-    input: { cardId: string; rating: FsrsRating; durationMs: number; nowIso?: string }
+    input: {
+      cardId: string;
+      rating: FsrsRating;
+      durationMs: number;
+      nowIso?: string;
+      spotCheck?: FlashcardSpotCheckOutcome;
+      requestedRating?: FsrsRating;
+    }
   ): Promise<{ card: FlashcardWithState; logId: string; becameLeech: boolean; autoSuspended: boolean }>;
   undoLastFlashcardReview(
     ownerId: string,

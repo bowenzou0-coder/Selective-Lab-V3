@@ -148,11 +148,19 @@ export function buildStudyQueue(input: {
 
   // Count how many new/review cards were already introduced/reviewed today in scope.
   const reviewedCardIdsToday = new Set<string>();
+  const cardById = new Map(cards.map((c) => [c.cardId, c]));
+  const newByDeckToday = new Map<string, number>();
   let newIntroducedToday = 0;
   let reviewsDoneToday = 0;
   for (const log of todayLogs) {
     reviewedCardIdsToday.add(log.cardId);
-    if (log.stateBefore === 'new') newIntroducedToday++;
+    if (log.stateBefore === 'new') {
+      newIntroducedToday++;
+      const loggedCard = cardById.get(log.cardId);
+      if (loggedCard) {
+        newByDeckToday.set(loggedCard.deckId, (newByDeckToday.get(loggedCard.deckId) ?? 0) + 1);
+      }
+    }
     if (log.stateBefore === 'review') reviewsDoneToday++;
   }
 
@@ -215,7 +223,45 @@ export function buildStudyQueue(input: {
   newCards.sort(byCreatedAsc);
 
   const cappedReviews = reviewDue.slice(0, remainingReviewBudget);
-  const cappedNew = newCards.slice(0, remainingNewBudget);
+
+  // When studying all decks ("Today's session"), round-robin new cards across decks respecting
+  // each deck's newPerDay cap so the student gets a balanced mix without choosing a deck.
+  let cappedNew: FlashcardWithState[];
+  if (!deckId && remainingNewBudget > 0 && newCards.length > 0) {
+    const byDeck = new Map<string, FlashcardWithState[]>();
+    for (const item of newCards) {
+      const list = byDeck.get(item.card.deckId);
+      if (list) list.push(item);
+      else byDeck.set(item.card.deckId, [item]);
+    }
+    const orderedDeckIds = Array.from(byDeck.keys()).sort((a, b) => {
+      const da = deckById.get(a);
+      const db = deckById.get(b);
+      return (da?.sortOrder ?? 0) - (db?.sortOrder ?? 0) || (da?.name ?? a).localeCompare(db?.name ?? b);
+    });
+    const takenByDeck = new Map<string, number>();
+    const mixed: FlashcardWithState[] = [];
+    let progressed = true;
+    while (mixed.length < remainingNewBudget && progressed) {
+      progressed = false;
+      for (const did of orderedDeckIds) {
+        if (mixed.length >= remainingNewBudget) break;
+        const deckCap = deckById.get(did)?.config.newPerDay ?? DEFAULT_FLASHCARD_DECK_CONFIG.newPerDay;
+        const alreadyToday = newByDeckToday.get(did) ?? 0;
+        const taken = takenByDeck.get(did) ?? 0;
+        if (alreadyToday + taken >= deckCap) continue;
+        const bucket = byDeck.get(did);
+        const next = bucket?.shift();
+        if (!next) continue;
+        mixed.push(next);
+        takenByDeck.set(did, taken + 1);
+        progressed = true;
+      }
+    }
+    cappedNew = mixed;
+  } else {
+    cappedNew = newCards.slice(0, remainingNewBudget);
+  }
 
   // Anki-style order: due learning cards first, then due reviews, then new cards, then learn-ahead cards.
   const ordered = [...learningDueNow, ...cappedReviews, ...cappedNew, ...learningAhead];
@@ -374,20 +420,41 @@ export function buildFlashcardStats(input: {
     day.dueCount = forecastMap.get(day.date) || 0;
   }
 
-  // Review counts per day + 30-day retention (non-new cards rated >= 2).
+  // Review counts per day + 30-day retention (non-new cards rated >= 2) + pace & quick-check accuracy.
   const countsByDay = new Map<string, number>();
   const thirtyDaysAgoMs = nowMs - 30 * MS_PER_DAY;
   let retentionTotal = 0;
   let retentionPassed = 0;
+  let spotCheckTotal30d = 0;
+  let spotCheckPassed30d = 0;
+  const recentDurationsMs: number[] = [];
 
   for (const log of logs) {
     const dayKey = localDayKey(log.reviewedAtIso);
     countsByDay.set(dayKey, (countsByDay.get(dayKey) || 0) + 1);
     const reviewedMs = Date.parse(log.reviewedAtIso);
-    if (Number.isFinite(reviewedMs) && reviewedMs >= thirtyDaysAgoMs && log.stateBefore === 'review') {
-      retentionTotal++;
-      if (log.rating >= 2) retentionPassed++;
+    if (Number.isFinite(reviewedMs) && reviewedMs >= thirtyDaysAgoMs) {
+      if (log.stateBefore === 'review') {
+        retentionTotal++;
+        if (log.rating >= 2) retentionPassed++;
+      }
+      if (log.durationMs > 0) recentDurationsMs.push(log.durationMs);
+      if (log.spotCheck === 'passed' || log.spotCheck === 'failed') {
+        spotCheckTotal30d++;
+        if (log.spotCheck === 'passed') spotCheckPassed30d++;
+      }
     }
+  }
+
+  let medianDurationSec: number | null = null;
+  if (recentDurationsMs.length > 0) {
+    recentDurationsMs.sort((a, b) => a - b);
+    const mid = Math.floor(recentDurationsMs.length / 2);
+    const medianMs =
+      recentDurationsMs.length % 2 === 1
+        ? recentDurationsMs[mid]
+        : (recentDurationsMs[mid - 1] + recentDurationsMs[mid]) / 2;
+    medianDurationSec = Math.round((medianMs / 1000) * 10) / 10;
   }
 
   // 84-day (12-week) heatmap ending today.
@@ -422,5 +489,8 @@ export function buildFlashcardStats(input: {
     leechCards,
     heatmap,
     forecast7d: forecastDays,
+    medianDurationSec,
+    spotCheckTotal30d,
+    spotCheckPassed30d,
   };
 }

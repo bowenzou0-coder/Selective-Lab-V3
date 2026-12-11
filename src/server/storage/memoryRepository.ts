@@ -38,6 +38,7 @@ import {
   type FlashcardImportResult,
   type FlashcardQueueResponse,
   type FlashcardReviewLogRecord,
+  type FlashcardSpotCheckOutcome,
   type FlashcardStateRecord,
   type FlashcardStatsResponse,
   type FlashcardType,
@@ -1981,6 +1982,7 @@ export class MemoryRepository implements AppRepository {
       back: input.back !== undefined ? input.back.trim() : existing?.back ?? '',
       extra: input.extra !== undefined ? input.extra.trim() : existing?.extra ?? '',
       visual: input.visual !== undefined ? structuredClone(input.visual) : existing?.visual,
+      check: input.check !== undefined ? structuredClone(input.check) : existing?.check,
       tags: input.tags !== undefined
         ? Array.from(new Set(input.tags.map((t) => t.trim()).filter(Boolean)))
         : existing?.tags ?? [],
@@ -2024,6 +2026,7 @@ export class MemoryRepository implements AppRepository {
       back: patch.back !== undefined ? patch.back.trim() : existing.back,
       extra: patch.extra !== undefined ? patch.extra.trim() : existing.extra,
       visual: patch.visual === null ? undefined : patch.visual !== undefined ? structuredClone(patch.visual) : existing.visual,
+      check: patch.check === null ? undefined : patch.check !== undefined ? structuredClone(patch.check) : existing.check,
       tags: patch.tags !== undefined ? Array.from(new Set(patch.tags.map((t) => t.trim()).filter(Boolean))) : existing.tags,
       suspended: patch.suspended ?? existing.suspended,
       buriedUntilIso: patch.buriedUntilIso !== undefined ? patch.buriedUntilIso : existing.buriedUntilIso,
@@ -2083,7 +2086,14 @@ export class MemoryRepository implements AppRepository {
 
   async submitFlashcardReview(
     ownerId: string,
-    input: { cardId: string; rating: FsrsRating; durationMs: number; nowIso?: string }
+    input: {
+      cardId: string;
+      rating: FsrsRating;
+      durationMs: number;
+      nowIso?: string;
+      spotCheck?: FlashcardSpotCheckOutcome;
+      requestedRating?: FsrsRating;
+    }
   ) {
     const nowIso = input.nowIso || new Date().toISOString();
     const nowMs = Date.parse(nowIso) || Date.now();
@@ -2144,6 +2154,8 @@ export class MemoryRepository implements AppRepository {
       },
       durationMs: Math.max(0, Math.min(300_000, Math.round(input.durationMs || 0))),
       reviewedAtIso: nowIso,
+      ...(input.spotCheck ? { spotCheck: input.spotCheck } : {}),
+      ...(input.requestedRating ? { requestedRating: input.requestedRating } : {}),
     });
 
     return structuredClone({
@@ -2277,6 +2289,7 @@ export class MemoryRepository implements AppRepository {
         back: c.back ?? '',
         extra: c.extra ?? '',
         visual: c.visual ? structuredClone(c.visual) : undefined,
+        check: c.check ? structuredClone(c.check) : undefined,
         tags: c.tags ?? [],
         sourceQuestionId: c.sourceQuestionId ?? existing?.sourceQuestionId ?? null,
         suspended: c.suspended ?? existing?.suspended ?? false,
@@ -2329,6 +2342,7 @@ export class MemoryRepository implements AppRepository {
         back: c.back,
         extra: c.extra || undefined,
         visual: c.visual ? structuredClone(c.visual) : undefined,
+        check: c.check ? structuredClone(c.check) : undefined,
         tags: [...c.tags],
         sourceQuestionId: c.sourceQuestionId ?? undefined,
         suspended: c.suspended || undefined,

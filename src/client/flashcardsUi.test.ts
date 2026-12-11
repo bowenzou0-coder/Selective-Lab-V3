@@ -6,17 +6,21 @@ import type { MarkingResult, StudentQuestionView } from '../shared/contracts.ts'
 import {
   buildDeckTree,
   buildSelectiveFlashcardDraft,
+  buildShuffledSpotCheck,
   cardStatus,
   countsAfterRating,
   countsRestored,
   deckTreeTotals,
+  estimateSessionMinutes,
   heatmapWeeks,
   localizeInterval,
   parseFlashcardsStudyPath,
   plainCardText,
   shouldRequeue,
+  shouldTriggerSpotCheck,
   wrapCloze,
 } from './components/flashcards/flashcardUtils.ts';
+import { buildFlashcardStats, buildStudyQueue } from '../server/storage/flashcardsLogic.ts';
 
 const ISO = '2026-12-10T00:00:00.000Z';
 
@@ -200,4 +204,131 @@ test('save-to-flashcards draft uses the first missed part, its correct option an
   assert.equal(draft.back, '**B. $4**\n\n2 pens at $2.');
   assert.deepEqual(draft.tags, ['math', 'MATH.RAT.B']);
   assert.equal(draft.sourceQuestionId, 'q1');
+});
+
+test('shouldTriggerSpotCheck enforces Easy, >=7d graduations, and unpredictable Good checks', () => {
+  const day = 86_400_000;
+  const withCheck = {
+    card: {
+      cardId: 'c1',
+      check: {
+        prompt: 'Triangle b=10, h=6?',
+        options: ['30', '60', '16', '20'] as [string, string, string, string],
+        correctIndex: 0,
+      },
+    },
+    previews: {
+      1: { intervalMs: 60_000, intervalLabel: '1m', dueAtIso: ISO },
+      2: { intervalMs: 600_000, intervalLabel: '10m', dueAtIso: ISO },
+      3: { intervalMs: day, intervalLabel: '1d', dueAtIso: ISO },
+      4: { intervalMs: 4 * day, intervalLabel: '4d', dueAtIso: ISO },
+    },
+  } as unknown as FlashcardWithState;
+
+  assert.equal(shouldTriggerSpotCheck({ item: withCheck, rating: 1, uncheckedGoodCount: 5, randomValue: 0 }), false);
+  assert.equal(shouldTriggerSpotCheck({ item: withCheck, rating: 2, uncheckedGoodCount: 5, randomValue: 0 }), false);
+  assert.equal(shouldTriggerSpotCheck({ item: withCheck, rating: 4, uncheckedGoodCount: 0, randomValue: 0.99 }), true);
+  assert.equal(shouldTriggerSpotCheck({ item: withCheck, rating: 3, uncheckedGoodCount: 0, randomValue: 0.25 }), true);
+  assert.equal(shouldTriggerSpotCheck({ item: withCheck, rating: 3, uncheckedGoodCount: 0, randomValue: 0.5 }), false);
+  assert.equal(shouldTriggerSpotCheck({ item: withCheck, rating: 3, uncheckedGoodCount: 3, randomValue: 0.99 }), true);
+  const graduating = {
+    ...withCheck,
+    previews: { ...withCheck.previews, 3: { intervalMs: 10 * day, intervalLabel: '10d', dueAtIso: ISO } },
+  } as unknown as FlashcardWithState;
+  assert.equal(shouldTriggerSpotCheck({ item: graduating, rating: 3, uncheckedGoodCount: 0, randomValue: 0.99 }), true);
+  const noCheck = { ...withCheck, card: { cardId: 'c2' } } as unknown as FlashcardWithState;
+  assert.equal(shouldTriggerSpotCheck({ item: noCheck, rating: 4, uncheckedGoodCount: 5, randomValue: 0 }), false);
+});
+
+test('buildShuffledSpotCheck preserves exactly one correct option and estimateSessionMinutes rounds cleanly', () => {
+  const shuffled = buildShuffledSpotCheck(
+    {
+      prompt: 'Test?',
+      options: ['Right', 'Wrong 1', 'Wrong 2', 'Wrong 3'],
+      correctIndex: 0,
+      explanation: 'Because.',
+    },
+    () => 0.1
+  );
+  assert.deepEqual(shuffled.options.map((o) => o.key), ['A', 'B', 'C', 'D']);
+  assert.equal(shuffled.options.filter((o) => o.isCorrect).length, 1);
+  assert.equal(shuffled.options.find((o) => o.isCorrect)?.text, 'Right');
+  assert.equal(estimateSessionMinutes(0), 0);
+  assert.equal(estimateSessionMinutes(12), 4);
+});
+
+test('buildStudyQueue interleaves new cards across decks respecting per-deck caps and tracks integrity stats', () => {
+  const nowIso = '2026-12-11T04:00:00.000Z';
+  const mkDeck = (deckId: string, name: string, newPerDay: number) => ({
+    deckId,
+    ownerId: 'u1',
+    name,
+    description: '',
+    section: 'MATH' as const,
+    config: { ...DEFAULT_FLASHCARD_DECK_CONFIG, newPerDay },
+    sortOrder: 0,
+    archived: false,
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+  });
+  const mkCard = (cardId: string, deckId: string) => ({
+    cardId,
+    deckId,
+    ownerId: 'u1',
+    cardType: 'basic' as const,
+    front: `${cardId} front`,
+    back: `${cardId} back`,
+    extra: '',
+    tags: [],
+    suspended: false,
+    buriedUntilIso: null,
+    flagColor: 'none' as const,
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+  });
+  const decks = [mkDeck('d1', 'Alpha', 2), mkDeck('d2', 'Beta', 2)];
+  const cards = [mkCard('a1', 'd1'), mkCard('a2', 'd1'), mkCard('a3', 'd1'), mkCard('b1', 'd2'), mkCard('b2', 'd2')];
+  const queue = buildStudyQueue({ decks, cards, statesByCardId: new Map(), todayLogs: [], nowIso });
+  assert.deepEqual(
+    queue.items.map((i) => i.card.cardId),
+    ['a1', 'b1', 'a2', 'b2']
+  );
+
+  const stats = buildFlashcardStats({
+    decks,
+    cards,
+    statesByCardId: new Map(),
+    logs: [
+      {
+        logId: 'l1',
+        cardId: 'a1',
+        ownerId: 'u1',
+        rating: 3,
+        stateBefore: 'review',
+        stateAfter: 'review',
+        prevState: {} as never,
+        durationMs: 4000,
+        reviewedAtIso: nowIso,
+        spotCheck: 'passed',
+        requestedRating: 3,
+      },
+      {
+        logId: 'l2',
+        cardId: 'b1',
+        ownerId: 'u1',
+        rating: 1,
+        stateBefore: 'review',
+        stateAfter: 'relearning',
+        prevState: {} as never,
+        durationMs: 8000,
+        reviewedAtIso: nowIso,
+        spotCheck: 'failed',
+        requestedRating: 4,
+      },
+    ],
+    nowIso,
+  });
+  assert.equal(stats.medianDurationSec, 6);
+  assert.equal(stats.spotCheckTotal30d, 2);
+  assert.equal(stats.spotCheckPassed30d, 1);
 });
