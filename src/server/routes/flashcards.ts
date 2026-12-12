@@ -4,7 +4,9 @@ import type { AppContext } from '../context.ts';
 import { runLearnerSrsMaintenance, triggerAutoSrsMaintenance } from '../srsMaintenance.ts';
 import { NotFoundError } from '../storage/repository.ts';
 import {
+  DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT,
   SHARED_FLASHCARD_OWNER_ID,
+  clampFlashcardsDailyNewLimit,
   normalizeFlashcardFlag,
   normalizeFlashcardSection,
   normalizeFlashcardSpotCheck,
@@ -50,13 +52,19 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
     try {
       await ctx.ensureSeeded();
       const { viewerId, isAdmin } = resolveViewer(req);
-      const [decks, stats, todayQueue] = await Promise.all([
+      const [decks, stats, todayQueue, prefs] = await Promise.all([
         repo.listFlashcardDecks(viewerId),
         repo.getFlashcardStats(viewerId),
         repo.getFlashcardStudyQueue(viewerId, { limit: 1 }),
+        repo.getLearnerPreferences(viewerId),
       ]);
+      const dailyNewLimit = clampFlashcardsDailyNewLimit(
+        prefs?.flashcardsDailyNewLimit,
+        DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT
+      );
       res.json({
         decks: decks.map((d) => annotateDeck(d, viewerId, isAdmin)),
+        dailyNewLimit,
         todayQueue: {
           new: todayQueue.counts.new,
           learning: todayQueue.counts.learning,
@@ -72,6 +80,35 @@ export function registerFlashcardRoutes(app: Express, ctx: AppContext): void {
     } catch (err) {
       console.error('GET /api/flashcards/decks error:', err);
       res.status(500).json({ error: 'Failed to load flashcard decks.' });
+    }
+  });
+
+  app.patch('/api/flashcards/preferences', requireFlashcardsAccess, async (req: AuthenticatedRequest, res) => {
+    try {
+      await ctx.ensureSeeded();
+      const { viewerId, isAdmin } = resolveViewer(req);
+      const body = req.body ?? {};
+      const dailyNewLimit = clampFlashcardsDailyNewLimit(body.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT);
+      const existing = (await repo.getLearnerPreferences(viewerId)) ?? {};
+      await repo.saveLearnerPreferences(viewerId, {
+        ...existing,
+        flashcardsDailyNewLimit: dailyNewLimit,
+        updatedBy: isAdmin ? 'admin' : 'student',
+      });
+      const todayQueue = await repo.getFlashcardStudyQueue(viewerId, { limit: 1 });
+      res.json({
+        dailyNewLimit,
+        todayQueue: {
+          new: todayQueue.counts.new,
+          learning: todayQueue.counts.learning,
+          due: todayQueue.counts.due,
+          total: todayQueue.counts.totalRemaining,
+          bySection: todayQueue.counts.bySection ?? {},
+        },
+      });
+    } catch (err) {
+      console.error('PATCH /api/flashcards/preferences error:', err);
+      res.status(500).json({ error: 'Failed to update flashcard daily limit.' });
     }
   });
 

@@ -1266,6 +1266,8 @@ export const MESSAGES_EN = {
   'flash.deckName': 'Name',
   'flash.deckNameHint': 'Use Parent::Child to nest a deck. Subdecks move with a renamed parent.',
   'flash.deckNewPerDay': 'New cards a day',
+  'flash.dailyNewLimitLabel': 'New cards per day',
+  'flash.dailyNewLimitSaved': 'Daily new limit set to {count}',
   'flash.deckReviewsPerDay': 'Reviews a day',
   'flash.deckRetention': 'Target recall %',
   'flash.save': 'Save',

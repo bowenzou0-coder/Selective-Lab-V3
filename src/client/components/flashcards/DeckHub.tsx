@@ -3,14 +3,17 @@ import { Check, Layers, Loader2, MoreHorizontal, Play, Plus, Search, Trash2 } fr
 import { api } from '../../api';
 import { useI18n } from '../../i18n';
 import { SECTION_TONE, isSectionCode } from '../../sectionTheme';
-import type {
-  FlashcardDeckSummary,
-  FlashcardSection,
-  FlashcardStatsResponse,
-  FlashcardWithState,
+import {
+  DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT,
+  MAX_FLASHCARDS_DAILY_NEW_LIMIT,
+  type FlashcardDeckSummary,
+  type FlashcardSection,
+  type FlashcardStatsResponse,
+  type FlashcardWithState,
 } from '../../../shared/flashcards';
 import { Collapsible, DisclosureChevron } from '../ui/Collapsible';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { NumericInput } from '../ui/NumericInput';
 import { PAGE_MAIN_CLASS, PageHeader } from '../ui/PageHeader';
 import { Popover } from '../ui/Popover';
 import { Skeleton, SkeletonRegion } from '../ui/Skeleton';
@@ -63,6 +66,8 @@ const TODAY_SECTION_ORDER: readonly FlashcardSection[] = ['MATH', 'THINK', 'READ
 export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { t, sectionShortLabel } = useI18n();
   const [decks, setDecks] = useState<FlashcardDeckSummary[] | null>(null);
+  const [dailyNewLimit, setDailyNewLimit] = useState<number>(DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT);
+  const [savingDailyLimit, setSavingDailyLimit] = useState(false);
   const [todayQueue, setTodayQueue] = useState<{
     new: number;
     learning: number;
@@ -87,6 +92,7 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
     try {
       const [deckRes, statsRes] = await Promise.all([api.getFlashcardDecks(), api.getFlashcardStats()]);
       setDecks(deckRes.decks);
+      if (typeof deckRes.dailyNewLimit === 'number') setDailyNewLimit(deckRes.dailyNewLimit);
       setTodayQueue(deckRes.todayQueue ?? null);
       setStats(statsRes);
       setLoadError('');
@@ -123,6 +129,25 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
   const openEditor = (draft: FlashcardDraft | null) => {
     setEditorDraft(draft);
     setEditorOpen(true);
+  };
+
+  const handleDailyNewLimitChange = async (next: number) => {
+    if (next === dailyNewLimit || savingDailyLimit) return;
+    const prev = dailyNewLimit;
+    setDailyNewLimit(next);
+    setSavingDailyLimit(true);
+    setActionError('');
+    try {
+      const res = await api.updateFlashcardPreferences({ dailyNewLimit: next });
+      setDailyNewLimit(res.dailyNewLimit);
+      setTodayQueue(res.todayQueue);
+      setToast(t('flash.dailyNewLimitSaved', { count: res.dailyNewLimit }));
+    } catch (err) {
+      setDailyNewLimit(prev);
+      setActionError(err instanceof Error && err.message ? err.message : t('flash.loadError'));
+    } finally {
+      setSavingDailyLimit(false);
+    }
   };
 
   const handleSaved = (_item: FlashcardWithState, mode: 'created' | 'updated') => {
@@ -354,6 +379,29 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
               </div>
             </div>
           )}
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+            <label
+              htmlFor="flash-daily-new-limit"
+              className="font-sans-display text-[14px] font-medium text-ink-soft"
+            >
+              {t('flash.dailyNewLimitLabel')}
+            </label>
+            <NumericInput
+              id="flash-daily-new-limit"
+              value={dailyNewLimit}
+              min={0}
+              max={MAX_FLASHCARDS_DAILY_NEW_LIMIT}
+              step={5}
+              integer
+              stepper
+              compact
+              disabled={savingDailyLimit}
+              label={t('flash.dailyNewLimitLabel')}
+              className="w-[152px]"
+              onCommit={(next) => void handleDailyNewLimitChange(next)}
+            />
+          </div>
         </section>
       )}
 

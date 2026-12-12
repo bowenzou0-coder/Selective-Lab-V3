@@ -301,7 +301,15 @@ test('buildStudyQueue interleaves new cards across sections respecting 5/day cap
     mkCard('w1', 'd_w'),
     mkCard('t2', 'd_t'),
   ];
-  const queue = buildStudyQueue({ decks, cards, statesByCardId: new Map(), todayLogs: [], nowIso });
+  // Default 15/day cap returns all 6 available new cards interleaved across sections.
+  const defaultQueue = buildStudyQueue({ decks, cards, statesByCardId: new Map(), todayLogs: [], nowIso });
+  assert.deepEqual(
+    defaultQueue.items.map((i) => i.card.cardId),
+    ['m1a', 't1', 'r1', 'w1', 'm2a', 't2']
+  );
+
+  // User-configured dailyNewLimit (e.g. 5/day) caps Today's session cleanly.
+  const queue = buildStudyQueue({ decks, cards, statesByCardId: new Map(), todayLogs: [], nowIso, dailyNewLimit: 5 });
   assert.deepEqual(
     queue.items.map((i) => i.card.cardId),
     ['m1a', 't1', 'r1', 'w1', 'm2a']
@@ -321,7 +329,7 @@ test('buildStudyQueue interleaves new cards across sections respecting 5/day cap
     durationMs: 3000,
     reviewedAtIso: nowIso,
   }));
-  const globalAfter5 = buildStudyQueue({ decks, cards, statesByCardId: new Map(), todayLogs: fiveNewLogs, nowIso });
+  const globalAfter5 = buildStudyQueue({ decks, cards, statesByCardId: new Map(), todayLogs: fiveNewLogs, nowIso, dailyNewLimit: 5 });
   assert.equal(globalAfter5.counts.new, 0);
   const thinkingExtra = buildStudyQueue({
     decks,

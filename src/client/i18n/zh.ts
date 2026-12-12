@@ -1270,6 +1270,8 @@ export const MESSAGES_ZH: Record<MessageKey, string> = {
   'flash.deckName': '名称',
   'flash.deckNameHint': '用 父级::子级 创建子卡组。重命名父卡组时子卡组会一起移动。',
   'flash.deckNewPerDay': '每日新卡',
+  'flash.dailyNewLimitLabel': '每日新卡上限',
+  'flash.dailyNewLimitSaved': '每日新卡已调整为 {count} 张',
   'flash.deckReviewsPerDay': '每日复习上限',
   'flash.deckRetention': '目标记忆率 %',
   'flash.save': '保存',

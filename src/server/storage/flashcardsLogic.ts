@@ -1,7 +1,9 @@
 import { createInitialFsrsState, previewFsrsRatings, type FsrsMemoryState } from '../../shared/fsrs.ts';
 import {
   DEFAULT_FLASHCARD_DECK_CONFIG,
+  DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT,
   SHARED_FLASHCARD_OWNER_ID,
+  clampFlashcardsDailyNewLimit,
   type FlashcardCardRecord,
   type FlashcardDeckRecord,
   type FlashcardDeckSummary,
@@ -196,6 +198,7 @@ export function buildStudyQueue(input: {
   limit?: number;
   nowIso: string;
   fsrsWeights?: readonly number[];
+  dailyNewLimit?: number;
 }): FlashcardQueueResponse {
   const { decks, cards, statesByCardId, todayLogs, deckId, nowIso, fsrsWeights } = input;
   const limit = Math.min(100, Math.max(1, input.limit ?? 40));
@@ -228,7 +231,10 @@ export function buildStudyQueue(input: {
   }
 
   const deckConfig = targetDeckSummary?.config ?? DEFAULT_FLASHCARD_DECK_CONFIG;
-  const remainingNewBudget = Math.max(0, deckConfig.newPerDay - newIntroducedToday);
+  const effectiveDailyNew = targetDeckSummary
+    ? deckConfig.newPerDay
+    : clampFlashcardsDailyNewLimit(input.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT);
+  const remainingNewBudget = Math.max(0, effectiveDailyNew - newIntroducedToday);
   const remainingReviewBudget = Math.max(0, deckConfig.reviewPerDay - reviewsDoneToday);
 
   const learningDueNow: FlashcardWithState[] = [];
@@ -328,7 +334,8 @@ export function buildStudyQueue(input: {
         for (let offset = 0; offset < deckIds.length; offset++) {
           const idx = (startIdx + offset) % deckIds.length;
           const did = deckIds[idx];
-          const deckCap = deckById.get(did)?.config.newPerDay ?? DEFAULT_FLASHCARD_DECK_CONFIG.newPerDay;
+          const rawDeckCap = deckById.get(did)?.config.newPerDay ?? DEFAULT_FLASHCARD_DECK_CONFIG.newPerDay;
+          const deckCap = Math.max(rawDeckCap, effectiveDailyNew);
           const alreadyToday = newByDeckToday.get(did) ?? 0;
           const taken = takenByDeck.get(did) ?? 0;
           if (alreadyToday + taken >= deckCap) continue;

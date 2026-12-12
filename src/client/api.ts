@@ -1207,6 +1207,7 @@ export const api = {
   getFlashcardDecks: () =>
     request<{
       decks: FlashcardDeckSummary[];
+      dailyNewLimit?: number;
       todayQueue?: {
         new: number;
         learning: number;
@@ -1219,6 +1220,20 @@ export const api = {
       retentionRate30d: number | null;
       serverTimeIso: string;
     }>('/api/flashcards/decks'),
+  updateFlashcardPreferences: (payload: { dailyNewLimit: number }) =>
+    request<{
+      dailyNewLimit: number;
+      todayQueue: {
+        new: number;
+        learning: number;
+        due: number;
+        total: number;
+        bySection?: Partial<Record<FlashcardSection, number>>;
+      };
+    }>('/api/flashcards/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   saveFlashcardDeck: (payload: {
     deckId?: string;
     name: string;

@@ -34,8 +34,20 @@ export interface FlashcardDeckConfig {
   relearningStepsMin: number[];
 }
 
+export const DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT = 15;
+export const MAX_FLASHCARDS_DAILY_NEW_LIMIT = 100;
+
+export function clampFlashcardsDailyNewLimit(
+  value: unknown,
+  fallback = DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT
+): number {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(MAX_FLASHCARDS_DAILY_NEW_LIMIT, Math.round(n)));
+}
+
 export const DEFAULT_FLASHCARD_DECK_CONFIG: FlashcardDeckConfig = {
-  newPerDay: 5,
+  newPerDay: DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT,
   reviewPerDay: 200,
   desiredRetention: 0.9,
   leechThreshold: 8,

@@ -112,22 +112,35 @@ function hasCardContentPatch(patch: PatchFlashcardInput): boolean {
   );
 }
 
-async function loadUserFsrsWeights(
+async function loadUserFlashcardsStudyPrefs(
   client: Pool | PoolClient,
   ownerId: string
-): Promise<readonly number[] | undefined> {
-  if (!ownerId || ownerId === SHARED_FLASHCARD_OWNER_ID) return undefined;
-  const res = await client.query<{ weights: unknown }>(
-    `SELECT data->'srsHealth'->'flashcards'->'weights' AS weights
+): Promise<{ fsrsWeights?: readonly number[]; dailyNewLimit?: number }> {
+  if (!ownerId || ownerId === SHARED_FLASHCARD_OWNER_ID) return {};
+  const res = await client.query<{ weights: unknown; daily_new_limit: unknown }>(
+    `SELECT data->'srsHealth'->'flashcards'->'weights' AS weights,
+            data->'flashcardsDailyNewLimit' AS daily_new_limit
      FROM learner_preferences
      WHERE student_id = $1`,
     [ownerId]
   );
-  const w = res.rows[0]?.weights;
-  if (Array.isArray(w) && w.length >= 19 && w.every((n) => typeof n === 'number' && Number.isFinite(n))) {
-    return w as number[];
-  }
-  return undefined;
+  const row = res.rows[0];
+  if (!row) return {};
+  const w = row.weights;
+  const fsrsWeights =
+    Array.isArray(w) && w.length >= 19 && w.every((n) => typeof n === 'number' && Number.isFinite(n))
+      ? (w as number[])
+      : undefined;
+  const rawLimit = typeof row.daily_new_limit === 'number' ? row.daily_new_limit : Number(row.daily_new_limit);
+  const dailyNewLimit = Number.isFinite(rawLimit) ? rawLimit : undefined;
+  return { fsrsWeights, dailyNewLimit };
+}
+
+async function loadUserFsrsWeights(
+  client: Pool | PoolClient,
+  ownerId: string
+): Promise<readonly number[] | undefined> {
+  return (await loadUserFlashcardsStudyPrefs(client, ownerId)).fsrsWeights;
 }
 
 async function loadOwnerFlashcardSnapshot(client: Pool | PoolClient, viewerId: string) {
@@ -607,13 +620,13 @@ export async function pgGetFlashcardStudyQueue(
   // Look back 36h to safely capture all reviews from today's local Sydney day.
   const lookbackIso = new Date(nowMs - 36 * 3600_000).toISOString();
 
-  const [{ decks, cards, statesByCardId }, logsRes, fsrsWeights] = await Promise.all([
+  const [{ decks, cards, statesByCardId }, logsRes, studyPrefs] = await Promise.all([
     loadOwnerFlashcardSnapshot(pool, ownerId),
     pool.query<{ data: FlashcardReviewLogRecord }>(
       'SELECT data FROM flashcard_review_logs WHERE owner_id = $1 AND reviewed_at >= $2 ORDER BY reviewed_at DESC',
       [ownerId, lookbackIso]
     ),
-    loadUserFsrsWeights(pool, ownerId),
+    loadUserFlashcardsStudyPrefs(pool, ownerId),
   ]);
   const todayLogs = logsRes.rows.map((r) => r.data).filter((l) => localDayKey(l.reviewedAtIso) === todayKey);
 
@@ -625,7 +638,8 @@ export async function pgGetFlashcardStudyQueue(
     deckId: options?.deckId,
     limit: options?.limit,
     nowIso,
-    fsrsWeights,
+    fsrsWeights: studyPrefs.fsrsWeights,
+    dailyNewLimit: studyPrefs.dailyNewLimit,
   });
 }
 

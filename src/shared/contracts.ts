@@ -260,6 +260,8 @@ export interface LearnerPreferences {
   /** Admin bypass timestamp: unlocks the next benchmark when >= latest completed benchmark timestamp. */
   benchmarkUnlockOverrideAtIso?: string | null;
   onboardingCompletedAtIso?: string | null;
+  /** User-adjustable daily new flashcard cap for Today's session (default 15, range 0–100). */
+  flashcardsDailyNewLimit?: number;
   /** Automated FSRS-5 optimizer & Question-Bank SRS health state (updated automatically). */
   srsHealth?: LearnerSrsHealthSnapshot | null;
   updatedBy?: 'student' | 'admin';

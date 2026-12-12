@@ -79,7 +79,7 @@ Write manifests under `batches/flashcards/<name>.json` (kept out of git via `bat
       "name": "Maths::Formulas & Units",
       "description": "...",
       "section": "MATH",
-      "config": { "newPerDay": 5, "reviewPerDay": 200, "desiredRetention": 0.9 }
+      "config": { "newPerDay": 15, "reviewPerDay": 200, "desiredRetention": 0.9 }
     }
   ],
   "cards": [
@@ -98,7 +98,7 @@ Write manifests under `batches/flashcards/<name>.json` (kept out of git via `bat
 
 - `section`: `MATH | READ | THINK | WRIT | GENERAL`.
 - `cardId`: deterministic stable slug (`<batch>_<sec>_<topic>_v1`) so re-pushing updates cards in place without losing FSRS history.
-- Today's one-tap session hard-caps new cards at **5/day** (never accumulates across missed days) while due reviews stack normally; individual deck configs stay conservative (`newPerDay: 5`).
+- Today's one-tap session defaults to **15 new cards/day** (user-adjustable `0–100` on the Flashcards hub, persisted in `LearnerPreferences.flashcardsDailyNewLimit`) while due reviews stack normally; individual deck configs default to `newPerDay: 15`.
 - Curated decks live under the shared pool (`__shared__`); every user has isolated per-user FSRS review states and logs.
 
 **Sync commands (run from repo root):**

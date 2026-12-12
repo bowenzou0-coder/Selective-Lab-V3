@@ -2183,6 +2183,7 @@ export class MemoryRepository implements AppRepository {
       (l) => l.ownerId === ownerId && localDayKey(l.reviewedAtIso) === todayKey
     );
     const fsrsWeights = this.getUserFsrsWeights(ownerId);
+    const dailyNewLimit = this.learnerPreferencesByStudent.get(ownerId)?.flashcardsDailyNewLimit;
     return structuredClone(
       buildStudyQueue({
         decks,
@@ -2193,6 +2194,7 @@ export class MemoryRepository implements AppRepository {
         limit: options?.limit,
         nowIso,
         fsrsWeights,
+        dailyNewLimit,
       })
     );
   }
