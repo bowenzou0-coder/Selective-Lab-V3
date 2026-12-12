@@ -82,7 +82,7 @@ function modalOpen(): boolean {
 function Kbd({ children, onInk = false }: { children: string; onInk?: boolean }) {
   return (
     <kbd
-      className={`hidden rounded-[5px] border px-1.5 py-px font-sans-text text-[11.5px] font-medium leading-4 md:inline-block ${
+      className={`hidden rounded-[5px] border px-1.5 py-px font-sans-text text-[13px] font-medium leading-4 md:inline-block ${
         onInk ? 'border-white/30 text-white/80' : 'border-line-strong text-ink-muted'
       }`}
     >
@@ -850,7 +850,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
                       aria-label={interval ? t('flash.rateAria', { label, interval }) : label}
                       className={`flex h-14 cursor-pointer flex-col items-center justify-center rounded-[12px] font-sans-display transition-tactile disabled:cursor-default disabled:opacity-55 ${className}`}
                     >
-                      <span className={`text-[12px] leading-4 tabular-nums ${rating === 3 ? 'text-white/75' : 'text-ink-muted'}`}>
+                      <span className={`text-sm font-medium leading-5 tabular-nums ${rating === 3 ? 'text-white' : 'text-ink-soft'}`}>
                         {interval || ' '}
                       </span>
                       <span className="flex items-center gap-1.5 text-[15px] font-semibold leading-5">

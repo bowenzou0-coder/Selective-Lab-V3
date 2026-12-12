@@ -19,7 +19,7 @@ export function PageHeader({ title, subtitle, children }: PageHeaderProps) {
         <h1 className="font-serif-display font-normal text-[28px] leading-[34px] sm:text-[34px] sm:leading-[40px] tracking-[-0.01em] text-ink">
           {title}
         </h1>
-        {subtitle && <div className="text-[14px] leading-5 text-ink-soft">{subtitle}</div>}
+        {subtitle && <div className="max-w-[72ch] text-[15px] leading-[23px] text-ink-soft text-pretty">{subtitle}</div>}
       </div>
       {children}
     </header>

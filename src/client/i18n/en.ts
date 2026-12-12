@@ -864,10 +864,10 @@ export const MESSAGES_EN = {
 
   // Dedicated Benchmark Hub & Official Report Card
   'bm.loading': 'Loading official benchmarks...',
-  'bm.title': 'NSW Selective benchmarks and saved reports',
-  'bm.subtitle': 'Reserved holdout papers strictly separated from daily practice and mocks. Timed section by section with untimed breaks in between, so every saved report gives an honest school cutoff estimate.',
-  'bm.sitExamTitle': 'Start an official benchmark exam',
-  'bm.sitExamSub': '4 timed sections (45m Reading, 40m Maths, 40m Thinking, 30m Writing) with untimed breaks between sections',
+  'bm.title': 'NSW Selective benchmarks',
+  'bm.subtitle': 'These papers are reserved for benchmarks. Your saved reports include estimated school cutoffs.',
+  'bm.sitExamTitle': 'Available papers',
+  'bm.sitExamSub': 'Reading 45 min, Maths 40 min, Thinking 40 min, Writing 30 min. Breaks are untimed.',
   'bm.noHoldoutBatches': 'No active benchmark holdout papers are assigned yet. Move a full exam batch into benchmark_holdout in Admin Studio to enable official benchmarks.',
   'bm.paperBadge': 'Holdout paper {num}',
   'bm.paperExam1': 'Benchmark Exam 1 (1.2×)',

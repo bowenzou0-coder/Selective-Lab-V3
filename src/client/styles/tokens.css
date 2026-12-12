@@ -142,8 +142,8 @@
 
   /* Ink hierarchy (muted >= 4.5:1 on white, canvas, shell and hover stone) */
   --text-primary: #1F1E1D;
-  --text-secondary: #5E5C57;
-  --text-muted: #696761;
+  --text-secondary: #403E39;
+  --text-muted: #54514B;
 
   --border-hairline: #E8E6E1;
   --border-strong: #D9D6CF;

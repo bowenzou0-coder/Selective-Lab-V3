@@ -488,7 +488,7 @@ export function BenchmarksView({ onOpenSession, isAdmin = false }: BenchmarksVie
           <h2 className="font-sans-display font-semibold text-[18px] tracking-[-0.015em] text-ink">
             {t('bm.sitExamTitle')}
           </h2>
-          <span className="text-xs text-ink-muted">{t('bm.sitExamSub')}</span>
+          <span className="text-sm text-ink-soft">{t('bm.sitExamSub')}</span>
         </div>
 
         {batches.length === 0 ? (

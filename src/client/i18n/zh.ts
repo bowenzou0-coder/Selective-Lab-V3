@@ -868,10 +868,10 @@ export const MESSAGES_ZH: Record<MessageKey, string> = {
 
   // 独立官方测评中心与成绩报告单
   'bm.loading': '正在加载官方测评中心…',
-  'bm.title': 'NSW 精英中学官方测评与存档报告',
-  'bm.subtitle': '专属保留基准卷与日常刷题完全隔离。按真实四科独立计时，科目之间提供不限时休息，交卷后自动生成不可篡改的官方成绩报告单。',
-  'bm.sitExamTitle': '开始官方基准测评',
-  'bm.sitExamSub': '四科独立计时（阅读 45m、数学 40m、思维 40m、写作 30m），科目间可不限时休息',
+  'bm.title': 'NSW 精英中学基准测评',
+  'bm.subtitle': '测评专用试卷不会出现在日常练习或模拟考试中。已保存的报告包含各校预估录取分数线。',
+  'bm.sitExamTitle': '可用试卷',
+  'bm.sitExamSub': '阅读 45 分钟，数学 40 分钟，思维 40 分钟，写作 30 分钟。科目间休息不限时。',
   'bm.noHoldoutBatches': '暂未配置启用中的保留基准卷，请在管理后台将完整试卷批次分配为 benchmark_holdout。',
   'bm.paperBadge': '保留卷 {num}',
   'bm.paperExam1': '基准模考 1（1.2×）',

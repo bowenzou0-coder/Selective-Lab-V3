@@ -24,7 +24,6 @@ import {
   ReviewFilterTabs,
   ReviewItemPills,
   ReviewPrevNext,
-  ReviewProgressStrip,
   SaveToFlashcardsButton,
   type ItemStatus,
   type ReviewFilter,
@@ -609,11 +608,11 @@ export function PostSubmissionReview({
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-[13px] tabular-nums">
-                    <span className="px-3.5 py-1.5 rounded-full bg-ink text-white font-sans-display font-semibold">
-                      {readOnlyBenchmarkEval.scaledScore120.toFixed(1)} / 120
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
+                    <span className="whitespace-nowrap font-sans-display text-[26px] font-semibold text-ink">
+                      {readOnlyBenchmarkEval.scaledScore120.toFixed(1)} <span className="text-base font-medium text-ink-soft">/ 120</span>
                     </span>
-                    <span className="px-3 py-1.5 rounded-full bg-canvas border border-line text-ink-soft">
+                    <span className="text-[15px] text-ink-soft">
                       {t('bench.stateRankShort', {
                         rank: readOnlyBenchmarkEval.estimatedStateRank.toLocaleString(),
                         pct: readOnlyBenchmarkEval.estimatedPercentile,
@@ -622,15 +621,16 @@ export function PostSubmissionReview({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-[13px] tabular-nums">
+                <div className="grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm tabular-nums sm:grid-cols-4">
                   {(['READ', 'MATH', 'THINK', 'WRIT'] as const).map((sec) => {
                     const ev = readOnlyBenchmarkEval.sections[sec];
                     return (
                       <span
                         key={sec}
-                        className="px-3 py-1.5 rounded-full bg-canvas border border-line text-ink"
+                        className="text-ink-soft"
                       >
-                        {sectionShortLabel(sec)} {ev.score}/{ev.maxScore} ({bandShortLabel(ev.band)})
+                        <span className="block font-sans-display text-base font-semibold text-ink">{sectionShortLabel(sec)} {ev.score}/{ev.maxScore}</span>
+                        {bandShortLabel(ev.band)}
                       </span>
                     );
                   })}
@@ -887,7 +887,10 @@ export function PostSubmissionReview({
 
         {/* Thin 6px progress overview (mirrors Exam Browser's ExamProgressStrip) */}
         {showNavigatorToggle && (
-          <ReviewProgressStrip
+          <ReviewItemPills
+            strip
+            questionNumberById={questionNumberById}
+            onSelect={handleSelectQuestion}
             items={filteredQuestions}
             itemStatusMap={itemStatusMap}
             activeQuestionId={activeQuestion?.questionId}

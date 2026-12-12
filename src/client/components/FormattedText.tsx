@@ -63,7 +63,7 @@ const VARIANT_CONTAINER_CLASS: Record<FormattedTextVariant, string> = {
   prompt: 'space-y-3 font-sans-text text-[17px] leading-[28px] md:text-[18px] md:leading-[30px] font-normal text-ink',
   // Stimulus (rules, scenario): softer ink and tighter size so it never competes with the stem.
   boxedRules: 'space-y-2 font-sans-text text-[16px] leading-[26px] text-ink-soft',
-  explanation: 'space-y-2 text-[14px] leading-[22px] text-ink-soft',
+  explanation: 'space-y-2 text-[16px] leading-[26px] text-ink-soft',
   prose: 'reading-prose space-y-3 text-ink',
 };
 
@@ -93,7 +93,7 @@ export const FormattedText = memo(function FormattedText({
           return (
             <div
               key={bIdx}
-              className="text-[11px] font-sans-display font-semibold uppercase tracking-[0.06em] text-ink-soft"
+              className="text-[15px] font-sans-display font-semibold text-ink"
             >
               {block.text}
             </div>

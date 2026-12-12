@@ -33,6 +33,10 @@ test('PIN student tours all four tabs, completes calibration and reads worked ex
   }
   await dock.getByRole('button', { name: 'Start calibration test', exact: true }).click();
   await expect(page).toHaveURL(/\/session\//);
+  const strip = page.getByTestId('exam-progress-strip');
+  await strip.getByRole('button', { name: /Go to question 2/ }).click();
+  await expect(strip.locator('[aria-current]')).toHaveAccessibleName(/Go to question 2/);
+  await strip.getByRole('button', { name: /Go to question 1/ }).press('Enter');
   // Diagnostic selection orders the starter questions. Follow the rendered order.
   for (let i = 1; i <= 2; i++) {
     await expect(page.getByText(`Question ${i} of 2`, { exact: true }).first()).toBeVisible();
@@ -52,10 +56,13 @@ test('PIN student tours all four tabs, completes calibration and reads worked ex
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   await expect(page.getByText(/^3\s*\/\s*3$/)).toBeVisible();
   for (const n of [1, 2]) {
-    if (n > 1) {
-      await page.getByRole('button', { name: 'Navigator', exact: true }).click();
+    if (n === 1) {
+      await page.getByRole('button', { name: '1, Correct', exact: true }).click();
+    } else {
+      const mark = page.getByTestId('review-progress-strip').getByRole('button', { name: 'Go to question 2, Correct' });
+      await mark.click();
+      await expect(mark).toHaveAttribute('aria-current', 'step');
     }
-    await page.getByRole('button', { name: `${n}, Correct`, exact: true }).click();
     await expect(page.getByText(/^Worked Explanation/).first()).toBeVisible();
     await expect(page.getByText(/directly elaborates on the speed|Therefore the answer is B/).first()).toBeVisible();
   }

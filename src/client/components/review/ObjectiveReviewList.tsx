@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, Layers, Minus, X, XCircle }
 import { useI18n } from '../../i18n';
 import type { MarkingResult, StudentQuestionView } from '../../../shared/contracts';
 import { buildSelectiveFlashcardDraft, type FlashcardDraft } from '../flashcards/flashcardUtils';
+import { ProgressStrip, QuestionMarkButton } from '../session/ExamProgressStrip';
 import { Toast } from '../ui/Toast';
 
 const CardEditorSheet = lazy(() =>
@@ -25,12 +26,14 @@ export function matchesReviewFilter(status: ItemStatus | undefined, filter: Revi
  */
 export const ReviewItemPills = memo(function ReviewItemPills({
   items,
+  strip = false,
   questionNumberById,
   itemStatusMap,
   activeQuestionId,
   onSelect,
 }: {
   items: StudentQuestionView[];
+  strip?: boolean;
   questionNumberById: Map<string, number>;
   itemStatusMap: Map<string, ItemStatus>;
   activeQuestionId: string | undefined;
@@ -38,80 +41,59 @@ export const ReviewItemPills = memo(function ReviewItemPills({
 }) {
   const { t, isZh } = useI18n();
 
-  return (
-    <div className="flex flex-wrap items-center max-w-[1320px] -mx-1">
-      {items.map((q) => {
-        const globalNum = questionNumberById.get(q.questionId) ?? 1;
-        const st = itemStatusMap.get(q.questionId);
-        const isSelected = activeQuestionId === q.questionId;
-        const outcome = st?.hasUnanswered ? 'unanswered' : st?.hasIncorrect ? 'incorrect' : 'correct';
-        const outcomeLabel =
-          outcome === 'unanswered' ? t('ws.unanswered') : outcome === 'incorrect' ? (isZh ? '错题' : 'Incorrect') : t('ws.correct');
-        const Mark = outcome === 'correct' ? Check : outcome === 'incorrect' ? X : Minus;
-        return (
-          <button
-            key={q.questionId}
-            type="button"
-            onClick={() => onSelect(q.questionId)}
-            aria-current={isSelected ? 'true' : undefined}
-            aria-label={`${globalNum}, ${outcomeLabel}`}
-            className="group shrink-0 size-11 inline-flex items-center justify-center cursor-pointer"
+  const buttons = items.map((q) => {
+    const globalNum = questionNumberById.get(q.questionId) ?? 1;
+    const st = itemStatusMap.get(q.questionId);
+    const isSelected = activeQuestionId === q.questionId;
+    const outcome = st?.hasUnanswered ? 'unanswered' : st?.hasIncorrect ? 'incorrect' : 'correct';
+    const outcomeLabel =
+      outcome === 'unanswered' ? t('ws.unanswered') : outcome === 'incorrect' ? (isZh ? '错题' : 'Incorrect') : t('ws.correct');
+    if (strip) return (
+      <QuestionMarkButton
+        key={q.questionId}
+        number={globalNum}
+        status={outcomeLabel}
+        current={isSelected}
+        tone={outcome === 'unanswered' ? 'bg-line-strong' : outcome === 'incorrect' ? 'bg-repair' : 'bg-mastered'}
+        onSelect={() => onSelect(q.questionId)}
+      />
+    );
+    const Mark = outcome === 'correct' ? Check : outcome === 'incorrect' ? X : Minus;
+    return (
+      <button
+        key={q.questionId}
+        type="button"
+        onClick={() => onSelect(q.questionId)}
+        aria-current={isSelected ? 'true' : undefined}
+        aria-label={`${globalNum}, ${outcomeLabel}`}
+        className="group shrink-0 size-11 inline-flex items-center justify-center cursor-pointer"
+      >
+        <span
+          className={`relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-[8px] font-sans-display text-[13px] font-semibold tabular-nums transition-tactile ${
+            outcome === 'unanswered'
+              ? 'bg-track text-ink-soft'
+              : outcome === 'incorrect'
+                ? 'bg-repair-bg text-repair-text'
+                : 'bg-mastered-bg text-mastered-text'
+          } ${isSelected ? 'shadow-[0_0_0_2px_var(--text-primary)]' : 'group-hover:shadow-[0_0_0_1px_var(--border-strong)]'}`}
+        >
+          {globalNum}
+          <span
+            aria-hidden="true"
+            className={`absolute -right-1 -top-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full ring-[1.5px] ring-white ${
+              outcome === 'unanswered' ? 'bg-ink-muted' : outcome === 'incorrect' ? 'bg-repair-text' : 'bg-mastered-text'
+            } text-white`}
           >
-            <span
-              className={`relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-[8px] font-sans-display text-[13px] font-semibold tabular-nums transition-tactile ${
-                outcome === 'unanswered'
-                  ? 'bg-track text-ink-soft'
-                  : outcome === 'incorrect'
-                    ? 'bg-repair-bg text-repair-text'
-                    : 'bg-mastered-bg text-mastered-text'
-              } ${isSelected ? 'shadow-[0_0_0_2px_var(--text-primary)]' : 'group-hover:shadow-[0_0_0_1px_var(--border-strong)]'}`}
-            >
-              {globalNum}
-              <span
-                aria-hidden="true"
-                className={`absolute -right-1 -top-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full ring-[1.5px] ring-white ${
-                  outcome === 'unanswered' ? 'bg-ink-muted' : outcome === 'incorrect' ? 'bg-repair-text' : 'bg-mastered-text'
-                } text-white`}
-              >
-                <Mark className="h-2.5 w-2.5" strokeWidth={3} />
-              </span>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-});
-
-/**
- * Thin 6px read-only overview under the review header, mirroring Test's ExamProgressStrip:
- * green = correct, red = incorrect, track = unanswered, ink = current.
- */
-export const ReviewProgressStrip = memo(function ReviewProgressStrip({
-  items,
-  itemStatusMap,
-  activeQuestionId,
-}: {
-  items: StudentQuestionView[];
-  itemStatusMap: Map<string, ItemStatus>;
-  activeQuestionId: string | undefined;
-}) {
-  if (items.length < 2) return null;
-  return (
-    <div aria-hidden="true" data-testid="review-progress-strip" className="flex gap-[3px] px-4 sm:px-5 pb-2.5">
-      {items.map((q) => {
-        const st = itemStatusMap.get(q.questionId);
-        const isCurrent = q.questionId === activeQuestionId;
-        const tone = isCurrent
-          ? 'bg-ink'
-          : st?.hasUnanswered
-            ? 'bg-track'
-            : st?.hasIncorrect
-              ? 'bg-repair'
-              : 'bg-mastered';
-        return <span key={q.questionId} className={`h-1.5 min-w-1 max-w-10 flex-1 rounded-full ${tone}`} />;
-      })}
-    </div>
+            <Mark className="h-2.5 w-2.5" strokeWidth={3} />
+          </span>
+        </span>
+      </button>
+    );
+  });
+  return strip ? (
+    <ProgressStrip current={activeQuestionId} testId="review-progress-strip">{buttons}</ProgressStrip>
+  ) : (
+    <div className="flex flex-wrap items-center max-w-[1320px] -mx-1">{buttons}</div>
   );
 });
 

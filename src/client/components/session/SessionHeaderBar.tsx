@@ -27,7 +27,7 @@ interface SessionHeaderBarProps {
   finishBtnLabel: string;
   /** Question navigator panel rendered under the rail when open. */
   navigator?: ReactNode;
-  /** Thin read-only progress overview rendered directly under the rail. */
+  /** Question shortcuts rendered directly under the rail. */
   progress?: ReactNode;
   /** Keyboard shortcut legend (`?`); omitted when shortcuts do not apply. */
   shortcutsOpen?: boolean;

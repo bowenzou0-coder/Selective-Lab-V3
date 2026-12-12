@@ -1398,7 +1398,9 @@ export function SessionPlayerView({
         progress={
           <ExamProgressStrip
             questions={sectionQuestions}
-            currentIndex={Math.max(0, currentIndex - sectionStart)}
+            currentIndex={localIndex}
+            sectionStart={sectionStart}
+            onGoIndex={handleGoIndex}
             answersByPartId={answersByPartId}
             flaggedQuestionIds={flaggedQuestionIds}
             writingResponse={navigatorWritingResponse}

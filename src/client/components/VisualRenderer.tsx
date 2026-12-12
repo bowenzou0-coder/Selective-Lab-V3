@@ -137,7 +137,7 @@ export const VisualRenderer = memo(function VisualRenderer({
             </div>
           )}
           {!isCompact && !imgError && (
-            <div className="mt-1 flex items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
+            <div className="mt-1 flex items-center justify-between gap-3 text-[15px] leading-6 text-ink-soft">
               <span>{visual.caption || visual.altText}</span>
               <button
                 type="button"
@@ -155,7 +155,7 @@ export const VisualRenderer = memo(function VisualRenderer({
       {visual.visualType === 'structured_table' && visual.tableData && (
         <div className="scroll-x">
           {visual.tableData.caption && (
-            <div className="text-xs font-semibold text-[var(--text-secondary)] mb-2">
+            <div className="text-[15px] font-semibold text-ink-soft mb-2">
               {visual.tableData.caption}
             </div>
           )}
@@ -185,7 +185,7 @@ export const VisualRenderer = memo(function VisualRenderer({
       )}
 
       {!isOptionTile && visual.caption && visual.visualType !== 'image_asset' && (
-        <figcaption className={`mt-1.5 text-xs text-[var(--text-muted)] ${isFlashcard ? 'text-center' : 'mt-2'}`}>
+        <figcaption className={`mt-1.5 text-[15px] leading-6 text-ink-soft ${isFlashcard ? 'text-center' : 'mt-2'}`}>
           {visual.caption}
         </figcaption>
       )}
