@@ -622,7 +622,8 @@ function render() {
       leftHtml += '<div class="part-meta"><span class="pill sec">' + esc(stim.section) + ' · ' + esc(stim.genreOrTextType) + '</span><span class="mono">' + esc(stim.stimulusId) + '</span></div>';
       if (stim.title) leftHtml += '<h2 style="font-family:var(--font-serif-display);margin:6px 0 10px;font-size:22px">' + esc(stim.title) + '</h2>';
       if (stim.preamble) leftHtml += '<p style="font-size:13.5px;color:var(--text-secondary);font-style:italic;margin:0 0 12px">' + esc(stim.preamble) + '</p>';
-      if (stim.visual) leftHtml += renderVisual(stim.visual, false);
+      if (q.writingSpec?.mandatoryOpeningLine) leftHtml += '<div class="opening-line">Required opening line “' + esc(q.writingSpec.mandatoryOpeningLine) + '”</div>';
+      if (!q.writingSpec && stim.visual) leftHtml += renderVisual(stim.visual, false);
       if (stim.mainTextMarkdown) {
         const cls = stim.genreOrTextType === 'poem' ? 'poem-prose' : 'reading-prose';
         leftHtml += '<div class="' + cls + '">' + renderPassage(stim.mainTextMarkdown) + '</div>';
@@ -634,7 +635,11 @@ function render() {
         }).join('');
       }
     }
-    if (q.visual && q.visual.visualType !== 'none') {
+    if (q.writingSpec) {
+      const visual = stim?.visual && stim.visual.visualType !== 'none' ? stim.visual : q.visual;
+      if (visual?.caption) leftHtml += '<p>' + esc(visual.caption) + '</p>';
+      if (visual) leftHtml += renderVisual({ ...visual, caption: '' }, false);
+    } else if (q.visual && q.visual.visualType !== 'none') {
       leftHtml += '<div class="part-meta"><span class="pill sec">' + esc(q.section) + ' · Diagram</span><span class="mono">' + esc(q.questionId) + '</span></div>';
       leftHtml += renderVisual(q.visual, false);
     }
@@ -651,7 +656,6 @@ function render() {
     rightHtml += '<div><strong>Genre:</strong> ' + esc(ws.genre) + ' · <strong>Audience:</strong> ' + esc(ws.audience) + '</div>';
     rightHtml += '<div style="margin-top:4px"><strong>Purpose:</strong> ' + esc(ws.purpose) + '</div>';
     rightHtml += '<div style="margin-top:4px;font-size:12.5px;color:var(--text-muted)">Recommended: ' + ws.recommendedWordRange[0] + '–' + ws.recommendedWordRange[1] + ' words · ' + Math.round(ws.timeLimitSec / 60) + ' minutes</div>';
-    if (ws.mandatoryOpeningLine) rightHtml += '<div class="opening-line">Mandatory opening: "' + esc(ws.mandatoryOpeningLine) + '"</div>';
     if (Array.isArray(ws.bulletSuggestions) && ws.bulletSuggestions.length) {
       rightHtml += '<ul>' + ws.bulletSuggestions.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>';
     }

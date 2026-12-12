@@ -91,7 +91,7 @@ export const ReviewItemPills = memo(function ReviewItemPills({
     );
   });
   return strip ? (
-    <ProgressStrip current={activeQuestionId} testId="review-progress-strip">{buttons}</ProgressStrip>
+    <ProgressStrip testId="review-progress-strip">{buttons}</ProgressStrip>
   ) : (
     <div className="flex flex-wrap items-center max-w-[1320px] -mx-1">{buttons}</div>
   );
@@ -109,7 +109,7 @@ export function ReviewFilterTabs({
 }) {
   const { t } = useI18n();
   return (
-    <div role="group" className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto p-0.5 bg-shell rounded-[10px] border border-line">
+    <div role="group" className="inline-flex max-w-full items-center gap-0.5 flex-wrap p-0.5 bg-shell rounded-[10px] border border-line">
       {(
         [
           ['all', t('rev.filterAll', { count: counts.all })],

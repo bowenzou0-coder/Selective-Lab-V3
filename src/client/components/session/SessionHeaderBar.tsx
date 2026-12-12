@@ -270,7 +270,7 @@ export function SessionHeaderBar({
         </div>
       </div>
 
-      {progress}
+      {!navOpen && progress}
       {navigator}
     </header>
   );

@@ -672,6 +672,22 @@ export function validateManifestObject(raw) {
             : q.visual && q.visual.visualType !== 'none'
               ? q.visual
               : null;
+        // Keep the standalone skill and import checks aligned. Official prompts must stay verbatim.
+        if (q.provenance?.sourceType !== 'official_doe' && q.writingSpec) {
+          const spec = q.writingSpec;
+          const body = String(stim.mainTextMarkdown ?? '').trim();
+          const over = (value, limit) => String(value ?? '').length > limit || /[\r\n]/.test(String(value ?? ''));
+          const issues = [
+            over(stim.title, 60) && 'title (60 characters)',
+            (body.length > 500 || body.split(/(?:\r?\n)+/).length > 2) && 'task (500 characters, two paragraphs)',
+            over(spec.mandatoryOpeningLine, 120) && 'opening line (120 characters)',
+            over([spec.audience, spec.purpose].join(''), 150) && 'audience and purpose (150 characters combined)',
+            Array.isArray(spec.bulletSuggestions) && (spec.bulletSuggestions.length > 3 ||
+              spec.bulletSuggestions.some(idea => over(idea, 110))) && 'ideas (three, 110 characters each)',
+            over(attachedVisual?.caption, 100) && 'caption (100 characters)',
+          ].filter(Boolean);
+          if (issues.length) warnings.push(`Writing ${q.questionId} exceeds one-screen limits. Shorten ${issues.join(', ')}.`);
+        }
         if (attachedVisual && (typeof attachedVisual.caption !== 'string' || !attachedVisual.caption.trim())) {
           errors.push(`${qLoc}: WRIT_TYPED_TASK visual requires a non-empty caption.`);
         }

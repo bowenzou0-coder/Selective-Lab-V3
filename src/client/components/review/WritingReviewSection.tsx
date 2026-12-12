@@ -820,8 +820,8 @@ export function WritingReviewSection({
     return renderExemplarView(activeWritingReview, latestEval);
   }
   return (
-    <main className="flex-1 min-h-0 overflow-y-auto bg-canvas p-6 lg:p-8">
-      <div className="max-w-3xl mx-auto rounded-[20px] bg-white border border-line p-6 sm:p-8 space-y-6">
+    <main className="flex-1 min-h-0 overflow-y-auto bg-canvas p-3 sm:p-4">
+      <div className="max-w-3xl mx-auto rounded-[20px] bg-white border border-line p-4 sm:px-6 space-y-4">
         <WritingStimulusPane question={activeQuestion} />
         {writingFooterNav}
       </div>

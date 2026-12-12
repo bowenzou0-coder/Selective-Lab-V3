@@ -125,7 +125,8 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
 
   useEffect(() => {
     if (mobilePane) setMobileTab(mobilePane);
-  }, [mobilePane, question.questionId]);
+    else if (question.formatType === 'WRIT_TYPED_TASK') setMobileTab('stimulus');
+  }, [mobilePane, question.questionId, question.formatType]);
 
   const activeGapIndex = controlledGapIdx ?? internalGapIdx;
   const setActiveGapIndex = onSelectGapIndex ?? setInternalGapIdx;
@@ -454,21 +455,22 @@ export const QuestionWorkspace = memo(function QuestionWorkspace({
         {/* LEFT PANE: #FFFFFF Open-Book Reading / Stimulus Sheet */}
         <section
           id={`${paneIdBase}-stimulus`}
+          key={isWriting ? question.questionId : 'passage'}
           data-tour="exam-passage"
           aria-label={t('ws.passageAndVisual')}
           className={`min-w-0 ${mobileTab === 'stimulus' ? 'block' : 'hidden min-[860px]:block'} ${
             embedded
               ? '@[760px]:col-span-6 p-4 sm:p-5 border-b @[760px]:border-b-0 @[760px]:border-r'
               : `min-[860px]:col-span-6 px-4 py-5 min-[860px]:px-6 min-[860px]:py-6 xl:px-8 xl:py-8 border-b min-[860px]:border-b-0 min-[860px]:border-r min-[860px]:h-full min-[860px]:overflow-y-auto min-[860px]:overscroll-contain`
-          } border-line bg-white`}
+          } border-line bg-white ${isWriting ? 'py-4!' : ''}`}
         >
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] leading-[18px] text-ink-muted mb-4">
+          {!isWriting && <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] leading-[18px] text-ink-muted mb-4">
             <span className="font-sans-display font-semibold text-ink">
               {sectionLabel(question.section)}
             </span>
             <span>{formatLabel(question.formatType)}</span>
             {passageLabel && <span className="tabular-nums">{passageLabel}</span>}
-          </div>
+          </div>}
 
           {isReading && isSingleMcq && activePart && (
             <div

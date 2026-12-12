@@ -901,8 +901,7 @@ export function PostSubmissionReview({
           </div>
         </div>
 
-        {/* Thin 6px progress overview (mirrors Exam Browser's ExamProgressStrip) */}
-        {showNavigatorToggle && (
+        {showNavigatorToggle && !navOpen && (
           <ReviewItemPills
             strip
             questionNumberById={questionNumberById}
@@ -926,7 +925,7 @@ export function PostSubmissionReview({
               setNavOpen(false);
               document.querySelector<HTMLElement>(`[aria-controls="${REVIEW_NAVIGATOR_ID}"]`)?.focus();
             }}
-            className="border-t border-line bg-canvas px-4 sm:px-5 py-4"
+            className="max-h-[48dvh] overflow-y-auto border-t border-line bg-canvas px-4 sm:px-5 py-4"
           >
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-ink-soft">

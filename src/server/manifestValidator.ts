@@ -310,6 +310,22 @@ export function validateAndDryRunManifest(
             : rq.visual && rq.visual.visualType !== 'none'
               ? rq.visual
               : undefined;
+        // Keep the standalone skill and import checks aligned. Official prompts must stay verbatim.
+        if (rq.provenance?.sourceType !== 'official_doe' && rq.writingSpec) {
+          const spec = rq.writingSpec;
+          const body = String(stim.mainTextMarkdown ?? '').trim();
+          const over = (value: unknown, limit: number) => String(value ?? '').length > limit || /[\r\n]/.test(String(value ?? ''));
+          const issues = [
+            over(stim.title, 60) && 'title (60 characters)',
+            (body.length > 500 || body.split(/(?:\r?\n)+/).length > 2) && 'task (500 characters, two paragraphs)',
+            over(spec.mandatoryOpeningLine, 120) && 'opening line (120 characters)',
+            over([spec.audience, spec.purpose].join(''), 150) && 'audience and purpose (150 characters combined)',
+            Array.isArray(spec.bulletSuggestions) && (spec.bulletSuggestions.length > 3 ||
+              spec.bulletSuggestions.some(idea => over(idea, 110))) && 'ideas (three, 110 characters each)',
+            over(writVisual?.caption, 100) && 'caption (100 characters)',
+          ].filter(Boolean);
+          if (issues.length) warnings.push(`Writing ${rq.questionId} exceeds one-screen limits. Shorten ${issues.join(', ')}.`);
+        }
         if (writVisual && (!writVisual.caption || !writVisual.caption.trim())) {
           warnings.push(
             `Writing visual for ${rq.questionId} is missing a caption.`

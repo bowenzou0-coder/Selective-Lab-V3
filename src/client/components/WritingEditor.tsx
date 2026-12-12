@@ -139,56 +139,42 @@ export const WritingStimulusPane = memo(function WritingStimulusPane({
   const bodyMarkdown =
     stim?.mainTextMarkdown?.trim() || question.parts[0]?.promptText?.trim() || '';
 
+  const visual = stim?.visual && stim.visual.visualType !== 'none' ? stim.visual : question.visual;
   return (
-    <div className="space-y-5 max-w-[65ch]">
-      <div className="pb-3.5 border-b border-line">
-        <h2 className="font-serif-display font-normal text-[22px] tracking-[-0.015em] text-ink">
+    <div className="space-y-3 text-ink break-words">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="font-serif-display text-[22px] leading-7 tracking-[-0.015em]">
           {stim?.title || t('writ.defaultTitle')}
         </h2>
-        {spec && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="px-2.5 py-0.5 rounded-full bg-shell text-ink-soft font-medium capitalize">
-              {spec.genre.replace(/_/g, ' ')}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-shell text-ink-soft">
-              {t('writ.audience', { audience: spec.audience })}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-shell text-ink-soft">
-              {t('writ.purpose', { purpose: spec.purpose })}
-            </span>
-          </div>
-        )}
+        {spec && <span className="text-sm text-ink-soft capitalize">{spec.genre.replace(/_/g, ' ')}</span>}
       </div>
 
-      {bodyMarkdown && (
-        <FormattedText text={bodyMarkdown} variant="prose" />
+      {spec?.mandatoryOpeningLine && (
+        <div className="border-l-[3px] border-writing-text bg-writing-bg rounded-r-lg px-3 py-2 space-y-1">
+          <h3 className="text-sm font-semibold text-writing-text">{t('writ.requiredOpeningLine')}</h3>
+          <p className="font-serif-text italic text-[17px] leading-6">&ldquo;{spec.mandatoryOpeningLine}&rdquo;</p>
+        </div>
+      )}
+
+      {bodyMarkdown && <FormattedText text={bodyMarkdown} variant="writing" />}
+
+      {spec && (
+        <div className="space-y-1 border-t border-line pt-3 text-[15px] leading-5">
+          <p>{t('writ.audience', { audience: spec.audience })}</p>
+          <p>{t('writ.purpose', { purpose: spec.purpose })}</p>
+        </div>
       )}
 
       {spec?.bulletSuggestions && spec.bulletSuggestions.length > 0 && (
-        <div className="p-4 rounded-[12px] bg-canvas border border-line space-y-2">
-          <div className="text-xs font-sans-display font-semibold text-ink-soft">
-            {t('writ.ideasToConsider')}
-          </div>
-          <ul className="list-disc pl-5 space-y-1.5 text-sm text-ink">
-            {spec.bulletSuggestions.map((b, i) => (
-              <li key={i}>{b}</li>
-            ))}
+        <div className="rounded-[10px] bg-canvas px-3 py-2.5 space-y-1 text-[15px] leading-[21px]">
+          <h3 className="font-semibold">{t('writ.ideasToConsider')}</h3>
+          <ul className="list-disc pl-5 space-y-1">
+            {spec.bulletSuggestions.map((b, i) => <li key={i}>{b}</li>)}
           </ul>
         </div>
       )}
 
-      {spec?.mandatoryOpeningLine && (
-        <div className="p-4 rounded-[12px] bg-shell border border-line-strong/70 space-y-1.5">
-          <div className="text-xs font-sans-display font-semibold text-ink">
-            {t('writ.requiredOpeningLine')}
-          </div>
-          <p className="font-serif-text text-[16px] text-ink italic leading-relaxed">
-            &ldquo;{spec.mandatoryOpeningLine}&rdquo;
-          </p>
-        </div>
-      )}
-
-      <VisualRenderer visual={stim?.visual || question.visual} />
+      <VisualRenderer variant="writing" visual={visual} />
     </div>
   );
 });
@@ -280,6 +266,9 @@ export function WritingAnswerPane({
             </div>
           )}
         </div>
+        {spec.mandatoryOpeningLine && !metrics.matchedMandatoryStarter && (
+          <p className="min-[860px]:hidden font-serif-text italic text-base">{spec.mandatoryOpeningLine}</p>
+        )}
       </div>
 
       {/* Plain Text Writing Editor (spellCheck disabled per NSW CBT rules) */}

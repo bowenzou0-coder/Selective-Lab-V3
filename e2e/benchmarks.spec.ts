@@ -52,6 +52,13 @@ test('a benchmark marks once, then reveals rising cutoffs, a saved brief and dir
   await expect(page.getByText(/16 \/ 20 rubric marks/)).toBeVisible();
   const chart = page.getByRole('region', { name: 'Estimated school cutoffs' });
   const school = chart.getByRole('combobox');
+  for (const type of ['Co-ed', 'Boys only', 'Girls only']) {
+    await expect(chart.getByText(type, { exact: true }).first()).toBeVisible();
+  }
+  const previous = await chart.getByRole('button', { name: 'Previous school' }).boundingBox();
+  const next = await chart.getByRole('button', { name: 'Next school' }).boundingBox();
+  expect(next!.y).toBe(previous!.y);
+  expect(next!.x - previous!.x - previous!.width).toBeLessThanOrEqual(10);
   await expect(school.locator('option').first()).toHaveText('Smiths Hill');
   await expect(school.locator('option').last()).toHaveText('James Ruse');
   await chart.getByRole('button', { name: 'Girls' }).tap();
@@ -73,4 +80,64 @@ test('a benchmark marks once, then reveals rising cutoffs, a saved brief and dir
   await expect(page.getByText('Your saved plan')).toBeVisible();
   expect(marks).toBe(1);
   expect(briefs).toBe(1);
+});
+
+test('a full paper wraps into touch rows and the last question is reachable on phones', async ({ page }) => {
+  await expect(await page.request.post('/api/auth/admin-login', { data: { password: 'admin-dev' } })).toBeOK();
+  const base = V3_STARTER_MANIFEST_EXAMPLE.questions[1];
+  const questions = Array.from({ length: 92 }, (_, i) => ({
+    ...base, questionId: 'q' + i, parts: [{ ...base.parts[0], partId: 'part' + i }],
+  }));
+  await page.route('**/api/student/sessions/long', route => route.fulfill({ json: {
+    session: { sessionId: 'long', mode: 'benchmark_exam', title: 'Full review', status: 'submitted', correctSlots: 0, totalSlots: 92 },
+    questions, reviewResults: {},
+  } }));
+  await page.goto('/session/long?view=questions');
+  const strip = page.getByTestId('review-progress-strip');
+  await expect(strip.getByRole('button')).toHaveCount(92);
+  const fits = () => strip.evaluate(el => el.scrollWidth <= el.clientWidth &&
+    [...el.querySelectorAll('button')].every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44));
+  expect(await fits()).toBe(true);
+  await strip.getByRole('button', { name: /Go to question 23,/ }).tap();
+  await expect(strip.locator('[aria-current]')).toHaveText('23');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const selector = strip.getByRole('combobox');
+  await expect(selector).toBeVisible();
+  await selector.selectOption({ index: await selector.locator('option').count() - 1 });
+  await strip.getByRole('button', { name: /Go to question 92,/ }).tap();
+  await expect(strip.locator('[aria-current]')).toHaveText('92');
+  expect(await fits()).toBe(true);
+});
+
+test('the required writing line and all instructions precede the image', async ({ page }) => {
+  await expect(await page.request.post('/api/auth/admin-login', { data: { password: 'admin-dev' } })).toBeOK();
+  const base = V3_STARTER_MANIFEST_EXAMPLE.questions[2];
+  const stimulus = {
+    ...V3_STARTER_MANIFEST_EXAMPLE.stimuli[1],
+    mainTextMarkdown: 'The lantern flickered and the tide rose around the steps. '.repeat(8),
+    visual: { visualType: 'image_asset', imageUrl: '/fixture.svg', altText: 'A lantern', caption: 'The last light' },
+  };
+  await page.route('**/fixture.svg', route => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"/>',
+  }));
+  await page.route('**/api/student/sessions/write', route => route.fulfill({ json: {
+    session: { sessionId: 'write', mode: 'writing_sprint', title: 'Writing', status: 'in_progress',
+      plannedQuestionIds: [base.questionId], startedAt: new Date().toISOString(), timeLimitSec: 1800,
+      checkpoint: { currentIndex: 0, elapsedSec: 0, answersByPartId: {}, flaggedQuestionIds: [] } },
+    questions: [{ ...base, stimulus }],
+  } }));
+  await page.goto('/session/write');
+  const pane = page.locator('[data-tour="exam-passage"]');
+  const line = pane.getByText(base.writingSpec!.mandatoryOpeningLine);
+  await expect(line).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => document.fonts.ready);
+  const caption = pane.getByText('The last light', { exact: false });
+  await expect(caption).toBeInViewport({ ratio: 1 });
+  const image = pane.getByRole('img');
+  expect((await image.boundingBox())!.y).toBeGreaterThan((await caption.boundingBox())!.y);
+  expect((await pane.getByRole('listitem').last().boundingBox())!.y).toBeLessThan((await caption.boundingBox())!.y);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(line).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Question and answer' }).tap();
+  await expect(page.getByText(base.writingSpec!.mandatoryOpeningLine, { exact: true })).toBeVisible();
 });

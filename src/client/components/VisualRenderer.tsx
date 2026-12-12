@@ -20,7 +20,7 @@ function sanitizeSvg(markup: string): string {
 interface VisualRendererProps {
   visual?: VisualSpec;
   compact?: boolean;
-  variant?: 'default' | 'optionTile' | 'flashcard';
+  variant?: 'default' | 'optionTile' | 'flashcard' | 'writing';
 }
 
 export const VisualRenderer = memo(function VisualRenderer({
@@ -51,8 +51,20 @@ export const VisualRenderer = memo(function VisualRenderer({
   const isFlashcard = variant === 'flashcard';
   const isCompact = compact || isOptionTile;
 
+  const writing = variant === 'writing';
   const content = (
     <>
+      {writing && (
+        <figcaption className="flex items-center justify-between gap-3 text-[15px] leading-6 text-ink-soft">
+          {visual.caption || visual.altText}
+          {!imgError && (visual.visualType === 'image_asset' || visual.visualType === 'inline_svg') && (
+            <button type="button" onClick={() => setZoomOpen(true)}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 px-2 cursor-pointer hover:text-ink">
+              <Maximize2 size={15} />{t('ws.zoom')}
+            </button>
+          )}
+        </figcaption>
+      )}
       {visual.visualType === 'inline_svg' && visual.svgMarkup && (
         <div className={isOptionTile ? 'w-full h-full flex items-center justify-center' : 'relative group'}>
           <div
@@ -79,7 +91,7 @@ export const VisualRenderer = memo(function VisualRenderer({
             }
             dangerouslySetInnerHTML={safeSvg}
           />
-          {!isCompact && !isFlashcard && (
+          {!writing && !isCompact && !isFlashcard && (
             <button
               type="button"
               onClick={() => setZoomOpen(true)}
@@ -136,7 +148,7 @@ export const VisualRenderer = memo(function VisualRenderer({
               <span>{visual.altText || t('ws.visualUnavailable')}</span>
             </div>
           )}
-          {!isCompact && !imgError && (
+          {!writing && !isCompact && !imgError && (
             <div className="mt-1 flex items-center justify-between gap-3 text-[15px] leading-6 text-ink-soft">
               <span>{visual.caption || visual.altText}</span>
               <button
@@ -184,7 +196,7 @@ export const VisualRenderer = memo(function VisualRenderer({
         </div>
       )}
 
-      {!isOptionTile && visual.caption && visual.visualType !== 'image_asset' && (
+      {!writing && !isOptionTile && visual.caption && visual.visualType !== 'image_asset' && (
         <figcaption className={`mt-1.5 text-[15px] leading-6 text-ink-soft ${isFlashcard ? 'text-center' : 'mt-2'}`}>
           {visual.caption}
         </figcaption>

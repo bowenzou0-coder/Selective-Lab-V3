@@ -5,6 +5,7 @@ import {
   normalizeSvgFonts as normalizeSkillSvgFonts,
   validateManifestObject,
 } from '../../docs/selective-lab-question-skill/scripts/validate_manifest.mjs';
+import { validateAndDryRunManifest } from './manifestValidator';
 import { normalizeSvgFonts } from '../shared/svgFonts.ts';
 
 type Result = { valid: boolean; errors: string[]; warnings: string[] };
@@ -139,4 +140,21 @@ test('skill validator: batch answer-key skew and long runs are flagged', () => {
   assert.deepEqual(errors, []);
   assert.ok(warnings.some((w) => w.includes('answer keys are skewed')));
   assert.ok(warnings.some((w) => w.includes('4+ consecutive')));
+});
+
+test('both validators flag oversized writing prompts and preserve official wording', () => {
+  const m = structuredClone(pilot);
+  const q = m.questions.find((item: { section: string }) => item.section === 'WRIT');
+  const stim = m.stimuli.find((item: { stimulusId: string }) => item.stimulusId === q.stimulusId);
+  const check = () => [validate(m), validateAndDryRunManifest(m, []).report]
+    .map(r => r.warnings.filter(message => message.includes('one-screen limits')));
+  assert.deepEqual(check(), [[], []]);
+  stim.mainTextMarkdown = 'A short line.\n\nAnother line.\n\nOne more.';
+  q.writingSpec.mandatoryOpeningLine = 'x'.repeat(121);
+  q.writingSpec.bulletSuggestions[1] = 'x'.repeat(111);
+  const [skill, server] = check();
+  assert.match(skill[0], /task .*opening line .*ideas /);
+  assert.deepEqual(skill, server);
+  q.provenance = { sourceType: 'official_doe' };
+  assert.deepEqual(check(), [[], []]);
 });

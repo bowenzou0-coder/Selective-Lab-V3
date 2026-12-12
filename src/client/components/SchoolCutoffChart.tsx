@@ -1,10 +1,22 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { ApplicantGenderFilter, NswBenchmarkReport, SchoolCutoffEstimate } from '../../shared/nswBenchmark';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import type { ApplicantGenderFilter, NswBenchmarkReport, SchoolCutoffEstimate, SchoolGenderType } from '../../shared/nswBenchmark';
 import { useI18n } from '../i18n';
 import { SegmentedControl } from './ui/SegmentedControl';
 
 type Range = 'all' | 'near' | 'top';
+
+const schoolTypes = {
+  coed: { label: 'bm.coed', style: 'bg-reading rounded-full' },
+  boys: { label: 'bm.boysOnly', style: 'bg-thinking-text rounded-[2px]' },
+  girls: { label: 'bm.girlsOnly', style: 'bg-writing-text rotate-45 rounded-[2px]' },
+} as const;
+
+function SchoolMarker({ gender, active = false }: { gender: SchoolGenderType; active?: boolean }) {
+  return <span aria-hidden="true" className={`block shrink-0 ${schoolTypes[gender].style} ${active
+    ? 'size-3.5 ring-2 ring-white outline-2 outline-offset-2 outline-ink'
+    : 'size-2 sm:size-2.5 ring-1 ring-white'}`} />;
+}
 
 export function SchoolCutoffChart({ report, onFilter }: {
   report: NswBenchmarkReport;
@@ -39,7 +51,7 @@ export function SchoolCutoffChart({ report, onFilter }: {
     const fraction = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
     pick(Math.round(fraction * (visible.length - 1)));
   };
-  const controls = 'rounded-[10px] border border-line-strong size-11 shrink-0 grid place-items-center cursor-pointer hover:bg-shell disabled:opacity-35 disabled:cursor-default';
+  const controls = 'rounded-[10px] border border-edge bg-white size-11 shrink-0 grid place-items-center cursor-pointer hover:bg-shell disabled:opacity-35 disabled:cursor-default';
 
   return (
     <section aria-label={t('bm.cutoffs')} className="space-y-4 tabular-nums">
@@ -50,10 +62,19 @@ export function SchoolCutoffChart({ report, onFilter }: {
           options={[{ value: 'all', label: t('bench.genderAll') }, { value: 'girls', label: t('bench.genderGirls') }, { value: 'boys', label: t('bench.genderBoys') }]} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <span className="inline-flex items-center gap-2 font-semibold text-mastered-text"><span className="w-5 border-t-2 border-dashed" />{t('bm.you')} {score.toFixed(1)}</span>
-          <span className="inline-flex items-center gap-2"><span className="w-5 border-t-2" />{t('bm.first')}</span>
-          <span className="inline-flex items-center gap-2 text-ink-soft"><span className="w-5 h-3 bg-ink/10 border-b border-ink-soft" />{t('bm.tagReserve')}</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] sm:text-sm">
+          <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-4 gap-y-2">
+            <span className="inline-flex items-center gap-2 font-semibold text-mastered-text"><span className="w-5 border-t-2 border-dashed" />{t('bm.you')} {score.toFixed(1)}</span>
+            <span className="inline-flex items-center gap-2"><span className="w-5 border-t-2" />{t('bm.first')}</span>
+            <span className="inline-flex items-center gap-2 text-ink-soft"><span className="w-5 h-3 bg-ink/10 border-b border-ink-soft" />{t('bm.tagReserve')}</span>
+          </div>
+          <div className="flex items-center gap-x-4">
+            {(['coed', 'boys', 'girls'] as const).map(gender => (
+              <span key={gender} className="inline-flex items-center gap-2">
+                <SchoolMarker gender={gender} />{t(schoolTypes[gender].label)}
+              </span>
+            ))}
+          </div>
         </div>
         <SegmentedControl<Range> ariaLabel={t('bm.range')} value={range} segmentClassName="px-3 min-h-11"
           onChange={v => { setRange(v); setSelected(''); }}
@@ -80,16 +101,18 @@ export function SchoolCutoffChart({ report, onFilter }: {
           <span className="absolute size-3 rounded-full bg-mastered-text ring-2 ring-white -translate-1/2" style={{ left: x(index) + '%', top: y(score) + '%' }} />
           {visible.map((s, i) => (
             <span key={s.school.id} style={{ left: x(i) + '%', top: y(s.firstRoundCutoff120) + '%' }}
-              className={`absolute -translate-1/2 rounded-full border-2 border-ink ${i === index ? 'size-3.5 bg-ink ring-4 ring-ink/15' : 'size-2.5 bg-white'}`} />
+              className={`absolute -translate-1/2 ${i === index ? 'z-10' : ''}`}>
+              <SchoolMarker gender={s.school.gender} active={i === index} />
+            </span>
           ))}
-          <div className="absolute whitespace-nowrap bg-white/95 rounded-md px-2 py-1 text-sm leading-tight font-semibold shadow-[0_0_0_1px_var(--border-hairline)]"
+          <div className="absolute whitespace-nowrap bg-white/95 [--lift:32px] sm:[--lift:14px] rounded-md px-2 py-1 text-sm leading-tight font-semibold shadow-[0_0_0_1px_var(--border-hairline)]"
             style={{
               left: x(index) + '%', top: y(current.firstRoundCutoff120) + '%',
-              transform: `translate(-${x(index)}%, ${y(current.firstRoundCutoff120) < 26 ? '14px' : 'calc(-100% - 14px)'})`,
+              transform: `translate(-${x(index)}%, ${y(current.firstRoundCutoff120) < 26 ? 'var(--lift)' : 'calc(-100% - var(--lift))'})`,
             }}>
             {current.school.shortName} · {current.firstRoundCutoff120.toFixed(1)}
           </div>
-          <div className="absolute inset-0 cursor-crosshair touch-pan-y"
+          <div className="absolute inset-0 z-20 cursor-crosshair touch-pan-y"
             onPointerMove={e => { if (e.pointerType === 'mouse' || e.buttons === 1) pickAt(e.currentTarget, e.clientX); }}
             onClick={e => pickAt(e.currentTarget, e.clientX)} />
         </div>
@@ -101,15 +124,23 @@ export function SchoolCutoffChart({ report, onFilter }: {
 
       <div className="rounded-[14px] border border-line bg-canvas p-3 sm:p-4 flex flex-wrap items-center gap-3">
         <div className="flex flex-1 basis-72 min-w-0 items-center gap-2">
-          <button type="button" aria-label={t('bm.prevSchool')} className={controls} disabled={!index} onClick={() => pick(index - 1)}><ChevronLeft size={17} /></button>
-          <select value={current.school.id} aria-label={t('bm.chooseSchool')} onChange={e => setSelected(e.target.value)}
-            className="min-w-0 flex-1 min-h-11 font-sans-display font-semibold text-base cursor-pointer bg-transparent">
-            {visible.map(s => <option key={s.school.id} value={s.school.id}>{s.school.shortName}</option>)}
-          </select>
-          <button type="button" aria-label={t('bm.nextSchool')} className={controls} disabled={index === visible.length - 1} onClick={() => pick(index + 1)}><ChevronRight size={17} /></button>
+          <div className="relative flex-1 min-w-0">
+            <select value={current.school.id} aria-label={t('bm.chooseSchool')} onChange={e => setSelected(e.target.value)}
+              className="w-full h-11 appearance-none rounded-[10px] border border-edge bg-white pl-3 pr-9 font-sans-display font-semibold text-base cursor-pointer hover:border-ink">
+              {visible.map(s => <option key={s.school.id} value={s.school.id}>{s.school.shortName}</option>)}
+            </select>
+            <ChevronDown className="absolute top-3 right-2.5 pointer-events-none" size={20} />
+          </div>
+          <button type="button" aria-label={t('bm.prevSchool')} className={controls} disabled={!index} onClick={() => pick(index - 1)}><ChevronLeft size={20} /></button>
+          <button type="button" aria-label={t('bm.nextSchool')} className={controls} disabled={index === visible.length - 1} onClick={() => pick(index + 1)}><ChevronRight size={20} /></button>
         </div>
         <div aria-live="polite" aria-atomic="true" className="flex-auto text-sm sm:text-right space-y-0.5">
-          <p className="font-semibold text-base"><span className="block min-[480px]:hidden text-sm text-ink-soft">{current.school.name}</span>{gap(current)}</p>
+          <p className="block min-[480px]:hidden text-sm text-ink-soft">{current.school.name}</p>
+          <p className="inline-flex items-center gap-2 font-semibold text-[15px] sm:text-base">
+            <SchoolMarker gender={current.school.gender} />
+            <span className="text-sm font-medium whitespace-nowrap">{t(schoolTypes[current.school.gender].label)}</span>
+            <span className="text-ink-muted">·</span><span>{gap(current)}</span>
+          </p>
           <p className="text-ink-soft">{t('bm.first')} {current.firstRoundCutoff120.toFixed(1)} · {t('bm.tagReserve')} {current.reserveCutoff120.toFixed(1)} · {t('bm.spots', { n: current.estimatedGeneralSpots })}</p>
         </div>
       </div>
@@ -118,7 +149,11 @@ export function SchoolCutoffChart({ report, onFilter }: {
         <table className="w-full text-sm text-right">
           <thead><tr><th className="text-left">{t('bm.school')}</th><th>{t('bm.first')}</th><th>{t('bm.tagReserve')}</th><th>{t('bm.gap')}</th></tr></thead>
           <tbody>{schools.map(s => <tr key={s.school.id} className="border-t border-line">
-            <th scope="row" className="text-left py-2 font-medium">{s.school.shortName}</th>
+            <th scope="row" className="text-left py-2 font-medium">
+              <span className="inline-flex items-center gap-2"><SchoolMarker gender={s.school.gender} />
+                {s.school.shortName}<span className="sr-only">{t(schoolTypes[s.school.gender].label)}</span>
+              </span>
+            </th>
             <td>{s.firstRoundCutoff120.toFixed(1)}</td><td>{s.reserveCutoff120.toFixed(1)}</td>
             <td className={s.deltaFromFirstRound >= 0 ? 'font-semibold text-mastered-text' : ''}>{s.deltaFromFirstRound > 0 ? '+' : ''}{s.deltaFromFirstRound.toFixed(1)}</td>
           </tr>)}</tbody>

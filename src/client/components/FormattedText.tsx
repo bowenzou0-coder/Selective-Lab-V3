@@ -6,7 +6,7 @@ import {
   splitSpeakerPrefix,
 } from '../promptFormatting';
 
-export type FormattedTextVariant = 'prompt' | 'boxedRules' | 'explanation' | 'prose';
+export type FormattedTextVariant = 'prompt' | 'boxedRules' | 'explanation' | 'prose' | 'writing';
 
 interface FormattedTextProps {
   text: string;
@@ -64,6 +64,7 @@ const VARIANT_CONTAINER_CLASS: Record<FormattedTextVariant, string> = {
   // Stimulus (rules, scenario): softer ink and tighter size so it never competes with the stem.
   boxedRules: 'space-y-2 font-sans-text text-[16px] leading-[26px] text-ink-soft',
   explanation: 'space-y-2 text-[16px] leading-[26px] text-ink-soft',
+  writing: 'space-y-2 font-serif-text text-[16px] sm:text-[17px] leading-[25px] text-ink',
   prose: 'reading-prose space-y-3 text-ink',
 };
 

@@ -37,6 +37,7 @@ export function SessionNavigatorDrawer({
     <div
       id={SESSION_NAVIGATOR_ID}
       role="region"
+      className="max-h-[48dvh] overflow-y-auto"
       aria-label={t('session.navigator')}
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || !onClose) return;
@@ -49,7 +50,7 @@ export function SessionNavigatorDrawer({
       <QuestionNavigator
         {...navigatorProps}
         currentIndex={Math.max(0, currentIndex - sectionStart)}
-        onGoIndex={(idx) => onGoIndex(sectionStart + idx)}
+        onGoIndex={(idx) => { onGoIndex(sectionStart + idx); onClose?.(); }}
       />
     </div>
   );
