@@ -79,7 +79,7 @@ Write manifests under `batches/flashcards/<name>.json` (kept out of git via `bat
       "name": "Maths::Formulas & Units",
       "description": "...",
       "section": "MATH",
-      "config": { "newPerDay": 15, "reviewPerDay": 200, "desiredRetention": 0.9 }
+      "config": { "newPerDay": 15, "reviewPerDay": 200, "desiredRetention": 0.94 }
     }
   ],
   "cards": [

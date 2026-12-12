@@ -339,7 +339,8 @@ test('buildStudyQueue interleaves new cards across sections respecting 5/day cap
     deckId: 'd_t',
     nowIso,
   });
-  assert.equal(thinkingExtra.counts.new, 1);
+  // Opening a specific subdeck directly has no new-card cap: all new cards in that subdeck are available.
+  assert.equal(thinkingExtra.counts.new, 2);
 
   const stats = buildFlashcardStats({
     decks,

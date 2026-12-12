@@ -49,7 +49,7 @@ export function clampFlashcardsDailyNewLimit(
 export const DEFAULT_FLASHCARD_DECK_CONFIG: FlashcardDeckConfig = {
   newPerDay: DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT,
   reviewPerDay: 200,
-  desiredRetention: 0.9,
+  desiredRetention: 0.94,
   leechThreshold: 8,
   autoSuspendLeeches: false,
   learningStepsMin: [1, 10],

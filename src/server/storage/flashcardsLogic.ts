@@ -231,10 +231,15 @@ export function buildStudyQueue(input: {
   }
 
   const deckConfig = targetDeckSummary?.config ?? DEFAULT_FLASHCARD_DECK_CONFIG;
-  const effectiveDailyNew = targetDeckSummary
-    ? deckConfig.newPerDay
-    : clampFlashcardsDailyNewLimit(input.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT);
-  const remainingNewBudget = Math.max(0, effectiveDailyNew - newIntroducedToday);
+  // Today's all-decks session respects the user's adjustable daily new cap;
+  // opening a specific deck/subdeck lets the learner study all new cards in it uncapped.
+  const remainingNewBudget = targetDeckSummary
+    ? Number.MAX_SAFE_INTEGER
+    : Math.max(
+        0,
+        clampFlashcardsDailyNewLimit(input.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT) - newIntroducedToday
+      );
+  const effectiveDailyNew = clampFlashcardsDailyNewLimit(input.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT);
   const remainingReviewBudget = Math.max(0, deckConfig.reviewPerDay - reviewsDoneToday);
 
   const learningDueNow: FlashcardWithState[] = [];
