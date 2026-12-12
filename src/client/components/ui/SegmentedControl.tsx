@@ -65,7 +65,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => {
               if (!active) onChange(option.value);
             }}
-            className={`${segmentClassName} cursor-pointer whitespace-nowrap rounded-[9px] font-sans-display text-xs font-semibold transition-[color,background-color,scale] duration-150 ease-out disabled:cursor-not-allowed ${
+            className={`${segmentClassName} cursor-pointer whitespace-nowrap rounded-[9px] font-sans-display text-[13px] font-semibold transition-[color,background-color,scale] duration-150 ease-out disabled:cursor-not-allowed ${
               active
                 ? `${activeText} ${indicator.visible ? '' : pill}`
                 : 'text-ink-soft hover:text-ink disabled:opacity-55'

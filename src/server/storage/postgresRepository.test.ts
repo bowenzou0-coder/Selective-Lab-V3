@@ -15,6 +15,7 @@ import {
   type SkillState,
   type WritingEvaluationRecord,
 } from '../../shared/contracts.ts';
+import { DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT } from '../../shared/flashcards.ts';
 import { V3_STARTER_MANIFEST_EXAMPLE } from '../../shared/v3Schema.ts';
 import { prepareMediaUpload, readMediaBytesFromStorage } from '../mediaService.ts';
 import { createRepository } from './index.ts';
@@ -199,6 +200,31 @@ async function isolatedSchema(t: TestContext) {
     return pool;
   };
 }
+
+test('Postgres flashcard hub matches study counts, deck hierarchy and review history', postgresOnly, async (t) => {
+  const pool = await isolatedSchema(t);
+  const repo = new PostgresRepository(pool());
+  const uid = 'study';
+  await repo.upsertFlashcardDeck({ ownerId: uid, name: 'Maths' });
+  const { card } = await repo.createOrUpdateFlashcard(uid, {
+    deckName: 'Maths::Fractions', front: 'One half', back: '50%', visual: { visualType: 'none', altText: '' },
+  });
+  const initial = await repo.getFlashcardHub(uid);
+  assert.equal(initial.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT);
+  assert.deepEqual(initial.decks.map((d) => d.newCount), [1, 1]);
+  assert.equal(initial.todayQueue.total, 1);
+  assert.equal((await repo.getFlashcardHub('other')).todayQueue.total, 0);
+  const queue = await repo.getFlashcardStudyQueue(uid);
+  assert.ok(queue.items[0].previews?.[3]);
+  assert.deepEqual(queue.items[0].card.visual, card.visual);
+  await repo.submitFlashcardReview(uid, { cardId: card.cardId, rating: 4, durationMs: 2400 });
+  const hub = await repo.getFlashcardHub(uid);
+  assert.equal(hub.stats.todayReviewed, 1);
+  assert.equal(hub.todayQueue.total, 0);
+  assert.deepEqual(hub.decks.map((d) => d.newCount), [0, 0]);
+  await repo.undoLastFlashcardReview(uid);
+  assert.equal((await repo.getFlashcardHub(uid)).todayQueue.total, 1);
+});
 
 test('Postgres concurrent initialization, manifest retries, rollback, and account isolation', postgresOnly, async (t) => {
   const newPool = await isolatedSchema(t);
@@ -635,6 +661,12 @@ test('Postgres canonical backup exports consistent snapshot including daily plan
   const hasConcurrentBatch = liveExport.importBatches.some((b) => b.batchLabel === 'Concurrent Write Batch');
   assert.equal(hasConcurrentQ, hasConcurrentBatch);
 
+  // A separate learner's flashcards must survive backup, restore, and the account deletion below.
+  const { card } = await srcRepo.createOrUpdateFlashcard('learner_cards', {
+    deckName: 'Numbers', front: 'Double six', back: '12',
+  });
+  await srcRepo.submitFlashcardReview('learner_cards', { cardId: card.cardId, rating: 3, durationMs: 1800 });
+
   // Clean export after concurrent writes settled
   const backup = await srcRepo.exportFullBackup();
   assert.equal(backup.schemaVersion, 'v3_canonical_1.0');
@@ -675,7 +707,7 @@ test('Postgres canonical backup exports consistent snapshot including daily plan
   assert.equal(restored.applied.benchmarkReports, 1);
   assert.equal(restored.applied.learnerPreferences, 1);
 
-  // Compare ALL 18 tables and fields between source and destination
+  // Compare all tables and fields between source and destination
   const dstExport = await dstRepo.exportFullBackup();
   assert.deepEqual(dstExport.stimuli, backup.stimuli);
   assert.deepEqual(dstExport.questions, backup.questions);
@@ -761,9 +793,13 @@ test('Postgres canonical backup exports consistent snapshot including daily plan
       preservedQuestionsCount: backup.questions.length,
     });
     const after = await snapshotTableCounts(dstPool);
-    const shared = new Set(['stimuli', 'questions', 'import_batches', 'admin_config_versions', 'media_assets']);
+    const preserved = new Set([
+      'stimuli', 'questions', 'import_batches', 'admin_config_versions', 'media_assets',
+      'flashcard_decks', 'flashcard_cards', 'flashcard_states', 'flashcard_review_logs',
+    ]);
     for (const table of BACKUP_TABLES) {
-      assert.equal(after[table], before[table] - (shared.has(table) ? 0 : 1), table);
+      if (table.startsWith('flashcard_')) assert.equal(before[table], 1, table);
+      assert.equal(after[table], before[table] - (preserved.has(table) ? 0 : 1), table);
     }
     const survivors = await dstRepo.exportFullBackup();
     assert.deepEqual(survivors.users, dstExport.users.filter(user => user.uid !== owner));

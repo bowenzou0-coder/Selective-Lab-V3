@@ -1215,10 +1215,7 @@ export const api = {
         total: number;
         bySection?: Partial<Record<FlashcardSection, number>>;
       };
-      todayReviewed: number;
-      streakDays: number;
-      retentionRate30d: number | null;
-      serverTimeIso: string;
+      stats: FlashcardStatsResponse;
     }>('/api/flashcards/decks'),
   updateFlashcardPreferences: (payload: { dailyNewLimit: number }) =>
     request<{
@@ -1316,6 +1313,7 @@ export const api = {
       total: number;
       page: number;
       pageSize: number;
+      decks: Pick<FlashcardDeckSummary, 'deckId' | 'name'>[];
       allTags: string[];
     }>(`/api/flashcards/cards${suffix}`);
   },
@@ -1363,7 +1361,6 @@ export const api = {
     request<{ ok: boolean; cardId: string }>(`/api/flashcards/cards/${encodeURIComponent(cardId)}`, {
       method: 'DELETE',
     }),
-  getFlashcardStats: () => request<FlashcardStatsResponse>('/api/flashcards/stats'),
   resetFlashcardProgress: (ownerId?: string) =>
     request<{ ok: boolean; ownerId: string; clearedStates: number; clearedLogs: number }>('/api/flashcards/progress/reset', {
       method: 'POST',

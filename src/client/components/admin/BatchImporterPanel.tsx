@@ -207,7 +207,7 @@ export function BatchImporterPanel({
             <h2 className="font-sans-display font-semibold text-[17px] text-ink">
               {t('batch.dirTitle', { count: batches.length })}
             </h2>
-            <p className="text-xs text-ink-soft mt-0.5">
+            <p className="text-sm text-ink-soft mt-0.5">
               {t('batch.dirDesc')}
             </p>
           </div>
@@ -262,9 +262,9 @@ export function BatchImporterPanel({
 
         <div className="border-t border-b border-line divide-y divide-line">
           {loadingBatches ? (
-            <div className="py-8 text-center text-xs text-ink-muted">{t('batch.loading')}</div>
+            <div className="py-8 text-center text-[13px] text-ink-muted">{t('batch.loading')}</div>
           ) : pagedBatches.length === 0 ? (
-            <div className="py-8 text-center text-xs text-ink-muted">
+            <div className="py-8 text-center text-[13px] text-ink-muted">
               {t('batch.empty')}
             </div>
           ) : (
@@ -291,7 +291,7 @@ export function BatchImporterPanel({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft tabular-nums">
                       <span>{t('batch.totalCount', { count: batch.total })}</span>
                       <span className="text-ink font-medium">{t('batch.inPoolCount', { count: batch.live })}</span>
                       <span>{t('batch.unseenCount', { count: batch.unseen })}</span>
@@ -362,7 +362,7 @@ export function BatchImporterPanel({
         </div>
 
         {totalPages > 1 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-muted">
             <span className="tabular-nums">
               {t('batch.showingRange', {
                 start: (page - 1) * PAGE_SIZE + 1,
@@ -404,7 +404,7 @@ export function BatchImporterPanel({
             <h3 className="font-sans-display font-semibold text-[16px] text-ink">
               {t('batch.importTitle')}
             </h3>
-            <p className="text-xs text-ink-soft mt-0.5">
+            <p className="text-sm text-ink-soft mt-0.5">
               {t('batch.importDesc')}
             </p>
           </div>

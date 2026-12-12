@@ -243,7 +243,7 @@ function LearnerScopeBar({
 
                 <div className="max-h-60 overflow-y-auto divide-y divide-shell rounded-[10px] border border-shell">
                   {visibleSearchLearners.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-ink-muted">
+                    <div className="px-3 py-4 text-center text-[13px] text-ink-muted">
                       {t('admin.pickerNoMatches')}
                     </div>
                   ) : (

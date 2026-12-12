@@ -172,7 +172,7 @@ export function DataAndDesignPanel({
 
   return (
     <div className="space-y-6">
-      <p className="rounded-[12px] bg-canvas border border-line px-4 py-2.5 text-xs text-ink-soft">
+      <p className="rounded-[12px] bg-canvas border border-line px-4 py-2.5 text-sm text-ink-soft">
         {t('admin.dataScopeHint')}
       </p>
 
@@ -183,7 +183,7 @@ export function DataAndDesignPanel({
             <h2 className="font-sans-display font-semibold text-[18px] text-ink">
               {learnerName ? t('data.titleForLearner', { name: learnerName }) : t('data.title')}
             </h2>
-            <p className="text-xs text-ink-soft max-w-2xl leading-relaxed">
+            <p className="text-sm text-ink-soft max-w-2xl leading-relaxed">
               {t('data.desc')}
             </p>
           </div>
@@ -196,31 +196,31 @@ export function DataAndDesignPanel({
         </div>
 
         {monitoredStudentId === null ? (
-          <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 text-xs text-ink-soft leading-relaxed">
+          <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 text-sm text-ink-soft leading-relaxed">
             {t('data.catalogEmptyCallout')}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 min-w-0">
-              <div className="text-xs text-ink-muted">{t('data.testSessions')}</div>
+              <div className="text-[13px] text-ink-muted">{t('data.testSessions')}</div>
               <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
                 {loadingCounts ? '—' : counts?.sessionsCount ?? 0}
               </div>
             </div>
             <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 min-w-0">
-              <div className="text-xs text-ink-muted">{t('data.questionAttempts')}</div>
+              <div className="text-[13px] text-ink-muted">{t('data.questionAttempts')}</div>
               <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
                 {loadingCounts ? '—' : counts?.attemptsCount ?? 0}
               </div>
             </div>
             <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 min-w-0">
-              <div className="text-xs text-ink-muted">{t('data.masteryRecords')}</div>
+              <div className="text-[13px] text-ink-muted">{t('data.masteryRecords')}</div>
               <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
                 {loadingCounts ? '—' : counts?.evidenceCount ?? 0}
               </div>
             </div>
             <div className="rounded-[12px] bg-canvas border border-line px-4 py-3 min-w-0">
-              <div className="text-xs text-ink-muted">{t('data.writingSubmissions')}</div>
+              <div className="text-[13px] text-ink-muted">{t('data.writingSubmissions')}</div>
               <div className="mt-0.5 font-serif-display font-normal text-[26px] text-ink tabular-nums">
                 {loadingCounts ? '—' : counts?.writingCount ?? 0}
               </div>
@@ -277,11 +277,11 @@ export function DataAndDesignPanel({
 
             <div className="space-y-1.5">
               {learnerName ? (
-                <p className="text-xs text-ink-soft">
+                <p className="text-sm text-ink-soft">
                   {t('data.scopedToLearner', { name: learnerName })}
                 </p>
               ) : monitoredStudentId === null ? (
-                <p className="text-xs text-ink-muted">
+                <p className="text-[13px] text-ink-muted">
                   {t('data.selectLearnerToReset')}
                 </p>
               ) : null}
@@ -371,7 +371,7 @@ export function DataAndDesignPanel({
                 {t('data.designSpecTitle')}
               </h3>
             </div>
-            <p className="text-xs text-ink-soft">
+            <p className="text-sm text-ink-soft">
               {t('data.designSpecDesc')}
             </p>
           </div>
@@ -410,9 +410,9 @@ export function DataAndDesignPanel({
               {t('data.expandSpec')}
             </button>
           ) : loadingSpec ? (
-            <div className="text-xs text-ink-muted">{t('data.loadingSpec')}</div>
+            <div className="text-[13px] text-ink-muted">{t('data.loadingSpec')}</div>
           ) : !specText ? (
-            <div className="text-xs text-ink-muted">{t('data.specUnavailable')}</div>
+            <div className="text-[13px] text-ink-muted">{t('data.specUnavailable')}</div>
           ) : (
             <>
               <pre
@@ -446,7 +446,7 @@ export function DataAndDesignPanel({
         </div>
 
         {openFlags.length === 0 ? (
-          <p className="text-xs text-ink-muted">{t('data.noFlags')}</p>
+          <p className="text-[13px] text-ink-muted">{t('data.noFlags')}</p>
         ) : (
           <div className="divide-y divide-line border-t border-b border-line">
             {openFlags.map((flag) => (
@@ -490,7 +490,7 @@ export function DataAndDesignPanel({
             <h3 className="font-sans-display font-semibold text-sm text-ink">
               {t('data.diagTitle')}
             </h3>
-            <p className="text-xs text-ink-muted">
+            <p className="text-[13px] text-ink-muted">
               {t('data.diagDesc')}
             </p>
           </div>

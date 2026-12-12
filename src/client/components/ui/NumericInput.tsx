@@ -175,7 +175,7 @@ export function NumericInput({
       {input}
       {suffix && (
         <span
-          className={`self-center whitespace-nowrap ${compact ? 'pr-2 text-[11px]' : 'pr-2.5 text-xs'} text-ink-muted font-medium select-none`}
+          className={`self-center whitespace-nowrap ${compact ? 'pr-2 text-[13px]' : 'pr-2.5 text-sm'} text-ink-muted font-medium select-none`}
           aria-hidden="true"
         >
           {suffix}
@@ -184,7 +184,7 @@ export function NumericInput({
       {showRange && !rangeBelow && (
         <span
           id={rangeId}
-          className="self-center whitespace-nowrap pr-2.5 text-[11px] text-ink-muted tabular-nums select-none"
+          className="self-center whitespace-nowrap pr-2.5 text-[13px] text-ink-muted tabular-nums select-none"
         >
           {rangeText}
         </span>
@@ -209,7 +209,7 @@ export function NumericInput({
   return (
     <div className="w-full space-y-1">
       {field}
-      <p id={rangeId} className="text-[11px] text-ink-muted tabular-nums select-none">
+      <p id={rangeId} className="text-[13px] text-ink-muted tabular-nums select-none">
         {rangeText}
       </p>
     </div>

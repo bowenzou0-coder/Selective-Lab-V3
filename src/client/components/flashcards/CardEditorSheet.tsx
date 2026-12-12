@@ -28,7 +28,7 @@ export interface CardEditorSheetProps {
   /** Prefill for a new card (quick add into a deck, or Save to flashcards from review). */
   draft?: FlashcardDraft | null;
   /** Decks already on screen; loaded on open when omitted. */
-  decks?: FlashcardDeckSummary[];
+  decks?: Pick<FlashcardDeckSummary, 'deckId' | 'name'>[];
   onSaved: (item: FlashcardWithState, mode: 'created' | 'updated') => void;
 }
 
@@ -57,7 +57,7 @@ export function CardEditorSheet({ open, onClose, editing, draft, decks, onSaved 
   const { t } = useI18n();
   const ids = useId();
   const frontRef = useRef<HTMLTextAreaElement>(null);
-  const [loadedDecks, setLoadedDecks] = useState<FlashcardDeckSummary[] | null>(null);
+  const [loadedDecks, setLoadedDecks] = useState<Pick<FlashcardDeckSummary, 'deckId' | 'name'>[] | null>(null);
   const deckList = decks ?? loadedDecks ?? [];
 
   const [deckChoice, setDeckChoice] = useState('');

@@ -27,8 +27,8 @@ interface UsageMeterProps {
 export function UsageMeter({ segments, total, remainder, height = 14, className = '', ariaLabel }: UsageMeterProps) {
   const shown = segments.filter((s) => s.value > 0);
   const remainderValue = Math.max(0, remainder?.value ?? 0);
-  const scale = Math.max(total ?? 0, shown.reduce((acc, s) => acc + s.value, 0) + remainderValue, 1);
   const filled = shown.reduce((acc, s) => acc + s.value, 0);
+  const scale = Math.max(total ?? 0, filled + remainderValue, 1);
   const trackValue = Math.max(0, scale - filled);
   return (
     <div className={className} role="group" aria-label={ariaLabel}>
@@ -38,7 +38,7 @@ export function UsageMeter({ segments, total, remainder, height = 14, className 
         ))}
         {trackValue > 0 && <span className="block h-full bg-track" style={{ flexGrow: trackValue, flexBasis: 0 }} />}
       </div>
-      <ul className="mt-2.5 flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-[13px] text-ink-soft">
+      <ul className="mt-2.5 flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-sm text-ink-soft">
         {shown.map((s) => (
           <li key={s.key} className="inline-flex items-center gap-[7px] whitespace-nowrap">
             <span className={`${s.swatch} h-2.5 w-2.5 shrink-0 rounded-[3px]`} aria-hidden="true" />

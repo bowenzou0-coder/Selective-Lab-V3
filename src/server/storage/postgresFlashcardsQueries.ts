@@ -30,6 +30,7 @@ import {
 import {
   applyUserStateOverlay,
   buildDeckSummaries,
+  buildFlashcardHub,
   buildFlashcardStats,
   buildStudyQueue,
   filterAndPaginateFlashcards,
@@ -131,7 +132,7 @@ async function loadUserFlashcardsStudyPrefs(
     Array.isArray(w) && w.length >= 19 && w.every((n) => typeof n === 'number' && Number.isFinite(n))
       ? (w as number[])
       : undefined;
-  const rawLimit = typeof row.daily_new_limit === 'number' ? row.daily_new_limit : Number(row.daily_new_limit);
+  const rawLimit = row.daily_new_limit == null ? undefined : Number(row.daily_new_limit);
   const dailyNewLimit = Number.isFinite(rawLimit) ? rawLimit : undefined;
   return { fsrsWeights, dailyNewLimit };
 }
@@ -143,7 +144,7 @@ async function loadUserFsrsWeights(
   return (await loadUserFlashcardsStudyPrefs(client, ownerId)).fsrsWeights;
 }
 
-async function loadOwnerFlashcardSnapshot(client: Pool | PoolClient, viewerId: string) {
+async function loadOwnerFlashcardSnapshot(client: Pool | PoolClient, viewerId: string, summaryOnly = false) {
   const owners = viewerId === SHARED_FLASHCARD_OWNER_ID ? [SHARED_FLASHCARD_OWNER_ID] : [viewerId, SHARED_FLASHCARD_OWNER_ID];
   const [decksRes, cardsRes, statesRes] = await Promise.all([
     client.query<{ data: FlashcardDeckRecord }>(
@@ -151,7 +152,10 @@ async function loadOwnerFlashcardSnapshot(client: Pool | PoolClient, viewerId: s
       [owners]
     ),
     client.query<{ data: FlashcardCardRecord }>(
-      'SELECT data FROM flashcard_cards WHERE owner_id = ANY($1::text[]) ORDER BY updated_at DESC, card_id ASC',
+      // Charts and deck counts never need the large inline diagrams or quick-check content.
+      summaryOnly
+        ? "SELECT data - ARRAY['visual', 'backVisual', 'check'] AS data FROM flashcard_cards WHERE owner_id = ANY($1::text[])"
+        : 'SELECT data FROM flashcard_cards WHERE owner_id = ANY($1::text[]) ORDER BY updated_at DESC, card_id ASC',
       [owners]
     ),
     client.query<{ card_id: string; data: FlashcardStateRecord }>(
@@ -267,7 +271,7 @@ export async function pgListFlashcardDecks(
   ownerId: string,
   nowIso = new Date().toISOString()
 ): Promise<FlashcardDeckSummary[]> {
-  const { decks, cards, statesByCardId } = await loadOwnerFlashcardSnapshot(pool, ownerId);
+  const { decks, cards, statesByCardId } = await loadOwnerFlashcardSnapshot(pool, ownerId, true);
   return buildDeckSummaries(decks, cards, statesByCardId, nowIso);
 }
 
@@ -890,27 +894,29 @@ export async function pgResetFlashcardProgress(
   });
 }
 
-export async function pgGetFlashcardStats(
-  pool: Pool,
-  ownerId: string,
-  nowIso = new Date().toISOString()
-): Promise<FlashcardStatsResponse> {
+async function loadStatsSnapshot(pool: Pool, ownerId: string, nowIso: string) {
   const nowMs = Date.parse(nowIso) || Date.now();
   const sinceIso = new Date(nowMs - 366 * 86_400_000).toISOString();
   const [{ decks, cards, statesByCardId }, logsRes] = await Promise.all([
-    loadOwnerFlashcardSnapshot(pool, ownerId),
-    pool.query<{ data: FlashcardReviewLogRecord }>(
-      'SELECT data FROM flashcard_review_logs WHERE owner_id = $1 AND reviewed_at >= $2 ORDER BY reviewed_at DESC',
+    loadOwnerFlashcardSnapshot(pool, ownerId, true),
+    pool.query<{ data: Omit<FlashcardReviewLogRecord, 'prevState'> }>(
+      "SELECT data - 'prevState' AS data FROM flashcard_review_logs WHERE owner_id = $1 AND reviewed_at >= $2",
       [ownerId, sinceIso]
     ),
   ]);
-  return buildFlashcardStats({
-    decks,
-    cards,
-    statesByCardId,
-    logs: logsRes.rows.map((r) => r.data),
-    nowIso,
-  });
+  return { decks, cards, statesByCardId, logs: logsRes.rows.map((r) => r.data), nowIso };
+}
+
+export async function pgGetFlashcardStats(pool: Pool, ownerId: string, nowIso = new Date().toISOString()): Promise<FlashcardStatsResponse> {
+  return buildFlashcardStats(await loadStatsSnapshot(pool, ownerId, nowIso));
+}
+
+export async function pgGetFlashcardHub(pool: Pool, ownerId: string, nowIso = new Date().toISOString()) {
+  const [snapshot, prefs] = await Promise.all([
+    loadStatsSnapshot(pool, ownerId, nowIso),
+    loadUserFlashcardsStudyPrefs(pool, ownerId),
+  ]);
+  return buildFlashcardHub({ ...snapshot, dailyNewLimit: prefs.dailyNewLimit });
 }
 
 export async function pgImportFlashcardsManifest(

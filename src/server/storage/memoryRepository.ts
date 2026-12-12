@@ -49,6 +49,7 @@ import { createInitialFsrsState, previewFsrsRatings, scheduleFsrs, type FsrsRati
 import {
   applyUserStateOverlay,
   buildDeckSummaries,
+  buildFlashcardHub,
   buildFlashcardStats,
   buildStudyQueue,
   filterAndPaginateFlashcards,
@@ -1916,6 +1917,15 @@ export class MemoryRepository implements AppRepository {
     };
     this.flashcardDecks.set(`${ownerId}::${deckId}`, record);
     return record;
+  }
+
+  async getFlashcardHub(ownerId: string, nowIso = new Date().toISOString()) {
+    return structuredClone(buildFlashcardHub({
+      ...this.getOwnerFlashcardData(ownerId),
+      logs: this.flashcardReviewLogs.filter((l) => l.ownerId === ownerId),
+      dailyNewLimit: this.learnerPreferencesByStudent.get(ownerId)?.flashcardsDailyNewLimit,
+      nowIso,
+    }));
   }
 
   async listFlashcardDecks(ownerId: string, nowIso = new Date().toISOString()): Promise<FlashcardDeckSummary[]> {

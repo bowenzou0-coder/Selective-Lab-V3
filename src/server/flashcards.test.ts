@@ -102,6 +102,13 @@ test('Flashcards API strictly enforces Joy Zou + Admin access control', async ()
       fetch(`${srv.baseUrl}/api/flashcards/stats`, { headers: { Cookie: adminCookie } }).then((r) => r.json()),
       fetch(`${srv.baseUrl}/api/flashcards/queue`, { headers: { Cookie: adminCookie } }).then((r) => r.json()),
     ]);
+    const hub = await fetch(`${srv.baseUrl}/api/flashcards/decks`, { headers: { Cookie: joyCookie } }).then((r) => r.json());
+    assert.deepEqual(hub.stats.heatmap, joyStats.heatmap);
+    assert.equal(hub.stats.todayReviewed, 1);
+    assert.equal(hub.todayQueue.total, 0);
+    const page = await fetch(`${srv.baseUrl}/api/flashcards/cards?search=missing-card`, { headers: { Cookie: joyCookie } }).then((r) => r.json());
+    assert.equal(page.items.length, 0);
+    assert.deepEqual(page.decks, hub.decks.map(({ deckId, name }: { deckId: string; name: string }) => ({ deckId, name })));
     assert.equal(joyStats.todayReviewed, 1);
     assert.equal(adminStats.todayReviewed, 0);
     assert.equal(adminQueue.items.length, 1);

@@ -7,7 +7,7 @@ function Figure({ value, label }: { value: string; label: string }) {
   return (
     <div className="min-w-0">
       <p className="font-serif-display text-[30px] leading-[36px] tabular-nums text-ink">{value}</p>
-      <p className="mt-0.5 text-[13px] leading-[18px] text-ink-muted">{label}</p>
+      <p className="mt-0.5 text-sm leading-5 text-ink-muted">{label}</p>
     </div>
   );
 }
@@ -76,7 +76,7 @@ function ReviewHeatmap({ stats }: { stats: FlashcardStatsResponse }) {
           })
         )}
       </div>
-      <p aria-hidden="true" className="min-h-[18px] text-[13px] leading-[18px] tabular-nums text-ink-soft">
+      <p aria-hidden="true" className="min-h-[18px] text-sm leading-5 tabular-nums text-ink-soft">
         {active ? describe(active) : t('flash.heatmapCaption', { count: total })}
       </p>
     </div>
@@ -91,25 +91,21 @@ function DueForecast({ stats }: { stats: FlashcardStatsResponse }) {
   const total = days.reduce((sum, d) => sum + d.dueCount, 0);
   return (
     <figure className="min-w-0" aria-label={t('flash.forecastAria', { count: total })}>
-      <ol className="grid h-[140px] grid-cols-7 items-end gap-2">
+      <ol className="grid h-[140px] grid-cols-7 items-end gap-1 sm:gap-2">
         {days.map((day, i) => {
           const pct = day.dueCount > 0 ? Math.max(4, Math.round((day.dueCount / max) * 100)) : 0;
           const label =
             i === 0 ? t('flash.forecastToday') : formatDayKey(day.date, locale, { weekday: 'short' });
           return (
             <li key={day.date} className="flex h-full min-w-0 flex-col items-center justify-end gap-1.5">
-              <span className="font-sans-display text-[13px] font-semibold tabular-nums text-ink">
-                {day.dueCount}
-              </span>
-              <span className="flex w-full max-w-[28px] flex-1 items-end">
-                <span
-                  aria-hidden="true"
-                  className={`block w-full rounded-t-[4px] ${
-                    day.dueCount === 0 ? 'h-px bg-line-strong' : i === 0 ? 'bg-ink' : 'bg-seen'
-                  }`}
-                  style={day.dueCount > 0 ? { height: `${pct}%` } : undefined}
-                />
-              </span>
+              <div className="relative flex w-full max-w-[28px] flex-1 items-end">
+                <div className="relative w-full" style={{ height: `${pct * 0.75}%` }}>
+                  <span className="absolute bottom-full left-1/2 -translate-x-1/2 pb-1 text-sm font-medium tabular-nums text-ink">
+                    {day.dueCount}
+                  </span>
+                  <span aria-hidden="true" className={`block w-full rounded-t-[4px] ${day.dueCount === 0 ? 'h-px bg-line-strong' : i === 0 ? 'bg-ink' : 'bg-seen'}`} style={{ height: day.dueCount ? '100%' : undefined }} />
+                </div>
+              </div>
               <span className={`truncate text-[12.5px] leading-4 ${i === 0 ? 'font-medium text-ink' : 'text-ink-muted'}`}>
                 {label}
               </span>
@@ -151,7 +147,7 @@ export const FlashcardStatsPanel = memo(function FlashcardStatsPanel({ stats }: 
       <div className="min-w-0 space-y-5 lg:border-l lg:border-line lg:pl-10">
         <h2 className="font-sans-display text-[20px] font-semibold leading-[26px] text-ink">{t('flash.forecastTitle')}</h2>
         <DueForecast stats={stats} />
-        <p className="text-[13px] leading-[18px] text-ink-muted">
+        <p className="text-sm leading-5 text-ink-muted">
           {t('flash.collectionSummary', {
             total: stats.totalCards,
             mastered: stats.masteredCards,
@@ -159,7 +155,7 @@ export const FlashcardStatsPanel = memo(function FlashcardStatsPanel({ stats }: 
           })}
         </p>
         {(checkPct !== null || medianSec !== null) && (
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-[18px] tabular-nums text-ink-soft">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm leading-5 tabular-nums text-ink-soft">
             {checkPct !== null && (
               <span>{t('flash.integrityChecks', { pct: checkPct, passed: checkPassed, total: checkTotal })}</span>
             )}

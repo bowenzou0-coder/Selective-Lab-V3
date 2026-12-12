@@ -301,7 +301,7 @@ export function LearnerOverrideCard({
               </span>
             </span>
           </div>
-          <p className="text-xs text-ink-soft">{t('admin.overrideSub')}</p>
+          <p className="text-sm text-ink-soft">{t('admin.overrideSub')}</p>
         </div>
 
         <SegmentedControl
@@ -317,7 +317,7 @@ export function LearnerOverrideCard({
       </div>
 
       {loadingLearner ? (
-        <div className="py-6 text-xs text-ink-muted">{t('cfg.loading')}</div>
+        <div className="py-6 text-[13px] text-ink-muted">{t('cfg.loading')}</div>
       ) : (
         <>
           {learnerForm.autoCalibrate.enabled ? (
@@ -357,7 +357,7 @@ export function LearnerOverrideCard({
                   <span className="text-xs font-sans-display font-semibold text-ink">
                     {t('cfg.writingScheduling')}
                   </span>
-                  <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-sm text-ink-soft cursor-pointer">
                     <input
                       type="checkbox"
                       checked={learnerForm.autoCalibrate.includeWriting}
@@ -418,7 +418,7 @@ export function LearnerOverrideCard({
                         ))}
                       </div>
                     )}
-                    <p className="text-xs text-ink-soft leading-relaxed">{todayPlan.rationale}</p>
+                    <p className="text-sm text-ink-soft leading-relaxed">{todayPlan.rationale}</p>
                   </div>
                 )}
               </div>
@@ -426,7 +426,7 @@ export function LearnerOverrideCard({
           ) : (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-ink-soft">{t('cfg.manualDesc')}</p>
+                <p className="text-sm text-ink-soft">{t('cfg.manualDesc')}</p>
                 <span className="px-2.5 py-0.5 rounded-full bg-shell text-xs font-medium text-ink tabular-nums">
                   {t('cfg.questionsPerDay', { count: learnerManualTotal })}
                 </span>

@@ -142,7 +142,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
     setServerCanUndo(res.canUndo);
     if (res.deck) setDeckName(res.deck.name);
     setRevealed(false);
-    triedRefillRef.current = false;
+    triedRefillRef.current = res.items.length === 0;
     return res;
   }, [deckId]);
 
@@ -532,11 +532,12 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
       {/* 60px header */}
-      <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-line bg-white px-3 sm:px-5">
+      <header className="flex min-h-[60px] shrink-0 items-center gap-1.5 sm:gap-3 border-b border-line bg-white px-3 sm:px-5">
         <button
           type="button"
           onClick={() => onNavigate('/flashcards')}
-          className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 font-sans-display text-[14px] font-semibold text-ink-soft transition-tactile hover:bg-stone hover:text-ink"
+          aria-label={t('flash.backToDecks')}
+          className="inline-flex min-h-11 min-w-11 justify-center shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 font-sans-display text-[14px] font-semibold text-ink-soft transition-tactile hover:bg-stone hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">{t('flash.backToDecks')}</span>
@@ -544,7 +545,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
         <span aria-hidden="true" className="hidden h-5 w-px bg-line sm:block" />
         <h1 className="min-w-0 flex-1 truncate font-sans-display text-[16px] font-semibold text-ink">{title}</h1>
 
-        <dl className="flex shrink-0 items-center gap-3 font-sans-display text-[13px] sm:gap-4" aria-live="polite">
+        <dl className="flex shrink-0 items-center gap-3 font-sans-display text-sm sm:gap-4" aria-live="polite">
           {(
             [
               [t('flash.countNew'), counts.new, 'text-thinking-text'],
@@ -567,6 +568,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
             type="button"
             onClick={() => void undo()}
             disabled={!canUndo || undoing || Boolean(pendingCheck)}
+            aria-label={t('flash.undo')}
             aria-keyshortcuts="Z Meta+Z Control+Z"
             title={`${t('flash.undo')} (Z)`}
             className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-3 font-sans-display text-[14px] font-semibold text-ink-soft transition-tactile hover:bg-stone hover:text-ink disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
@@ -678,7 +680,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
       <div
         className={`flex min-h-0 flex-1 justify-center overflow-y-auto px-5 sm:px-8 ${
           !loadError && (queue === null || pendingCheck || current)
-            ? 'items-start pt-5 pb-4 sm:pt-6 md:pt-8'
+            ? 'items-start pt-7 pb-5 sm:pt-[clamp(2rem,8dvh,6rem)]'
             : 'items-center py-6'
         }`}
         onClick={handleStageClick}
@@ -777,7 +779,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
           <article
             key={currentKey}
             aria-label={t('flash.cardAria')}
-            className={`relative w-full max-w-[720px] ${
+            className={`relative w-full max-w-[720px] [overflow-wrap:anywhere] ${
               revealed || !revealReady ? '' : 'cursor-pointer'
             }`}
           >
@@ -848,7 +850,7 @@ export function ReviewRoom({ deckId, onNavigate }: { deckId?: string; onNavigate
                       onClick={() => rate(rating)}
                       aria-keyshortcuts={String(rating)}
                       aria-label={interval ? t('flash.rateAria', { label, interval }) : label}
-                      className={`flex h-14 cursor-pointer flex-col items-center justify-center rounded-[12px] font-sans-display transition-tactile disabled:cursor-default disabled:opacity-55 ${className}`}
+                      className={`flex h-14 cursor-pointer flex-col items-center justify-center rounded-[12px] font-sans-display transition-tactile disabled:cursor-default disabled:opacity-80 ${className}`}
                     >
                       <span className={`text-sm font-medium leading-5 tabular-nums ${rating === 3 ? 'text-white' : 'text-ink-soft'}`}>
                         {interval || ' '}

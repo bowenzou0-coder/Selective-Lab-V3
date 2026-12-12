@@ -304,7 +304,7 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
             {loading ? (
               <Skeleton className="mt-2 h-[14px] w-[30ch] max-w-full" />
             ) : (
-              <p className="mt-1 text-[14px] text-ink-soft">
+              <p className="mt-1 text-[15px] text-ink-soft">
                 {dailyTotalQuestions > 0
                   ? t('home.todayPlanLine', {
                       total: dailyTotalQuestions,
@@ -327,23 +327,23 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
           </button>
         </div>
 
-        <div className="mt-7 grid grid-cols-2 @[600px]:grid-cols-3 gap-x-6 gap-y-6 items-start">
-          <div className="col-span-2 @[600px]:col-span-1 min-w-0">
-            <div className="font-sans-display font-semibold text-[52px] @[600px]:text-[64px] @[900px]:text-[80px] leading-[0.9] tracking-[-0.045em] text-ink tabular-nums">
+        <div className="mt-6 grid grid-cols-3 gap-3 sm:gap-6 items-start">
+          <div className="min-w-0">
+            <div className="font-serif-display text-[34px] @[600px]:text-[48px] @[900px]:text-[56px] leading-none tracking-[-0.025em] text-ink tabular-nums">
               {loading ? <Skeleton className="h-[0.9em] w-[1.6ch]" /> : todayMinutes}
-              <span className="ml-1 text-[22px] @[600px]:text-[30px] tracking-[-0.02em] text-ink-soft">{t('time.minuteUnit')}</span>
+              <span className="ml-1 font-sans-display text-[16px] @[600px]:text-[22px] font-medium text-ink-soft">{t('time.minuteUnit')}</span>
             </div>
-            <p className="mt-2.5 text-[14px] text-ink-soft">{t('home.ofDailyGoal', { min: dailyGoalMinutes })}</p>
+            <p className="mt-1.5 text-sm sm:text-[15px] text-ink-soft">{t('home.ofDailyGoal', { min: dailyGoalMinutes })}</p>
           </div>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-end gap-x-3.5 gap-y-2">
-              <div className="font-sans-display font-semibold text-[40px] @[600px]:text-[64px] @[900px]:text-[80px] leading-[0.9] tracking-[-0.045em] text-ink tabular-nums">
+              <div className="font-serif-display text-[34px] @[600px]:text-[48px] @[900px]:text-[56px] leading-none tracking-[-0.025em] text-ink tabular-nums">
                 {loading ? <Skeleton className="h-[0.9em] w-[1.2ch]" /> : streakDays}
-                <span className="ml-1 text-[20px] @[600px]:text-[30px] tracking-[-0.02em] text-ink-soft">{t('time.dayUnit')}</span>
+                <span className="ml-1 font-sans-display text-[16px] @[600px]:text-[22px] font-medium text-ink-soft">{t('time.dayUnit')}</span>
               </div>
               {weekActivity && (
-                <div className="flex items-end gap-1 pb-[3px]">
+                <div className="hidden @[600px]:flex items-end gap-1 pb-[3px]">
                   {weekActivity.map((active, i) => (
                     <span
                       key={i}
@@ -355,7 +355,7 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
                 </div>
               )}
             </div>
-            <p className="mt-2.5 text-[14px] text-ink-soft flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="mt-1.5 text-sm sm:text-[15px] text-ink-soft flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>{t('home.studyStreak')}</span>
               {!loading && (streakShields > 0 || data?.streakShieldUsedRecently) && (
                 <span title={t('home.streakShieldHint')} className="inline-flex items-center gap-1 text-[12.5px] text-ink-muted">
@@ -367,11 +367,11 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
           </div>
 
           <div className="min-w-0">
-            <div className="font-sans-display font-semibold text-[40px] @[600px]:text-[64px] @[900px]:text-[80px] leading-[0.9] tracking-[-0.045em] text-ink tabular-nums">
+            <div className="font-serif-display text-[34px] @[600px]:text-[48px] @[900px]:text-[56px] leading-none tracking-[-0.025em] text-ink tabular-nums">
               {loading ? <Skeleton className="h-[0.9em] w-[1.2ch]" /> : todayDone}
-              <span className="ml-0.5 text-[20px] @[600px]:text-[30px] tracking-[-0.02em] text-ink-soft">/{dailyTargetQs}</span>
+              <span className="ml-0.5 font-sans-display text-[16px] @[600px]:text-[22px] font-medium text-ink-soft">/{dailyTargetQs}</span>
             </div>
-            <p className="mt-2.5 text-[14px] text-ink-soft inline-flex items-center gap-1.5">
+            <p className="mt-1.5 text-sm sm:text-[15px] text-ink-soft inline-flex items-center gap-1.5">
               {dailyComplete && <CheckCircle2 className="w-4 h-4 text-mastered-text shrink-0" aria-hidden="true" />}
               {dailyComplete ? t('home.questionsTodayDone') : t('home.questionsTodayLeft', { remaining: remainingTodayQs })}
             </p>
@@ -384,7 +384,7 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
         </div>
 
         <UsageMeter
-          className="mt-7"
+          className="mt-5"
           ariaLabel={t('home.minutesTodayAria')}
           segments={minuteSegments}
           total={Math.max(dailyGoalMinutes * 60, spentSeconds)}
@@ -396,7 +396,7 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
         />
 
         {focusPlan && focusPlan.focusSkillIds.length > 0 ? (
-          <div className="mt-6 -mx-5 sm:-mx-7 px-5 sm:px-7 py-4 border-t border-line flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px]">
+          <div className="mt-5 -mx-5 sm:-mx-7 px-5 sm:px-7 py-4 bg-canvas/60 border-t border-line flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px]">
             <h3 className="font-sans-display font-semibold text-ink">{t('home.focusTitle')}</h3>
             {focusPlan.focusSkillIds.map((skillId) => {
               const sec = skillSection(skillId);
@@ -524,7 +524,7 @@ export function HomeView({ onOpenSession, onNavigate, onOnboardingEligible }: Ho
                 <button
                   type="button"
                   onClick={() => onOpenSession(s.sessionId, s.status === 'in_progress')}
-                  className="min-h-11 sm:min-h-9 px-3.5 text-[13.5px] font-sans-display font-semibold rounded-[10px] border border-line-strong bg-white hover:bg-shell text-ink cursor-pointer whitespace-nowrap shrink-0 transition-tactile"
+                  className="min-h-11 px-3.5 text-[13.5px] font-sans-display font-semibold rounded-[10px] border border-line-strong bg-white hover:bg-shell text-ink cursor-pointer whitespace-nowrap shrink-0 transition-tactile"
                 >
                   {s.status === 'submitted' ? t('home.review') : t('home.resume')}
                 </button>

@@ -101,7 +101,7 @@ export function LearnersPanel({
             <h2 className="font-sans-display font-semibold text-[18px] text-ink">
               {t('learners.panelTitle')}
             </h2>
-            <p className="text-xs text-ink-soft leading-relaxed">
+            <p className="text-sm text-ink-soft leading-relaxed">
               {t('learners.panelDesc')}
             </p>
           </div>
@@ -123,7 +123,7 @@ export function LearnersPanel({
         </div>
 
         {studentCount === 0 && (
-          <div className="px-4 py-3 rounded-[12px] bg-canvas border border-line text-xs text-ink-soft leading-relaxed">
+          <div className="px-4 py-3 rounded-[12px] bg-canvas border border-line text-sm text-ink-soft leading-relaxed">
             {t('learners.noStudentsYetHint')}
           </div>
         )}
@@ -206,7 +206,7 @@ export function LearnersPanel({
                 <tr>
                   <td colSpan={10} className="px-4 py-10 text-center">
                     <div className="space-y-3">
-                      <p className="text-xs text-ink-muted">{t('learners.noFilterMatches')}</p>
+                      <p className="text-[13px] text-ink-muted">{t('learners.noFilterMatches')}</p>
                       {hasActiveFilters && (
                         <button
                           type="button"
@@ -346,7 +346,7 @@ export function LearnersPanel({
         </div>
 
         {filteredLearners.length > LEARNERS_PAGE_SIZE && (
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-soft tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-soft tabular-nums">
             <span>
               {t('learners.paginationShowing', {
                 start: pageStart + 1,
@@ -392,7 +392,7 @@ export function LearnersPanel({
               <div className="font-sans-display font-semibold text-xs text-ink">
                 {t('learners.catalogCardTitle')}
               </div>
-              <p className="text-xs text-ink-soft leading-relaxed">
+              <p className="text-sm text-ink-soft leading-relaxed">
                 {t('learners.catalogCardDesc')}
               </p>
             </div>
@@ -442,7 +442,7 @@ export function LearnersPanel({
         }}
       >
         {pendingDelete && (
-          <p className="text-xs text-ink-soft leading-relaxed">
+          <p className="text-sm text-ink-soft leading-relaxed">
             {t('learners.deleteModalBody', {
               sessions: pendingDelete.sessionsCount,
               attempts: pendingDelete.attemptsCount,

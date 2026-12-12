@@ -9,7 +9,6 @@ import {
   type AuthState,
   type CachedResourceKey,
 } from './client/api';
-import { AdminPasswordGate, StudentPinGate } from './client/components/AuthGates';
 import { ErrorBoundary } from './client/components/ErrorBoundary';
 import { createSession, loadSessionPlayer } from './client/sessionLaunch';
 import { StudioShell } from './client/components/TopNav';
@@ -21,7 +20,10 @@ const loadAdminView = () => import('./client/components/AdminView');
 const loadBenchmarksView = () => import('./client/components/BenchmarksView');
 const loadProgressView = () => import('./client/components/ProgressView');
 const loadSettingsView = () => import('./client/components/SettingsView');
-const loadFlashcardsView = () => import('./client/components/FlashcardsView');
+const loadDeckHub = () => import('./client/components/flashcards/DeckHub');
+const loadCardBrowser = () => import('./client/components/flashcards/CardBrowser');
+const loadReviewRoom = () => import('./client/components/flashcards/ReviewRoom');
+const AuthGate = lazy(() => import('./client/components/AuthGates').then((m) => ({ default: m.AuthGate })));
 const loadOnboardingTour = () => import('./client/components/OnboardingTour');
 const loadGuidedSampleExam = () => import('./client/components/onboarding/GuidedSampleExamView');
 const HomeView = lazy(() => loadHomeView().then((m) => ({ default: m.HomeView })));
@@ -29,7 +31,9 @@ const AdminView = lazy(() => loadAdminView().then((m) => ({ default: m.AdminView
 const BenchmarksView = lazy(() => loadBenchmarksView().then((m) => ({ default: m.BenchmarksView })));
 const ProgressView = lazy(() => loadProgressView().then((m) => ({ default: m.ProgressView })));
 const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
-const FlashcardsView = lazy(() => loadFlashcardsView().then((m) => ({ default: m.FlashcardsView })));
+const DeckHub = lazy(() => loadDeckHub().then((m) => ({ default: m.DeckHub })));
+const CardBrowser = lazy(() => loadCardBrowser().then((m) => ({ default: m.CardBrowser })));
+const ReviewRoom = lazy(() => loadReviewRoom().then((m) => ({ default: m.ReviewRoom })));
 const OnboardingTour = lazy(() => loadOnboardingTour().then((m) => ({ default: m.OnboardingTour })));
 const GuidedSampleExamView = lazy(() =>
   loadGuidedSampleExam().then((m) => ({ default: m.GuidedSampleExamView }))
@@ -41,7 +45,9 @@ const PREFETCH_ROUTES: Record<string, { data?: CachedResourceKey; chunk?: () => 
   '/benchmarks': { data: 'benchmarks', chunk: loadBenchmarksView },
   '/progress': { data: 'progress', chunk: loadProgressView },
   '/settings': { data: 'settings', chunk: loadSettingsView },
-  '/flashcards': { chunk: loadFlashcardsView },
+  '/flashcards': { chunk: loadDeckHub },
+  '/flashcards/browse': { chunk: loadCardBrowser },
+  '/tutorial-exam': { chunk: loadGuidedSampleExam },
 };
 
 
@@ -122,12 +128,10 @@ export default function App() {
     let active = true;
     // Start downloading the landing route chunk in parallel with auth verification to eliminate the boot waterfall.
     const initialPath = window.location.pathname || '/';
-    if (initialPath === '/') void loadHomeView().catch(() => undefined);
-    else if (initialPath.startsWith('/progress')) void loadProgressView().catch(() => undefined);
-    else if (initialPath.startsWith('/benchmarks')) void loadBenchmarksView().catch(() => undefined);
-    else if (initialPath.startsWith('/settings')) void loadSettingsView().catch(() => undefined);
-    else if (initialPath.startsWith('/session/')) void loadSessionPlayer().catch(() => undefined);
-    else if (initialPath.startsWith('/flashcards')) void loadFlashcardsView().catch(() => undefined);
+    const loadRoute = initialPath.startsWith('/session/') ? loadSessionPlayer
+      : parseFlashcardsStudyPath(initialPath) ? loadReviewRoom
+      : PREFETCH_ROUTES[initialPath]?.chunk;
+    void loadRoute?.().catch(() => undefined);
 
     api.getMe()
       .then((identity) => {
@@ -187,6 +191,22 @@ export default function App() {
     },
     [auth]
   );
+
+  // Warm the other student tabs once the current page has had a chance to paint.
+  // No learner data is requested until navigation intent, and metered users can opt out.
+  useEffect(() => {
+    if (!auth?.authenticated || auth.activeSessionId || !PREFETCH_ROUTES[path]) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
+    const timer = window.setTimeout(() => {
+      for (const [href, route] of Object.entries(PREFETCH_ROUTES)) {
+        if (href !== path && (route.data || (auth.flashcardsEnabled && href === '/flashcards'))) {
+          void route.chunk?.().catch(() => undefined);
+        }
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [auth?.authenticated, auth?.activeSessionId, auth?.flashcardsEnabled, path]);
 
   // Start a direct tab visit's data request while React loads its route chunk.
   useEffect(() => {
@@ -367,7 +387,7 @@ export default function App() {
   const flashcardsEnabled = Boolean(auth?.authenticated && auth.flashcardsEnabled);
   const isFlashcardsRoute = flashcardsEnabled && /^\/flashcards(?:\/|$)/.test(effectivePath);
   // Full-viewport review room (no studio sidebar), like the Quiet Exam Room.
-  const isFlashcardsStudyRoute = isFlashcardsRoute && parseFlashcardsStudyPath(effectivePath) !== null;
+  const study = isFlashcardsRoute ? parseFlashcardsStudyPath(effectivePath) : null;
   const sessionMatch = effectivePath.match(/^\/session\/([^/]+)$/);
   const speedInsightsRoute = sessionMatch
     ? '/session/[sessionId]'
@@ -375,7 +395,7 @@ export default function App() {
       ? '/tutorial-exam'
       : isAdminRoute
         ? '/admin'
-        : isFlashcardsStudyRoute
+        : study
           ? '/flashcards/study'
           : isFlashcardsRoute
             ? '/flashcards'
@@ -416,55 +436,27 @@ export default function App() {
       </div>
     );
   } else if (!auth?.authenticated) {
-    // Gate unauthenticated visitors
-    if (isAdminRoute) {
-      content = (
-        <>
-          {demoBanner}
-          <AdminPasswordGate
-            localDevPinEnabled={localDevPinEnabled}
-            initialError={authError}
-            initialNotice={authNotice}
-            onAuthenticated={onAuthenticated}
-            onBackHome={() => navigate('/')}
-          />
-        </>
-      );
-    } else {
-      content = (
-        <>
-          {demoBanner}
-          <StudentPinGate
-            localDevPinEnabled={localDevPinEnabled}
-            initialError={authError}
-            initialNotice={authNotice}
-            onAuthenticated={onAuthenticated}
-            onGoAdmin={() => navigate('/admin')}
-          />
-        </>
-      );
-    }
-  } else if (isTutorialExamRoute) {
-    // Interactive Guided Sample Exam + Review walkthrough (100% sandboxed, zero stats touched)
-    // Full-viewport exam rooms skip the demo banner so the pinned footer stays on screen.
     content = (
-      <>
-        <ErrorBoundary resetKey={effectivePath} fullPage>
-          <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
-            <GuidedSampleExamView
-              onExitStudio={handleExitTutorialExam}
-              onStartCalibration={handleStartCalibration}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      </>
+      <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+        {demoBanner}
+        <AuthGate
+          key={isAdminRoute ? 'admin' : 'student'}
+          admin={isAdminRoute}
+          localDevPinEnabled={localDevPinEnabled}
+          initialError={authError}
+          initialNotice={authNotice}
+          onAuthenticated={onAuthenticated}
+          onSwitch={() => navigate(isAdminRoute ? '/' : '/admin')}
+        />
+      </Suspense>
     );
-  } else if (sessionMatch) {
-    // Quiet Exam Room — drop the Oat Studio sidebar completely during active sessions
+  } else if (isTutorialExamRoute || sessionMatch || study) {
     content = (
-      <>
-        <ErrorBoundary resetKey={effectivePath} fullPage>
-          <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+      <ErrorBoundary resetKey={effectivePath} fullPage>
+        <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+          {study ? (
+            <ReviewRoom key={study.deckId ?? 'all'} deckId={study.deckId} onNavigate={navigate} />
+          ) : sessionMatch ? (
             <SessionPlayerView
               key={`${auth.studentId}:${sessionMatch[1]}`}
               sessionId={decodeURIComponent(sessionMatch[1])}
@@ -475,16 +467,9 @@ export default function App() {
               onActiveSessionCleared={handleActiveSessionCleared}
               onLaunchSession={handleOpenSession}
             />
-          </Suspense>
-        </ErrorBoundary>
-      </>
-    );
-  } else if (isFlashcardsStudyRoute) {
-    // Quiet Review Room — no sidebar, the study room fills the viewport.
-    content = (
-      <ErrorBoundary resetKey={effectivePath} fullPage>
-        <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
-          <FlashcardsView path={effectivePath} onNavigate={navigate} />
+          ) : (
+            <GuidedSampleExamView onExitStudio={handleExitTutorialExam} onStartCalibration={handleStartCalibration} />
+          )}
         </Suspense>
       </ErrorBoundary>
     );
@@ -502,49 +487,30 @@ export default function App() {
         banner={banner}
       >
         <ErrorBoundary resetKey={effectivePath}>
-          {isAdminRoute && auth.role === 'admin' ? (
-            <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
-              <AdminView
-                currentUserId={auth.studentId}
-                onOpenSession={(id) => navigate(`/session/${id}`)}
-              />
-            </Suspense>
-          ) : isFlashcardsRoute ? (
-            <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
-              <FlashcardsView path={effectivePath} onNavigate={navigate} />
-            </Suspense>
-          ) : effectivePath.startsWith('/settings') ? (
-            <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
-              <SettingsView
-                onAccountDeleted={handleAccountDeleted}
-                onReplayTour={handleReplayTour}
-              />
-            </Suspense>
-          ) : effectivePath.startsWith('/benchmarks') ? (
-            <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
-              <BenchmarksView
-                isAdmin={auth.role === 'admin'}
-                onOpenSession={handleOpenSession}
-              />
-            </Suspense>
-          ) : effectivePath.startsWith('/progress') ? (
-            <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+          <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+            {isAdminRoute && auth.role === 'admin' ? (
+              <AdminView currentUserId={auth.studentId} onOpenSession={(id) => navigate(`/session/${id}`)} />
+            ) : isFlashcardsRoute ? (
+              /^\/flashcards\/browse\/?$/.test(effectivePath) ? <CardBrowser onNavigate={navigate} /> : <DeckHub onNavigate={navigate} />
+            ) : effectivePath.startsWith('/settings') ? (
+              <SettingsView onAccountDeleted={handleAccountDeleted} onReplayTour={handleReplayTour} />
+            ) : effectivePath.startsWith('/benchmarks') ? (
+              <BenchmarksView isAdmin={auth.role === 'admin'} onOpenSession={handleOpenSession} />
+            ) : effectivePath.startsWith('/progress') ? (
               <ProgressView
                 onOpenSession={(id) => navigate(`/session/${id}`)}
                 onLaunchSession={handleOpenSession}
                 onNavigate={navigate}
               />
-            </Suspense>
-          ) : (
-            <Suspense fallback={<RouteFallback label={t('app.loading')} />}>
+            ) : (
               <HomeView
                 key={auth.studentId}
                 onOpenSession={handleOpenSession}
                 onNavigate={navigate}
                 onOnboardingEligible={handleOnboardingEligible}
               />
-            </Suspense>
-          )}
+            )}
+          </Suspense>
         </ErrorBoundary>
         {tourOpen && !auth.activeSessionId && (
           <ErrorBoundary resetKey={`${effectivePath}:tour`}>

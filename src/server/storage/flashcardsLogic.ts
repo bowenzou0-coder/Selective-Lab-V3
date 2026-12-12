@@ -18,28 +18,11 @@ import {
   type FlashcardWithState,
 } from '../../shared/flashcards.ts';
 
-const MS_PER_DAY = 86_400_000;
-const SYDNEY_TZ = 'Australia/Sydney';
+import { getSydneyDateString as localDayKey, SYDNEY_TIME_ZONE as SYDNEY_TZ } from '../../shared/sydneyDate.ts';
+export { localDayKey };
 
-/** YYYY-MM-DD in Australia/Sydney (falls back to UTC if Intl fails). */
-export function localDayKey(isoOrMs: string | number): string {
-  const date = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
-  if (Number.isNaN(date.getTime())) return new Date().toISOString().slice(0, 10);
-  try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: SYDNEY_TZ,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(date);
-    const y = parts.find((p) => p.type === 'year')?.value ?? '1970';
-    const m = parts.find((p) => p.type === 'month')?.value ?? '01';
-    const d = parts.find((p) => p.type === 'day')?.value ?? '01';
-    return `${y}-${m}-${d}`;
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-}
+const MS_PER_DAY = 86_400_000;
+const weekday = new Intl.DateTimeFormat('en-AU', { timeZone: SYDNEY_TZ, weekday: 'short' });
 
 export function isBuried(card: FlashcardCardRecord, nowMs: number): boolean {
   if (!card.buriedUntilIso) return false;
@@ -135,65 +118,42 @@ export function buildDeckSummaries(
   nowIso: string
 ): FlashcardDeckSummary[] {
   const nowMs = Date.parse(nowIso) || Date.now();
-  const deckById = new Map(decks.map((d) => [d.deckId, d]));
-
-  return decks
-    .filter((d) => !d.archived)
-    .map((deck) => {
-      let totalCards = 0;
-      let newCount = 0;
-      let learningCount = 0;
-      let dueCount = 0;
-      let suspendedCount = 0;
-      let leechCount = 0;
-      let masteredCount = 0;
-
-      for (const card of cards) {
-        const cardDeck = deckById.get(card.deckId);
-        if (!cardDeck || !deckMatchesScope(cardDeck.name, deck.name)) continue;
-        totalCards++;
-        const state = getOrCreateStateRecord(card, statesByCardId, nowIso);
-        if (isCardLeech(state, cardDeck)) leechCount++;
-        if (card.suspended) {
-          suspendedCount++;
-          continue;
-        }
-        if (state.state === 'review' && state.scheduledDays >= 21) {
-          masteredCount++;
-        }
-        if (isBuried(card, nowMs)) continue;
-
-        if (state.state === 'new') {
-          newCount++;
-        } else if (state.state === 'learning' || state.state === 'relearning') {
-          learningCount++;
-        } else {
-          const dueMs = Date.parse(state.dueAtIso);
-          if (!Number.isFinite(dueMs) || dueMs <= nowMs) {
-            dueCount++;
-          }
-        }
+  const summaries = decks.filter((deck) => !deck.archived).map((deck) => ({
+    ...deck, totalCards: 0, newCount: 0, learningCount: 0, dueCount: 0,
+    suspendedCount: 0, leechCount: 0, masteredCount: 0,
+  }));
+  // Resolve each deck's parent chain once. A card contributes to its deck and every visible ancestor.
+  const scopes = new Map(decks.map((deck) => [
+    deck.deckId, { deck, targets: summaries.filter((s) => deckMatchesScope(deck.name, s.name)) },
+  ]));
+  for (const card of cards) {
+    const scope = scopes.get(card.deckId);
+    if (!scope) continue;
+    const state = getOrCreateStateRecord(card, statesByCardId, nowIso);
+    const leech = isCardLeech(state, scope.deck);
+    const buried = isBuried(card, nowMs);
+    for (const summary of scope.targets) {
+      summary.totalCards++;
+      if (leech) summary.leechCount++;
+      if (card.suspended) {
+        summary.suspendedCount++;
+        continue;
       }
-
-      return {
-        ...deck,
-        totalCards,
-        newCount,
-        learningCount,
-        dueCount,
-        suspendedCount,
-        leechCount,
-        masteredCount,
-      };
-    })
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+      if (state.state === 'review' && state.scheduledDays >= 21) summary.masteredCount++;
+      if (buried) continue;
+      if (state.state === 'new') summary.newCount++;
+      else if (state.state === 'learning' || state.state === 'relearning') summary.learningCount++;
+      else if (!(Date.parse(state.dueAtIso) > nowMs)) summary.dueCount++;
+    }
+  }
+  return summaries.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
 }
 
 export function buildStudyQueue(input: {
   decks: readonly FlashcardDeckRecord[];
   cards: readonly FlashcardCardRecord[];
   statesByCardId: ReadonlyMap<string, FlashcardStateRecord>;
-  todayLogs: readonly FlashcardReviewLogRecord[];
+  todayLogs: readonly Pick<FlashcardReviewLogRecord, 'cardId' | 'stateBefore'>[];
   deckId?: string;
   limit?: number;
   nowIso: string;
@@ -204,20 +164,19 @@ export function buildStudyQueue(input: {
   const limit = Math.min(100, Math.max(1, input.limit ?? 40));
   const nowMs = Date.parse(nowIso) || Date.now();
   const deckById = new Map(decks.map((d) => [d.deckId, d]));
-  const summaries = buildDeckSummaries(decks, cards, statesByCardId, nowIso);
-  const targetDeckSummary = deckId ? summaries.find((d) => d.deckId === deckId) ?? null : null;
+  const targetDeckSummary = deckId
+    ? buildDeckSummaries(decks, cards, statesByCardId, nowIso).find((d) => d.deckId === deckId) ?? null
+    : null;
   const targetDeckName = targetDeckSummary?.name ?? null;
 
   // Count how many new/review cards were already introduced/reviewed today in scope.
   // When opening a specific deck directly, count only logs inside that deck so hitting
   // the 5-card global cap on "Start today's session" never blocks extra deck study.
-  const reviewedCardIdsToday = new Set<string>();
   const cardById = new Map(cards.map((c) => [c.cardId, c]));
   const newByDeckToday = new Map<string, number>();
   let newIntroducedToday = 0;
   let reviewsDoneToday = 0;
   for (const log of todayLogs) {
-    reviewedCardIdsToday.add(log.cardId);
     const loggedCard = cardById.get(log.cardId);
     const loggedDeck = loggedCard ? deckById.get(loggedCard.deckId) : undefined;
     if (targetDeckName && (!loggedDeck || !deckMatchesScope(loggedDeck.name, targetDeckName))) continue;
@@ -233,13 +192,8 @@ export function buildStudyQueue(input: {
   const deckConfig = targetDeckSummary?.config ?? DEFAULT_FLASHCARD_DECK_CONFIG;
   // Today's all-decks session respects the user's adjustable daily new cap;
   // opening a specific deck/subdeck lets the learner study all new cards in it uncapped.
-  const remainingNewBudget = targetDeckSummary
-    ? Number.MAX_SAFE_INTEGER
-    : Math.max(
-        0,
-        clampFlashcardsDailyNewLimit(input.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT) - newIntroducedToday
-      );
   const effectiveDailyNew = clampFlashcardsDailyNewLimit(input.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT);
+  const remainingNewBudget = targetDeckSummary ? Number.MAX_SAFE_INTEGER : Math.max(0, effectiveDailyNew - newIntroducedToday);
   const remainingReviewBudget = Math.max(0, deckConfig.reviewPerDay - reviewsDoneToday);
 
   const learningDueNow: FlashcardWithState[] = [];
@@ -260,12 +214,6 @@ export function buildStudyQueue(input: {
       deckName: cardDeck.name,
       deckSection: cardDeck.section,
       isLeech: isCardLeech(state, cardDeck),
-      previews: previewFsrsRatings(state, nowMs, {
-        desiredRetention: cardDeck.config.desiredRetention,
-        learningStepsMin: cardDeck.config.learningStepsMin,
-        relearningStepsMin: cardDeck.config.relearningStepsMin,
-        weights: fsrsWeights,
-      }),
     };
 
     if (state.state === 'learning' || state.state === 'relearning') {
@@ -378,9 +326,29 @@ export function buildStudyQueue(input: {
       bySection,
     },
     todayReviewed: todayLogs.length,
-    items: ordered.slice(0, limit),
+    // Preview four ratings only for the cards actually returned, after capping and ordering.
+    items: ordered.slice(0, limit).map((item) => {
+      const config = deckById.get(item.card.deckId)!.config;
+      return { ...item, previews: previewFsrsRatings(item.state, nowMs, { ...config, weights: fsrsWeights }) };
+    }),
     canUndo: todayLogs.length > 0,
     serverTimeIso: nowIso,
+  };
+}
+
+/** One per-viewer snapshot serves the hub, including its activity charts and today's counts. */
+export function buildFlashcardHub(input: Parameters<typeof buildFlashcardStats>[0] & { dailyNewLimit?: number }) {
+  const { decks, cards, statesByCardId, logs, nowIso } = input;
+  const today = localDayKey(nowIso);
+  const since = Date.parse(nowIso) - 36 * 3600_000;
+  const todayLogs = logs.filter((log) => Date.parse(log.reviewedAtIso) >= since && localDayKey(log.reviewedAtIso) === today);
+  const dailyNewLimit = clampFlashcardsDailyNewLimit(input.dailyNewLimit, DEFAULT_FLASHCARDS_DAILY_NEW_LIMIT);
+  const { counts } = buildStudyQueue({ ...input, todayLogs, dailyNewLimit, limit: 1 });
+  return {
+    decks: buildDeckSummaries(decks, cards, statesByCardId, nowIso),
+    stats: buildFlashcardStats(input),
+    dailyNewLimit,
+    todayQueue: { new: counts.new, learning: counts.learning, due: counts.due, total: counts.totalRemaining, bySection: counts.bySection ?? {} },
   };
 }
 
@@ -398,7 +366,7 @@ export function filterAndPaginateFlashcards(input: {
     pageSize?: number;
   };
   nowIso: string;
-}): { items: FlashcardWithState[]; total: number; page: number; pageSize: number; allTags: string[] } {
+}) {
   const { decks, cards, statesByCardId, params = {}, nowIso } = input;
   const nowMs = Date.parse(nowIso) || Date.now();
   const deckById = new Map(decks.map((d) => [d.deckId, d]));
@@ -453,6 +421,9 @@ export function filterAndPaginateFlashcards(input: {
   const start = (page - 1) * pageSize;
 
   return {
+    decks: decks.filter((d) => !d.archived)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+      .map(({ deckId, name }) => ({ deckId, name })),
     items: matched.slice(start, start + pageSize),
     total: matched.length,
     page,
@@ -465,7 +436,7 @@ export function buildFlashcardStats(input: {
   decks: readonly FlashcardDeckRecord[];
   cards: readonly FlashcardCardRecord[];
   statesByCardId: ReadonlyMap<string, FlashcardStateRecord>;
-  logs: readonly FlashcardReviewLogRecord[];
+  logs: readonly (Omit<FlashcardReviewLogRecord, 'prevState'> & { prevState?: FsrsMemoryState })[];
   nowIso: string;
 }): FlashcardStatsResponse {
   const { decks, cards, statesByCardId, logs, nowIso } = input;
@@ -486,7 +457,7 @@ export function buildFlashcardStats(input: {
     const key = localDayKey(dayMs);
     const label = offset === 0
       ? 'Today'
-      : new Intl.DateTimeFormat('en-AU', { timeZone: SYDNEY_TZ, weekday: 'short' }).format(new Date(dayMs));
+      : weekday.format(dayMs);
     forecastMap.set(key, 0);
     forecastDays.push({ date: key, label, dueCount: 0 });
   }
@@ -532,9 +503,9 @@ export function buildFlashcardStats(input: {
   const recentDurationsMs: number[] = [];
 
   for (const log of logs) {
-    const dayKey = localDayKey(log.reviewedAtIso);
-    countsByDay.set(dayKey, (countsByDay.get(dayKey) || 0) + 1);
     const reviewedMs = Date.parse(log.reviewedAtIso);
+    const dayKey = localDayKey(reviewedMs);
+    countsByDay.set(dayKey, (countsByDay.get(dayKey) || 0) + 1);
     if (Number.isFinite(reviewedMs) && reviewedMs >= thirtyDaysAgoMs) {
       if (log.stateBefore === 'review') {
         retentionTotal++;

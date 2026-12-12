@@ -1,3 +1,4 @@
+import type { buildFlashcardHub, filterAndPaginateFlashcards } from './flashcardsLogic.ts';
 import type { SessionSummaryRow } from '../../shared/sessionSummary.ts';
 export type { SessionSummaryRow } from '../../shared/sessionSummary.ts';
 import type {
@@ -592,6 +593,7 @@ export interface AppRepository {
   runMigrationPreflight(uploadsDir?: string): Promise<MigrationPreflightReport>;
 
   // Flashcards (Joy Zou's collection, accessible to Joy + admins)
+  getFlashcardHub(ownerId: string, nowIso?: string): Promise<ReturnType<typeof buildFlashcardHub>>;
   listFlashcardDecks(ownerId: string, nowIso?: string): Promise<FlashcardDeckSummary[]>;
   upsertFlashcardDeck(input: UpsertFlashcardDeckInput): Promise<FlashcardDeckRecord>;
   deleteFlashcardDeck(ownerId: string, deckId: string): Promise<{ deletedDeck: boolean; deletedCards: number }>;
@@ -599,7 +601,7 @@ export interface AppRepository {
     ownerId: string,
     params?: FlashcardListParams,
     nowIso?: string
-  ): Promise<{ items: FlashcardWithState[]; total: number; page: number; pageSize: number; allTags: string[] }>;
+  ): Promise<ReturnType<typeof filterAndPaginateFlashcards>>;
   getFlashcard(ownerId: string, cardId: string, nowIso?: string): Promise<FlashcardWithState | null>;
   createOrUpdateFlashcard(ownerId: string, input: CreateOrUpdateFlashcardInput): Promise<FlashcardWithState>;
   patchFlashcard(ownerId: string, cardId: string, patch: PatchFlashcardInput): Promise<FlashcardWithState | null>;

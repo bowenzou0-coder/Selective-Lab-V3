@@ -77,14 +77,14 @@ export function SectionBreakView({
             <span className="font-sans-display font-semibold text-sm text-ink truncate">
               {sessionTitle}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-select border border-line text-mastered-text text-[11px] font-sans-display font-semibold whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-select border border-line text-mastered-text text-[13px] font-sans-display font-semibold whitespace-nowrap">
               <Coffee className="w-3 h-3 shrink-0" />
               <span>{t('session.breakBadge')}</span>
             </span>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <span className="text-xs text-ink-soft tabular-nums whitespace-nowrap">
+            <span className="text-sm text-ink-soft tabular-nums whitespace-nowrap">
               {t('session.breakElapsedLabel')}:{' '}
               <strong className="font-exam-clock text-sm text-ink">
                 {formatBreakDuration(breakElapsedSec)}
@@ -117,7 +117,7 @@ export function SectionBreakView({
                     ? t('session.breakAutoExpiredNote', { section: sectionLabel(prevSection.section) })
                     : t('session.breakCompletedHeading', { section: sectionLabel(prevSection.section) })}
                 </div>
-                <div className="text-xs opacity-85 tabular-nums">
+                <div className="text-sm opacity-85 tabular-nums">
                   {t('session.breakAnsweredSummary', {
                     answered: prevAnsweredCount,
                     total: prevQuestions.length,
@@ -130,7 +130,7 @@ export function SectionBreakView({
           {/* Main Break Prompt Card */}
           <section className="rounded-[20px] bg-white border border-line p-6 sm:p-8 space-y-6 shadow-[0_1px_3px_rgba(31,30,29,0.03)]">
             <div className="space-y-2">
-              <div className="text-xs font-sans-display font-semibold text-mastered-text">
+              <div className="text-sm font-sans-display font-semibold text-mastered-text">
                 {t('session.sectionOfTotal', {
                   current: currentIdx + 1,
                   total: sectionState.sections.length,
@@ -170,7 +170,7 @@ export function SectionBreakView({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-xs font-sans-display font-semibold shrink-0 ${
+                        className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-sm font-sans-display font-semibold shrink-0 ${
                           isDone
                             ? 'bg-mastered-text text-white'
                             : isNext
@@ -184,7 +184,7 @@ export function SectionBreakView({
                         <div className="font-sans-display font-semibold text-sm text-ink">
                           {sectionLabel(sec.section)}
                         </div>
-                        <div className="text-xs text-ink-soft">
+                        <div className="text-sm text-ink-soft">
                           {t('session.breakTimelineSectionMeta', {
                             count: qCount,
                             minutes: mins,
@@ -193,7 +193,7 @@ export function SectionBreakView({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs shrink-0">
+                    <div className="flex items-center gap-2 text-sm shrink-0">
                       {isDone ? (
                         <>
                           <span className="text-ink-muted">
@@ -202,16 +202,16 @@ export function SectionBreakView({
                               seconds: usedSec,
                             })}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-stone text-mastered-text font-sans-display font-semibold text-[11px]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-stone text-mastered-text font-sans-display font-semibold text-[13px]">
                             {t('session.breakTimelineCompleted')}
                           </span>
                         </>
                       ) : isNext ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-ink text-white font-sans-display font-semibold text-[11px]">
+                        <span className="px-2.5 py-0.5 rounded-full bg-ink text-white font-sans-display font-semibold text-[13px]">
                           {t('session.breakTimelineUpNext')}
                         </span>
                       ) : (
-                        <span className="text-ink-muted text-[11px] font-medium">
+                        <span className="text-ink-muted text-[13px] font-medium">
                           {t('session.breakTimelinePending')}
                         </span>
                       )}
@@ -222,13 +222,13 @@ export function SectionBreakView({
             </ol>
 
             {error && (
-              <p role="alert" className="p-3 rounded-[10px] bg-repair-bg text-repair-text text-xs font-medium">
+              <p role="alert" className="p-3 rounded-[10px] bg-repair-bg text-repair-text text-sm font-medium">
                 {error}
               </p>
             )}
 
             <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-line">
-              <div className="text-xs text-ink-muted tabular-nums">
+              <div className="text-sm text-ink-muted tabular-nums">
                 {t('session.breakElapsedLabel')}:{' '}
                 <span className="font-semibold text-ink">
                   {formatBreakDuration(breakElapsedSec)}

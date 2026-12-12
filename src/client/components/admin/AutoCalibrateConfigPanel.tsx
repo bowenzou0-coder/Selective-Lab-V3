@@ -214,7 +214,7 @@ export function AutoCalibrateConfigPanel({
           <div className="text-xs font-sans-display font-semibold text-ink">
             {t('cfg.perStudentPreviewTitle')}
           </div>
-          <p className="text-xs text-ink-soft">{t('cfg.perStudentPreviewEmpty')}</p>
+          <p className="text-sm text-ink-soft">{t('cfg.perStudentPreviewEmpty')}</p>
         </div>
       )}
 
@@ -246,7 +246,7 @@ export function AutoCalibrateConfigPanel({
                 {t('cfg.srsHealthBadge')}
               </span>
             </div>
-            <p className="text-xs text-ink-soft">{t('cfg.srsHealthDesc')}</p>
+            <p className="text-sm text-ink-soft">{t('cfg.srsHealthDesc')}</p>
           </div>
 
           {targetStudentId && (
@@ -263,9 +263,9 @@ export function AutoCalibrateConfigPanel({
         </div>
 
         {!targetStudentId ? (
-          <p className="text-xs text-ink-muted">{t('cfg.srsHealthEmpty')}</p>
+          <p className="text-[13px] text-ink-muted">{t('cfg.srsHealthEmpty')}</p>
         ) : loadingHealth && !srsHealth ? (
-          <p className="text-xs text-ink-muted">{t('cfg.srsHealthRunning')}</p>
+          <p className="text-[13px] text-ink-muted">{t('cfg.srsHealthRunning')}</p>
         ) : srsHealth ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="rounded-[12px] border border-line bg-canvas p-4 space-y-1.5">
@@ -277,7 +277,7 @@ export function AutoCalibrateConfigPanel({
                   {flashStatusLabel}
                 </span>
               </div>
-              <div className="text-xs text-ink-soft tabular-nums">
+              <div className="text-sm text-ink-soft tabular-nums">
                 {t('cfg.srsHealthMetricsFlash', {
                   reviews: srsHealth.flashcards.reviewLogCount,
                   retention:
@@ -308,7 +308,7 @@ export function AutoCalibrateConfigPanel({
                     : '—'}
                 </span>
               </div>
-              <div className="text-xs text-ink-soft tabular-nums">
+              <div className="text-sm text-ink-soft tabular-nums">
                 {t('cfg.srsHealthMetricsQuestions', {
                   tracked: srsHealth.questionBank.trackedFamilies,
                   due: srsHealth.questionBank.dueNow,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { startTransition, useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   Award,
   BarChart3,
@@ -149,21 +149,11 @@ export function StudioShell({
             ? 'flashcards'
             : 'dashboard';
 
-  const handleNav = (key: NavKey) => {
+  // Keep the current tab visible until the next module is ready. Session locks stay urgent in App.
+  const handleNav = (href: string) => {
     closeOverlay();
-    if (key === 'dashboard') {
-      onNavigate('/');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const hrefByKey: Record<Exclude<NavKey, 'dashboard'>, string> = {
-      benchmarks: '/benchmarks',
-      progress: '/progress',
-      flashcards: '/flashcards',
-      settings: '/settings',
-      admin: '/admin',
-    };
-    onNavigate(hrefByKey[key]);
+    onPrefetch?.(href);
+    startTransition(() => onNavigate(href));
   };
 
   const navItems: { key: NavKey; label: string; shortLabel: string; href: string; icon: typeof LayoutGrid }[] = [
@@ -198,7 +188,7 @@ export function StudioShell({
       aria-label={t('app.name')}
       onClick={(e) => {
         e.preventDefault();
-        handleNav('dashboard');
+        handleNav('/');
       }}
       className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] pl-[13px] pr-1 text-ink"
     >
@@ -231,7 +221,7 @@ export function StudioShell({
           href="/"
           onClick={(e) => {
             e.preventDefault();
-            handleNav('dashboard');
+            handleNav('/');
           }}
           className="flex min-w-0 items-center gap-2 text-ink"
         >
@@ -305,11 +295,11 @@ export function StudioShell({
                   {...prefetchHandlers(item.href)}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleNav(item.key);
+                    handleNav(item.href);
                   }}
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={rail ? item.label : undefined}
-                  className={`group relative flex items-center rounded-[10px] text-[15px] transition-[background-color,color,box-shadow,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap ${
+                  className={`group relative flex items-center rounded-[10px] text-[16px] transition-[background-color,color,box-shadow,scale] duration-150 ease-out active:scale-[0.98] whitespace-nowrap ${
                     rail ? 'h-11 w-11 justify-center' : 'h-11 gap-3 pl-[13px] pr-3'
                   } ${
                     isActive
@@ -371,7 +361,7 @@ export function StudioShell({
 
       {/* Mobile bottom navigation */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-canvas/95 backdrop-blur border-t border-line px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around gap-1"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-canvas/95 backdrop-blur border-t border-line px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around gap-1"
         aria-label={t('nav.mobileAria')}
       >
         {navItems.map((item) => {
@@ -385,16 +375,16 @@ export function StudioShell({
               {...prefetchHandlers(item.href)}
               onClick={(e) => {
                 e.preventDefault();
-                handleNav(item.key);
+                handleNav(item.href);
               }}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex-1 min-w-0 min-h-11 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[10px] text-[11px] transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] ${
+              className={`flex-1 min-w-0 min-h-11 flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-[10px] text-[11px] min-[375px]:text-[12px] transition-[background-color,color,transform,translate,scale] duration-150 ease-out active:scale-[0.97] ${
                 isActive
                   ? 'bg-white text-ink font-sans-display font-semibold shadow-[0_0_0_1px_var(--border-hairline)]'
                   : 'text-ink-soft font-medium'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
+              <Icon className="size-[18px] shrink-0" />
               <span className="truncate max-w-full">{item.shortLabel}</span>
             </a>
           );

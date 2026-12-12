@@ -45,7 +45,7 @@ function Count({ value, className }: { value: number; className: string }) {
   return (
     <span
       className={`text-right font-sans-display text-[15px] tabular-nums ${
-        value > 0 ? `font-semibold ${className}` : 'font-normal text-ink-muted/70'
+        value > 0 ? `font-semibold ${className}` : 'font-normal text-ink-muted'
       }`}
     >
       {value}
@@ -90,11 +90,11 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
 
   const load = useCallback(async () => {
     try {
-      const [deckRes, statsRes] = await Promise.all([api.getFlashcardDecks(), api.getFlashcardStats()]);
+      const deckRes = await api.getFlashcardDecks();
       setDecks(deckRes.decks);
       if (typeof deckRes.dailyNewLimit === 'number') setDailyNewLimit(deckRes.dailyNewLimit);
       setTodayQueue(deckRes.todayQueue ?? null);
-      setStats(statsRes);
+      setStats(deckRes.stats);
       setLoadError('');
     } catch (err) {
       setLoadError(err instanceof Error && err.message ? err.message : t('flash.loadError'));
@@ -239,15 +239,6 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
     <main className={`${PAGE_MAIN_CLASS} space-y-6`}>
       <PageHeader
         title={t('flash.title')}
-        subtitle={
-          decks === null
-            ? undefined
-            : studyable > 0
-              ? t(studyable === 1 ? 'flash.hubSubtitleOne' : 'flash.hubSubtitleMany', { count: studyable })
-              : empty
-                ? t('flash.hubSubtitleEmpty')
-                : t('flash.hubSubtitleCaughtUp')
-        }
       >
         {!empty && (
           <div className="flex flex-wrap items-center gap-2.5">
@@ -303,7 +294,7 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
       )}
 
       {decks && decks.length > 0 && (
-        <section className="rounded-[20px] border border-line bg-white p-6 sm:p-7">
+        <section className="rounded-[20px] border border-line bg-white p-5 sm:p-7">
           {studyable > 0 ? (
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -324,7 +315,7 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
                         return (
                           <li
                             key={section}
-                            className="inline-flex items-center gap-1.5 rounded-[8px] border border-line bg-canvas px-2.5 py-1 font-sans-display text-[13px] font-medium text-ink"
+                            className="inline-flex items-center gap-1.5 px-1 font-sans-display text-sm font-medium text-ink"
                           >
                             <span
                               aria-hidden="true"
@@ -380,7 +371,7 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
             </div>
           )}
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
             <label
               htmlFor="flash-daily-new-limit"
               className="font-sans-display text-[14px] font-medium text-ink-soft"
@@ -398,7 +389,7 @@ export function DeckHub({ onNavigate }: { onNavigate: (path: string) => void }) 
               compact
               disabled={savingDailyLimit}
               label={t('flash.dailyNewLimitLabel')}
-              className="w-[152px]"
+              className="max-w-[152px]"
               onCommit={(next) => void handleDailyNewLimitChange(next)}
             />
           </div>

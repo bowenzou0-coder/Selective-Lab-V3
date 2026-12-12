@@ -75,7 +75,7 @@ export function PlatformDefaultsSection({
         <h2 className="font-sans-display font-semibold text-[18px] text-ink">
           {t('admin.platformDefaultsTitle')}
         </h2>
-        <p className="text-xs text-ink-soft">{t('admin.platformDefaultsSub')}</p>
+        <p className="text-sm text-ink-soft">{t('admin.platformDefaultsSub')}</p>
       </div>
 
       {/* Platform Default Daily Plan & Drills */}
@@ -136,7 +136,7 @@ export function PlatformDefaultsSection({
               />
             </div>
             <div className="flex flex-col justify-end pb-1">
-              <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-sm text-ink-soft cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoCal.includeWriting}
@@ -150,7 +150,7 @@ export function PlatformDefaultsSection({
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-ink-soft">{t('cfg.manualDesc')}</p>
+              <p className="text-sm text-ink-soft">{t('cfg.manualDesc')}</p>
               <span className="px-2.5 py-0.5 rounded-full bg-shell text-xs font-medium text-ink tabular-nums">
                 {t('cfg.questionsPerDay', { count: globalManualTotal })}
               </span>
@@ -247,7 +247,7 @@ export function PlatformDefaultsSection({
           <h3 className="font-sans-display font-semibold text-[15px] text-ink">
             {t('cfg.poolPolicyTitle')}
           </h3>
-          <p className="text-xs text-ink-soft">{t('cfg.poolPolicyDesc')}</p>
+          <p className="text-sm text-ink-soft">{t('cfg.poolPolicyDesc')}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -265,7 +265,7 @@ export function PlatformDefaultsSection({
             <div className="font-sans-display font-semibold text-sm text-ink">
               {t('cfg.keepMasteredTitle')}
             </div>
-            <p className="text-xs text-ink-soft">{t('cfg.keepMasteredDesc')}</p>
+            <p className="text-sm text-ink-soft">{t('cfg.keepMasteredDesc')}</p>
           </button>
 
           <button
@@ -282,7 +282,7 @@ export function PlatformDefaultsSection({
             <div className="font-sans-display font-semibold text-sm text-ink">
               {t('cfg.retireMasteredTitle')}
             </div>
-            <p className="text-xs text-ink-soft">{t('cfg.retireMasteredDesc')}</p>
+            <p className="text-sm text-ink-soft">{t('cfg.retireMasteredDesc')}</p>
           </button>
         </div>
 
@@ -291,7 +291,7 @@ export function PlatformDefaultsSection({
             <label htmlFor="cfg-bm-threshold" className="block font-sans-display font-semibold text-sm text-ink">
               {t('cfg.benchmarkLockThresholdTitle')}
             </label>
-            <p className="text-xs text-ink-soft">{t('cfg.benchmarkLockThresholdDesc')}</p>
+            <p className="text-sm text-ink-soft">{t('cfg.benchmarkLockThresholdDesc')}</p>
           </div>
           <div className="w-full sm:w-44 shrink-0">
             <NumericInput

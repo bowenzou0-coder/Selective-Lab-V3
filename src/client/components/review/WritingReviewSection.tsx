@@ -168,7 +168,7 @@ export function WritingReviewSection({
               {t('rev.yourEssayTitle')}
             </h2>
             {m && (
-              <span className="inline-flex items-center gap-x-2.5 px-2.5 py-0.5 rounded-full bg-shell text-xs text-ink-soft tabular-nums">
+              <span className="inline-flex items-center gap-x-2.5 px-2.5 py-0.5 rounded-full bg-shell text-sm text-ink-soft tabular-nums">
                 <span>{t('rev.wordsCount', { count: m.wordCount })}</span>
                 <span>{t('rev.paragraphsCount', { count: m.paragraphCount })}</span>
               </span>
@@ -176,7 +176,7 @@ export function WritingReviewSection({
           </div>
 
           {annotations.length > 0 && (
-            <label className="inline-flex min-h-11 items-center gap-2 text-xs text-ink-soft cursor-pointer select-none">
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink-soft cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={showInlineMarkers}
@@ -224,7 +224,7 @@ export function WritingReviewSection({
               data-press="off"
               data-focus-ring="inset"
               onClick={() => setPlanNotesOpen((v) => !v)}
-              className="flex w-full cursor-pointer select-none items-center justify-between gap-3 rounded-[12px] px-4 py-2.5 text-left text-xs font-sans-display font-semibold text-ink-soft transition-colors duration-150 hover:text-ink"
+              className="flex w-full cursor-pointer select-none items-center justify-between gap-3 rounded-[12px] px-4 py-2.5 text-left text-sm font-sans-display font-semibold text-ink-soft transition-colors duration-150 hover:text-ink"
             >
               <span>{t('rev.planNotesTitle')}</span>
               <DisclosureChevron open={planNotesOpen} className="h-3.5 w-3.5" />
@@ -235,7 +235,7 @@ export function WritingReviewSection({
               labelledBy={`${planNotesId}-trigger`}
               innerClassName="px-4 pb-3"
             >
-              <p className="text-xs text-ink-soft whitespace-pre-wrap leading-relaxed">{planNotes}</p>
+              <p className="text-sm text-ink-soft whitespace-pre-wrap leading-relaxed">{planNotes}</p>
             </Collapsible>
           </div>
         )}
@@ -285,7 +285,7 @@ export function WritingReviewSection({
                       <span>{seg.text}</span>
                       {showInlineMarkers && (
                         <span
-                          className={`inline-flex items-center gap-0.5 ml-1 mr-0.5 px-1.5 py-[1px] rounded-full font-sans-display font-semibold text-[10px] leading-[1.4] align-middle select-none ${chipStyle}`}
+                          className={`inline-flex items-center gap-0.5 ml-1 mr-0.5 px-1.5 py-[1px] rounded-full font-sans-display font-semibold text-[12px] leading-[1.4] align-middle select-none ${chipStyle}`}
                         >
                           {renderAnnotationBadgeIcon(ann.kind)}
                           <span>{ann.tag}</span>
@@ -307,7 +307,7 @@ export function WritingReviewSection({
   const renderBlankEssayCard = () => (
     <div className="p-7 rounded-[14px] bg-white border border-line text-center space-y-2">
       <h3 className="font-sans-display font-semibold text-base text-ink">{t('rev.blankEssayTitle')}</h3>
-      <p className="text-xs text-ink-soft max-w-md mx-auto leading-relaxed">{t('rev.blankEssayDesc')}</p>
+      <p className="text-sm text-ink-soft max-w-md mx-auto leading-relaxed">{t('rev.blankEssayDesc')}</p>
     </div>
   );
 
@@ -318,7 +318,7 @@ export function WritingReviewSection({
         <h3 className="font-sans-display font-semibold text-sm text-ink">
           {t('rev.markingInProgressTitle')}
         </h3>
-        <p className="text-xs text-ink-soft leading-relaxed">
+        <p className="text-sm text-ink-soft leading-relaxed">
           {t('rev.markingInProgressDesc')}
         </p>
       </div>
@@ -385,12 +385,12 @@ export function WritingReviewSection({
                         max: maxTotalMarks ?? WRITING_MAX_TOTAL_MARKS,
                       })}
                     </span>
-                    <span className="text-xs font-sans-display font-semibold text-ink">
+                    <span className="text-sm font-sans-display font-semibold text-ink">
                       {latestEval.overallBandDescriptor ??
                         WRITING_BAND_DESCRIPTORS[overallBand].label}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-ink-soft">
                     <span>
                       {latestEval.topicAdherencePass
                         ? t('rev.topicOnTopic')
@@ -418,7 +418,7 @@ export function WritingReviewSection({
                 type="button"
                 disabled={isBusy}
                 onClick={() => handleEvaluateWriting(wr.submissionId)}
-                className="min-h-11 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-ink text-xs font-sans-display font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition-tactile whitespace-nowrap"
+                className="min-h-11 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-ink text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition-tactile whitespace-nowrap"
               >
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>{isBusy ? t('rev.markingEssay') : t('rev.remarkEssay')}</span>
@@ -427,7 +427,7 @@ export function WritingReviewSection({
           </div>
 
           {latestEval && verdictText && (
-            <p className="text-xs text-ink leading-snug font-medium">{verdictText}</p>
+            <p className="text-sm text-ink leading-snug font-medium">{verdictText}</p>
           )}
 
           {latestEval && latestEval.criteriaScores.length > 0 && (
@@ -439,7 +439,7 @@ export function WritingReviewSection({
                   <span
                     key={c.criterionSkillId}
                     title={`${skillName(c.criterionSkillId)}: ${c.comment}`}
-                    className={`px-2 py-0.5 rounded-full border text-[11px] font-sans-display font-semibold tabular-nums ${bandBadgeClass(cBand)}`}
+                    className={`px-2 py-0.5 rounded-full border text-[13px] font-sans-display font-semibold tabular-nums ${bandBadgeClass(cBand)}`}
                   >
                     {shortCriterionLabel(c.criterionSkillId)} {c.score}/{cMax}
                   </span>
@@ -449,7 +449,7 @@ export function WritingReviewSection({
           )}
 
           {(m || latestEval?.modelId) && (
-            <div className="text-[11px] text-ink-muted tabular-nums flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="text-[13px] text-ink-muted tabular-nums flex flex-wrap items-center gap-x-3 gap-y-1">
               {m && (
                 <>
                   <span>{t('rev.wordsCount', { count: m.wordCount })}</span>
@@ -473,7 +473,7 @@ export function WritingReviewSection({
         {evalError && (
           <p
             role="alert"
-            className="text-xs text-repair-text bg-repair-bg px-3.5 py-2.5 rounded-[10px] border border-repair-text/25"
+            className="text-sm text-repair-text bg-repair-bg px-3.5 py-2.5 rounded-[10px] border border-repair-text/25"
           >
             {evalError}
           </p>
@@ -486,7 +486,7 @@ export function WritingReviewSection({
             <h3 className="font-sans-display font-semibold text-base text-ink">
               {t('rev.readyToMarkTitle')}
             </h3>
-            <p className="text-xs text-ink-soft max-w-md mx-auto leading-relaxed">
+            <p className="text-sm text-ink-soft max-w-md mx-auto leading-relaxed">
               {t('rev.readyToMarkDesc')}
             </p>
             {wr && (
@@ -494,7 +494,7 @@ export function WritingReviewSection({
                 <button
                   type="button"
                   onClick={() => handleEvaluateWriting(wr.submissionId)}
-                  className="min-h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-2 cursor-pointer transition-tactile"
+                  className="min-h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-sm font-sans-display font-semibold inline-flex items-center gap-2 cursor-pointer transition-tactile"
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('rev.getRubricFeedback')}</span>
@@ -507,19 +507,19 @@ export function WritingReviewSection({
         {latestEval && (
           <div className="space-y-2.5">
             {isLegacyAnnotations && (
-              <div className="px-3.5 py-2 rounded-[10px] bg-shell/70 border border-line-strong text-xs text-ink">
+              <div className="px-3.5 py-2 rounded-[10px] bg-shell/70 border border-line-strong text-sm text-ink">
                 {t('rev.legacyUpgradeHint')}
               </div>
             )}
 
             {annotations.length > 0 && (
-              <p className="text-[11px] text-ink-muted px-0.5">
+              <p className="text-[13px] text-ink-muted px-0.5">
                 {t('rev.clickHighlightHint')}
               </p>
             )}
 
             {visibleAnnotations.length === 0 ? (
-              <div className="p-3.5 rounded-[12px] bg-white border border-line text-xs text-ink-muted">
+              <div className="p-3.5 rounded-[12px] bg-white border border-line text-sm text-ink-muted">
                 {t('rev.noAnnotationsInFilter')}
               </div>
             ) : (
@@ -559,13 +559,13 @@ export function WritingReviewSection({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-sans-display font-semibold ${badgeStyle}`}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[13px] font-sans-display font-semibold ${badgeStyle}`}
                         >
                           {renderAnnotationBadgeIcon(ann.kind)}
                           <span>{ann.tag}</span>
                         </span>
                         {ann.criterionSkillId && (
-                          <span className="text-[11px] text-ink-muted">
+                          <span className="text-[13px] text-ink-muted">
                             {shortCriterionLabel(ann.criterionSkillId)}
                           </span>
                         )}
@@ -577,10 +577,10 @@ export function WritingReviewSection({
                         &ldquo;{ann.quote}&rdquo;
                       </blockquote>
 
-                      <p className="text-xs text-ink leading-snug">{ann.comment}</p>
+                      <p className="text-sm text-ink leading-snug">{ann.comment}</p>
 
                       {ann.rewrite && (
-                        <div className="px-2.5 py-1.5 rounded-[8px] bg-canvas border border-line text-xs">
+                        <div className="px-2.5 py-1.5 rounded-[8px] bg-canvas border border-line text-sm">
                           <span className="font-sans-display font-semibold text-mastered-text text-[10.5px] mr-1.5">
                             {t('rev.tryInstead')}:
                           </span>
@@ -622,7 +622,7 @@ export function WritingReviewSection({
             <h2 className="font-sans-display font-semibold text-base text-ink">
               {t('rev.exemplarEmptyTitle')}
             </h2>
-            <p className="text-xs text-ink-soft leading-relaxed">
+            <p className="text-sm text-ink-soft leading-relaxed">
               {t('rev.exemplarEmptyDesc')}
             </p>
             {wr && (
@@ -631,7 +631,7 @@ export function WritingReviewSection({
                   type="button"
                   disabled={isBusy}
                   onClick={() => handleEvaluateWriting(wr.submissionId)}
-                  className="min-h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-xs font-sans-display font-semibold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer transition-tactile"
+                  className="min-h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-sm font-sans-display font-semibold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer transition-tactile"
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>
@@ -666,10 +666,10 @@ export function WritingReviewSection({
             <div className="pb-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-mastered-bg border border-line-strong text-[11px] font-sans-display font-semibold text-mastered-text">
+                  <span className="px-2.5 py-0.5 rounded-full bg-mastered-bg border border-line-strong text-[13px] font-sans-display font-semibold text-mastered-text">
                     {t('rev.exemplarBadge')}
                   </span>
-                  <span className="text-xs text-ink-soft tabular-nums">
+                  <span className="text-sm text-ink-soft tabular-nums">
                     {t('rev.wordsCount', { count: exWords })}
                   </span>
                 </div>
@@ -681,7 +681,7 @@ export function WritingReviewSection({
               </div>
 
               {exemplar.annotations.length > 0 && (
-                <label className="inline-flex min-h-11 items-center gap-2 text-xs text-ink-soft cursor-pointer select-none">
+                <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink-soft cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={showInlineMarkers}
@@ -720,7 +720,7 @@ export function WritingReviewSection({
                       >
                         <span>{seg.text}</span>
                         {showInlineMarkers && (
-                          <span className="inline-flex items-center gap-0.5 ml-1 mr-0.5 px-1.5 py-[1px] rounded-full bg-ink text-white font-sans-display font-semibold text-[10px] leading-[1.4] align-middle select-none">
+                          <span className="inline-flex items-center gap-0.5 ml-1 mr-0.5 px-1.5 py-[1px] rounded-full bg-ink text-white font-sans-display font-semibold text-[12px] leading-[1.4] align-middle select-none">
                             <Star className="w-2.5 h-2.5 shrink-0" />
                             <span>{ann.tag}</span>
                           </span>
@@ -742,10 +742,10 @@ export function WritingReviewSection({
 
             {exemplar.keyTakeaway && (
               <div className="p-3.5 rounded-[12px] bg-select border border-line space-y-1">
-                <div className="text-xs font-sans-display font-semibold text-ink">
+                <div className="text-sm font-sans-display font-semibold text-ink">
                   {t('rev.exemplarTakeawayTitle')}
                 </div>
-                <p className="text-xs text-ink leading-snug">{exemplar.keyTakeaway}</p>
+                <p className="text-sm text-ink leading-snug">{exemplar.keyTakeaway}</p>
               </div>
             )}
 
@@ -771,14 +771,14 @@ export function WritingReviewSection({
                         : 'border-line hover:border-line-strong'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-ink text-white text-[11px] font-sans-display font-semibold">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-ink text-white text-[13px] font-sans-display font-semibold">
                       <Star className="w-3 h-3 shrink-0" />
                       <span>{ann.tag}</span>
                     </span>
                     <blockquote className="text-[11.5px] font-serif-text italic text-ink-soft border-l-2 border-ink/40 pl-2.5">
                       &ldquo;{ann.quote}&rdquo;
                     </blockquote>
-                    <p className="text-xs text-ink leading-snug">{ann.explanation}</p>
+                    <p className="text-sm text-ink leading-snug">{ann.explanation}</p>
                   </div>
                 );
               })}

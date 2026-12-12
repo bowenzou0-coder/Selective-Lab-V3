@@ -491,7 +491,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     {SECTION_ORDER.map((sec) => (
                       <div key={sec} className="rounded-[10px] bg-white border border-line px-3 py-2">
-                        <div className="flex items-center gap-1.5 text-[12px] text-ink-muted">
+                        <div className="flex items-center gap-1.5 text-[13px] text-ink-muted">
                           <span className={`w-2 h-2 rounded-full shrink-0 ${SECTION_TONE[sec].fill}`} aria-hidden="true" />
                           <span>{sectionShortLabel(sec)}</span>
                         </div>
@@ -660,7 +660,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                         {flag.reason}
                         {flag.notes ? ` (${flag.notes})` : ''}
                       </div>
-                      <div className="text-[12px] text-ink-muted tabular-nums">{formatDate(flag.createdAt, true)}</div>
+                      <div className="text-[13px] text-ink-muted tabular-nums">{formatDate(flag.createdAt, true)}</div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span
@@ -703,14 +703,14 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 [t('data.writingSubmissions'), counts?.writingCount ?? 0],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-[12px] bg-canvas border border-line px-3.5 py-2.5">
-                  <dt className="text-[12px] leading-4 text-ink-muted">{label}</dt>
+                  <dt className="text-[13px] leading-5 text-ink-muted">{label}</dt>
                   <dd className="font-serif-display font-normal text-[22px] leading-[28px] text-ink tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
             <div className="flex flex-wrap items-center justify-between gap-3">
               {counts ? (
-                <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-muted tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-muted tabular-nums">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('data.bankPreserved', { count: counts.bankQuestionsCount })}</span>
                 </span>
@@ -730,7 +730,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                   <UserRound className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[12px] text-ink-muted">{t('settings.accountSignedInAs')}</div>
+                  <div className="text-[13px] text-ink-muted">{t('settings.accountSignedInAs')}</div>
                   <div className="font-sans-display font-semibold text-[14px] text-ink truncate">
                     {data?.email || data?.studentId}
                   </div>
@@ -760,7 +760,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 <p className="text-[13px] leading-[18px] text-ink-soft">{t('settings.deleteAccountSub')}</p>
               </div>
               {data?.isLocalPinAccount && (
-                <p className="rounded-[12px] bg-canvas border border-line px-3.5 py-2.5 text-[12px] leading-[17px] text-ink-soft">
+                <p className="rounded-[12px] bg-canvas border border-line px-3.5 py-2.5 text-sm leading-5 text-ink-soft">
                   {t('settings.localPinDeleteNote', { studentId: data.studentId })}
                 </p>
               )}
@@ -784,7 +784,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         onClose={() => setWithdrawTarget(null)}
       >
         {withdrawTarget && (
-          <div className="rounded-[12px] border border-line bg-canvas p-3 text-xs space-y-0.5">
+          <div className="rounded-[12px] border border-line bg-canvas p-3 text-sm space-y-0.5">
             <div className="font-mono-code font-semibold text-ink break-all">{withdrawTarget.questionId}</div>
             <div className="text-ink-soft break-words">{withdrawTarget.reason}</div>
           </div>
@@ -807,12 +807,12 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         }}
       >
         <div className="space-y-2 rounded-[12px] bg-repair-bg border border-repair-text/25 p-3.5">
-          <p className="text-xs text-repair-text leading-relaxed">
+          <p className="text-sm text-repair-text leading-relaxed">
             {t('data.resetConfirmPrefix')} <strong className="font-mono-code">RESET</strong>{' '}
             {t('data.resetConfirmSuffix')}
           </p>
           {error && (
-            <p role="alert" className="text-xs font-medium text-repair-text">
+            <p role="alert" className="text-sm font-medium text-repair-text">
               {error}
             </p>
           )}
@@ -823,7 +823,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
             value={resetInput}
             onChange={(e) => setResetInput(e.target.value)}
             placeholder={t('data.resetPlaceholder')}
-            className="w-full min-h-11 px-3 py-2 rounded-[10px] border border-repair-text/40 bg-white text-xs font-mono-code text-ink focus:outline-none focus:border-repair-text"
+            className="w-full min-h-11 px-3 py-2 rounded-[10px] border border-repair-text/40 bg-white text-sm font-mono-code text-ink focus:outline-none focus:border-repair-text"
           />
         </div>
       </ConfirmDialog>
@@ -844,12 +844,12 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         }}
       >
         <div className="space-y-2 rounded-[12px] bg-repair-bg border border-repair-text/25 p-3.5">
-          <p className="text-xs text-repair-text leading-relaxed">
+          <p className="text-sm text-repair-text leading-relaxed">
             {t('settings.deleteConfirmPrefix')} <strong className="font-mono-code">DELETE</strong>{' '}
             {t('settings.deleteConfirmSuffix')}
           </p>
           {error && (
-            <p role="alert" className="text-xs font-medium text-repair-text">
+            <p role="alert" className="text-sm font-medium text-repair-text">
               {error}
             </p>
           )}
@@ -860,7 +860,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
             value={deleteInput}
             onChange={(e) => setDeleteInput(e.target.value)}
             placeholder={t('settings.deletePlaceholder')}
-            className="w-full min-h-11 px-3 py-2 rounded-[10px] border border-repair-text/40 bg-white text-xs font-mono-code text-ink focus:outline-none focus:border-repair-text"
+            className="w-full min-h-11 px-3 py-2 rounded-[10px] border border-repair-text/40 bg-white text-sm font-mono-code text-ink focus:outline-none focus:border-repair-text"
           />
         </div>
       </ConfirmDialog>

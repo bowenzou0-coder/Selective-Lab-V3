@@ -30,7 +30,7 @@ interface BankFilterBarProps {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
-      <span className="truncate text-[12px] font-medium text-ink-muted">{label}</span>
+      <span className="truncate text-[13px] font-medium text-ink-soft">{label}</span>
       {children}
     </label>
   );
@@ -191,7 +191,7 @@ export const BankFilterBar = memo(function BankFilterBar({
               </Select>
             </Field>
             <div className="space-y-1 sm:col-span-2">
-              <span className="block truncate text-[12px] font-medium text-ink-muted">
+              <span className="block truncate text-[13px] font-medium text-ink-soft">
                 {t('bank.batchLabel', { count: batchSummaries.length })}
               </span>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -250,7 +250,7 @@ export const BankFilterBar = memo(function BankFilterBar({
               </Select>
             </Field>
             <fieldset className="sm:col-span-2">
-              <legend className="mb-1 text-[12px] font-medium text-ink-muted">{t('bank.flagsFilterGroup')}</legend>
+              <legend className="mb-1 text-[13px] font-medium text-ink-soft">{t('bank.flagsFilterGroup')}</legend>
               <div className="grid grid-cols-1 gap-x-3 text-[14px] text-ink-soft sm:grid-cols-2">
                 {BOOLEAN_FILTERS.map((key) => (
                   <label key={key} className="inline-flex min-h-11 cursor-pointer items-center gap-2">

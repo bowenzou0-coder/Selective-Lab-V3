@@ -26,7 +26,7 @@ type StateFilter = 'all' | 'due' | 'new' | 'learning' | 'suspended' | 'leech';
 
 const PAGE_SIZE = 50;
 const SELECT_CLASS =
-  'min-h-11 max-w-[14rem] cursor-pointer truncate rounded-[10px] border border-line-strong bg-white px-3 font-sans-display text-[14px] font-medium text-ink focus:border-ink focus:outline-none';
+  'min-h-11 min-w-0 max-sm:flex-1 sm:max-w-[14rem] cursor-pointer truncate rounded-[10px] border border-line-strong bg-white px-3 font-sans-display text-[14px] font-medium text-ink focus:border-ink focus:outline-none';
 const SECONDARY_BTN =
   'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-line-strong bg-white px-4 font-sans-display text-[14px] font-semibold text-ink transition-tactile hover:bg-canvas whitespace-nowrap disabled:opacity-50';
 
@@ -49,7 +49,7 @@ function useStatusLabel() {
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[12.5px] leading-[18px] text-ink-muted">{label}</dt>
+      <dt className="text-sm leading-5 text-ink-soft">{label}</dt>
       <dd className="mt-0.5 truncate font-sans-display text-[15px] font-medium tabular-nums text-ink">{value}</dd>
     </div>
   );
@@ -58,7 +58,7 @@ function Meta({ label, value }: { label: string; value: string }) {
 export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { t, formatDate } = useI18n();
   const statusLabel = useStatusLabel();
-  const [decks, setDecks] = useState<FlashcardDeckSummary[]>([]);
+  const [decks, setDecks] = useState<Pick<FlashcardDeckSummary, 'deckId' | 'name'>[]>([]);
   const [items, setItems] = useState<FlashcardWithState[] | null>(null);
   const [total, setTotal] = useState(0);
   const [allTags, setAllTags] = useState<string[]>([]);
@@ -89,14 +89,14 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
   }, [searchInput]);
 
   const fetchPage = useCallback(
-    (pageNum: number) =>
+    (pageNum: number, pageSize = PAGE_SIZE) =>
       api.listFlashcards({
         deckId: deckFilter || undefined,
         search: search || undefined,
         tag: tagFilter || undefined,
         state: stateFilter === 'all' ? undefined : stateFilter,
         page: pageNum,
-        pageSize: PAGE_SIZE,
+        pageSize,
       }),
     [deckFilter, search, tagFilter, stateFilter]
   );
@@ -106,19 +106,9 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
     async (pages = 1) => {
       const requestId = ++requestRef.current;
       try {
-        const [deckRes, listRes] = await Promise.all([
-          api.getFlashcardDecks(),
-          api.listFlashcards({
-            deckId: deckFilter || undefined,
-            search: search || undefined,
-            tag: tagFilter || undefined,
-            state: stateFilter === 'all' ? undefined : stateFilter,
-            page: 1,
-            pageSize: PAGE_SIZE * pages,
-          }),
-        ]);
+        const listRes = await fetchPage(1, PAGE_SIZE * pages);
         if (requestId !== requestRef.current) return;
-        setDecks(deckRes.decks);
+        setDecks(listRes.decks);
         setItems(listRes.items);
         setTotal(listRes.total);
         setAllTags(listRes.allTags);
@@ -129,7 +119,7 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
         setLoadError(err instanceof Error && err.message ? err.message : t('flash.loadError'));
       }
     },
-    [deckFilter, search, tagFilter, stateFilter, t]
+    [fetchPage, t]
   );
 
   useEffect(() => {
@@ -143,9 +133,11 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
   useRefetchOnFocus(() => void reload(pageRef.current));
 
   const loadMore = async () => {
+    const requestId = requestRef.current;
     setLoadingMore(true);
     try {
       const res = await fetchPage(page + 1);
+      if (requestId !== requestRef.current) return;
       setItems((prev) => {
         const seen = new Set(prev?.map((i) => i.card.cardId));
         return [...(prev ?? []), ...res.items.filter((i) => !seen.has(i.card.cardId))];
@@ -271,7 +263,7 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative min-w-[200px] flex-1 basis-[240px]">
+        <div className="relative min-w-[200px] flex-1 basis-full sm:basis-[240px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
           <input
             type="search"
@@ -310,8 +302,8 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
         </select>
         <SegmentedControl<StateFilter>
           ariaLabel={t('flash.filterState')}
-          className="bg-shell border-line"
-          segmentClassName="px-3 min-h-11 text-[14px]"
+          className="bg-shell border-line max-sm:grid! max-sm:w-full max-sm:grid-cols-3"
+          segmentClassName="px-2 sm:px-3 min-h-11 text-[14px]"
           value={stateFilter}
           onChange={setStateFilter}
           options={[
@@ -480,7 +472,7 @@ export function CardBrowser({ onNavigate }: { onNavigate: (path: string) => void
                   <Meta label={t('flash.metaDifficulty')} value={selected.state.difficulty > 0 ? selected.state.difficulty.toFixed(1) : '–'} />
                   {selected.card.tags.length > 0 && (
                     <div className="col-span-full min-w-0">
-                      <dt className="text-[12.5px] leading-[18px] text-ink-muted">{t('flash.metaTags')}</dt>
+                      <dt className="text-sm leading-5 text-ink-soft">{t('flash.metaTags')}</dt>
                       <dd className="mt-1.5 flex flex-wrap gap-1.5">
                         {selected.card.tags.map((tag) => (
                           <button

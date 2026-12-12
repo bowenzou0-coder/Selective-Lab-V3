@@ -15,11 +15,11 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle, children }: PageHeaderProps) {
   return (
     <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 space-y-1">
-        <h1 className="font-serif-display font-normal text-[28px] leading-[34px] sm:text-[34px] sm:leading-[40px] tracking-[-0.01em] text-ink">
+      <div className="min-w-0 space-y-1.5">
+        <h1 className="font-serif-display font-normal text-[28px] leading-[34px] sm:text-[34px] sm:leading-[40px] tracking-[-0.015em] text-balance text-ink">
           {title}
         </h1>
-        {subtitle && <div className="max-w-[72ch] text-[15px] leading-[23px] text-ink-soft text-pretty">{subtitle}</div>}
+        {subtitle && <div className="max-w-[68ch] text-[15px] leading-[23px] text-ink-soft text-pretty">{subtitle}</div>}
       </div>
       {children}
     </header>

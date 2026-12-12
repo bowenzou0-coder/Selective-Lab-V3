@@ -40,6 +40,7 @@ import {
   pgDeleteFlashcardDeck,
   pgExportFlashcardsForCli,
   pgGetFlashcard,
+  pgGetFlashcardHub,
   pgGetFlashcardStats,
   pgGetFlashcardStudyQueue,
   pgImportFlashcardsManifest,
@@ -1968,6 +1969,11 @@ export class PostgresRepository implements AppRepository {
   // ---------------------------------------------------------------------------
   // Flashcards
   // ---------------------------------------------------------------------------
+
+  async getFlashcardHub(ownerId: string, nowIso?: string) {
+    await this.ensureSchema();
+    return pgGetFlashcardHub(this.pool, ownerId, nowIso);
+  }
 
   async listFlashcardDecks(ownerId: string, nowIso?: string): Promise<FlashcardDeckSummary[]> {
     await this.ensureSchema();

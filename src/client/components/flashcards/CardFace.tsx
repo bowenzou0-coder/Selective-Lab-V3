@@ -9,13 +9,13 @@ export type CardFaceContent = Pick<
   'cardType' | 'front' | 'back' | 'extra' | 'visual' | 'backVisual'
 >;
 
-const STEM_CLASS = 'font-sans-text text-[17px] leading-[28px] md:text-[18px] md:leading-[30px] text-ink';
+const STUDY_STEM = 'text-[20px]! leading-[31px]! sm:text-[24px]! sm:leading-[36px]! font-medium!';
 
 /** Cloze text: `[…]` / `[hint]` outline pills before reveal, a calm green highlight after. */
-function ClozeText({ text, revealed }: { text: string; revealed: boolean }) {
+function ClozeText({ text, revealed, compact }: { text: string; revealed: boolean; compact: boolean }) {
   const { t } = useI18n();
   return (
-    <div className={`whitespace-pre-wrap break-words ${STEM_CLASS}`}>
+    <div className={`whitespace-pre-wrap break-words ${compact ? 'text-[18px] leading-[30px]' : STUDY_STEM}`}>
       {parseClozeSegments(text).map((seg, i) => {
         if (seg.kind === 'text') return <InlineSpans key={i} text={seg.text} />;
         if (revealed) {
@@ -64,7 +64,9 @@ export const CardFace = memo(function CardFace({
 
   return (
     <div className="min-w-0">
-      {isCloze ? <ClozeText text={card.front} revealed={revealed} /> : <FormattedText text={card.front} />}
+      {isCloze ? <ClozeText text={card.front} revealed={revealed} compact={compact} /> : (
+        <FormattedText text={card.front} className={compact ? '' : STUDY_STEM} />
+      )}
       {topVisual && (
         <div className={compact ? 'mt-3.5' : 'mt-5'}>
           <VisualRenderer visual={topVisual} compact={compact} variant="flashcard" />
@@ -73,13 +75,16 @@ export const CardFace = memo(function CardFace({
       {revealed && hasBackContent && (
         <div className="transition-opacity duration-200 ease-[var(--ease-out)] starting:opacity-0 motion-reduce:transition-none">
           <div aria-hidden="true" className={`h-px bg-line ${compact ? 'my-4' : 'my-6'}`} />
-          {back &&
-            (isCloze ? (
-              <FormattedText text={back} variant="boxedRules" />
-            ) : (
-              <FormattedText text={back} />
-            ))}
-          {extra && <FormattedText text={extra} variant="explanation" className={back ? 'mt-3.5' : undefined} />}
+          {back && (
+            <FormattedText
+              text={back}
+              variant={isCloze ? 'boxedRules' : 'prompt'}
+              className={compact ? '' : 'text-[18px]! leading-[29px]! sm:text-[20px]! sm:leading-[32px]! text-ink!'}
+            />
+          )}
+          {extra && (
+            <FormattedText text={extra} variant="explanation" className={`${back ? 'mt-3.5' : ''} ${compact ? '' : 'sm:text-[18px] sm:leading-[29px]'}`} />
+          )}
           {bottomBackVisual && (
             <div className={compact ? 'mt-3.5' : 'mt-4'}>
               <VisualRenderer visual={bottomBackVisual} compact={compact} variant="flashcard" />
