@@ -141,3 +141,36 @@ test('the required writing line and all instructions precede the image', async (
   await page.getByRole('button', { name: 'Question and answer' }).tap();
   await expect(page.getByText(base.writingSpec!.mandatoryOpeningLine, { exact: true })).toBeVisible();
 });
+
+test('normal writing waits for a manual request even after reloading an interrupted review', async ({ page }) => {
+  await expect(await page.request.post('/api/auth/admin-login', { data: { password: 'admin-dev' } })).toBeOK();
+  const question = V3_STARTER_MANIFEST_EXAMPLE.questions[2];
+  let marks = 0;
+  let inFlight = true;
+  await page.addInitScript(() => {
+    sessionStorage.setItem('sl_writing_eval_pending:ordinary', JSON.stringify({ prevEvalCount: 0, startedAt: Date.now() }));
+  });
+  await page.route('**/api/student/sessions/normal', route => route.fulfill({ json: {
+    session: { sessionId: 'normal', mode: 'writing_sprint', title: 'Writing', status: 'submitted', correctSlots: 0, totalSlots: 0 },
+    questions: [question], reviewResults: {}, writingReview: [{
+      submissionId: 'ordinary', questionId: question.questionId, responseText: 'My practice essay.',
+      metrics: { wordCount: 3 }, evaluations: [], evaluatingInProgress: inFlight,
+    }],
+  } }));
+  await page.route('**/api/student/writing/ordinary/evaluate', route => {
+    marks++;
+    expect(route.request().postDataJSON()).toEqual({ manual: true });
+    return route.fulfill({ status: 503, json: { error: 'Test marking unavailable' } });
+  });
+  await page.goto('/session/normal');
+  await expect(page.getByText('Marking your essay...', { exact: true })).toBeVisible();
+  inFlight = false;
+  const mark = page.getByRole('button', { name: 'Get feedback & Band A exemplar' });
+  await expect(mark).toBeVisible();
+  await page.reload();
+  await expect(mark).toBeVisible();
+  expect(marks).toBe(0);
+  await mark.tap();
+  await expect(page.getByText('Test marking unavailable')).toBeVisible();
+  expect(marks).toBe(1);
+});

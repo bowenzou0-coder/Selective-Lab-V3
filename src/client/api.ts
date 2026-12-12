@@ -830,7 +830,7 @@ export const api = {
   evaluateWriting: (submissionId: string) =>
     invalidating(request<{ evaluation: WritingEvaluationRecord; evaluations?: WritingEvaluationRecord[] }>(
       `/api/student/writing/${encodeURIComponent(submissionId)}/evaluate`,
-      { method: 'POST' }
+      { method: 'POST', body: JSON.stringify({ manual: true }) }
     ), ['progress']),
   generatePracticeVariants: (
     sessionId: string,

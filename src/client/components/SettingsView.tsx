@@ -52,51 +52,14 @@ const FALLBACK_DAILY: LearnerDailySettingsView = {
 
 const SETTINGS_CARD = 'rounded-[20px] border border-line bg-white p-5 sm:p-6';
 const SETTINGS_H2 = 'font-sans-display font-semibold text-[20px] leading-[26px] tracking-[-0.015em] text-ink';
-const SETTINGS_LABEL = 'block text-[13px] leading-[18px] font-sans-display font-semibold text-ink';
+const SETTINGS_LABEL = 'block text-sm font-sans-display font-semibold text-ink';
 const SETTINGS_SECONDARY_BTN =
-  'min-h-11 px-3.5 rounded-[10px] border border-line-strong hover:bg-shell text-ink text-[13px] font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,scale] duration-150 ease-out disabled:opacity-50';
+  'min-h-11 px-3.5 rounded-[10px] border border-line-strong hover:bg-shell text-ink text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,scale] duration-150 ease-out disabled:opacity-50';
 const SETTINGS_DANGER_BTN =
-  'min-h-11 px-4 rounded-[10px] border border-repair-text/35 bg-repair-bg hover:bg-repair-text hover:text-white text-repair-text text-[13px] font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,color,scale] duration-150 ease-out';
+  'min-h-11 px-4 rounded-[10px] border border-repair-text/35 bg-repair-bg hover:bg-repair-text hover:text-white text-repair-text text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,color,scale] duration-150 ease-out';
 
-/** Mirrors the two-column settings grid so nothing shifts when data lands. */
-function SettingsSkeleton({ title, subtitle, label }: { title: string; subtitle: string; label: string }) {
-  return (
-    <main className={`${PAGE_MAIN_CLASS} space-y-5`}>
-      <PageHeader title={title} subtitle={subtitle} />
-      <SkeletonRegion label={label} className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-5 items-start">
-        <section className={`${SETTINGS_CARD} space-y-5`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Skeleton className="h-[26px] w-56 max-w-full" />
-            <Skeleton className="h-11 w-48 rounded-[12px]" />
-          </div>
-          <Skeleton className="h-[13px] w-80 max-w-full" />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[0, 1, 2].map((field) => (
-              <div key={field} className="space-y-1.5">
-                <Skeleton className="h-[13px] w-24" />
-                <Skeleton className="h-11 w-full rounded-[10px]" />
-              </div>
-            ))}
-          </div>
-          <Skeleton className="h-[150px] w-full rounded-[14px]" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Skeleton className="h-11 w-full rounded-[10px]" />
-            <Skeleton className="h-11 w-full rounded-[10px]" />
-          </div>
-        </section>
-        <div className="space-y-5">
-          {[0, 1, 2].map((card) => (
-            <section key={card} className={`${SETTINGS_CARD} space-y-3`}>
-              <Skeleton className="h-[22px] w-40" />
-              <Skeleton className="h-[13px] w-full max-w-sm" />
-              <Skeleton className="h-[13px] w-2/3" />
-            </section>
-          ))}
-        </div>
-      </SkeletonRegion>
-    </main>
-  );
-}
+type SettingsPanel = 'practice' | 'flags' | 'account';
+const FLAGS_PER_PAGE = 6;
 
 export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewProps) {
   const { t, sectionShortLabel, formatDate } = useI18n();
@@ -114,6 +77,8 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
     initialSettings?.effectiveConfig ?? FALLBACK_DAILY
   );
   const [todayPlan, setTodayPlan] = useState<DailyFocusPlan | null>(initialSettings?.dailyFocusPlan ?? null);
+  const [panel, setPanel] = useState<SettingsPanel>('practice');
+  const [flagPage, setFlagPage] = useState(0);
   const [flags, setFlags] = useState<QuestionFlagRecord[]>(initialSettings?.flags ?? []);
   const [loading, setLoading] = useState(initialSettings === null);
   const [saving, setSaving] = useState(false);
@@ -273,8 +238,10 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
       );
       if (res.plan) setTodayPlan(res.plan);
       if (res.effectiveConfig) {
-        setForm(res.effectiveConfig);
-        setSavedForm(res.effectiveConfig);
+        // Recalibration saves only the automatic plan. Keep any unsaved drill edits.
+        const { autoCalibrate } = res.effectiveConfig;
+        setForm(prev => ({ ...prev, autoCalibrate }));
+        setSavedForm(prev => ({ ...prev, autoCalibrate }));
       }
       setNotice(t('settings.recalibratedNotice'));
     } catch (err) {
@@ -343,26 +310,31 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
     }
   };
 
-  if (loading && !data) {
-    return <SettingsSkeleton title={t('settings.title')} subtitle={t('settings.subtitle')} label={t('settings.loading')} />;
-  }
-
-  const decidedLimits = todayPlan?.dailyQuestionLimitBySection ?? form.dailyQuestionLimitBySection;
-  const decidedTotal =
-    (decidedLimits.READ || 0) +
-    (decidedLimits.MATH || 0) +
-    (decidedLimits.THINK || 0) +
-    (decidedLimits.WRIT || 0);
-  const manualTotal =
-    (form.dailyQuestionLimitBySection.READ || 0) +
-    (form.dailyQuestionLimitBySection.MATH || 0) +
-    (form.dailyQuestionLimitBySection.THINK || 0) +
-    (form.dailyQuestionLimitBySection.WRIT || 0);
+  const auto = form.autoCalibrate.enabled;
+  const plan = auto ? todayPlan : null;
+  const mix = plan?.dailyQuestionLimitBySection ?? form.dailyQuestionLimitBySection;
+  const total = SECTION_ORDER.reduce((sum, sec) => sum + (mix[sec] ?? 0), 0);
+  const dirty = JSON.stringify(form) !== JSON.stringify(savedForm);
+  const pages = Math.ceil(flags.length / FLAGS_PER_PAGE);
+  const page = Math.max(0, Math.min(flagPage, pages - 1));
   const counts = data?.progressCounts;
 
   return (
     <main className={`${PAGE_MAIN_CLASS} space-y-5`}>
-      <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
+      <PageHeader title={t('settings.title')}>
+        <SegmentedControl<SettingsPanel>
+          ariaLabel={t('settings.title')}
+          value={panel}
+          onChange={setPanel}
+          className="bg-shell border-line w-full sm:w-auto"
+          segmentClassName="min-h-11 px-2 sm:px-4 flex-1"
+          options={[
+            { value: 'practice', label: t('settings.practiceTab') + (dirty ? ' •' : '') },
+            { value: 'flags', label: t('settings.flagsTab', { count: flags.length }) },
+            { value: 'account', label: t('settings.accountTab') },
+          ]}
+        />
+      </PageHeader>
 
       <Toast message={notice} onDismiss={() => setNotice('')} dismissLabel={t('admin.dismissNotice')} />
       {error && (
@@ -371,30 +343,21 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
         </StatusBanner>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-5 items-start">
-        <div className="space-y-5 min-w-0">
-          {/* Personal daily plan and drill defaults */}
-          <section className={`${SETTINGS_CARD} space-y-5`}>
+      {loading && !data ? (
+        <SkeletonRegion label={t('settings.loading')} className={`${SETTINGS_CARD} space-y-6`}>
+          <Skeleton className="h-9 w-52" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-28 w-2/3" />
+        </SkeletonRegion>
+      ) : panel === 'practice' ? (
+        <section className="grid lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)] rounded-[20px] border border-line bg-white">
+          <div className="min-w-0 p-4 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <h2 className={SETTINGS_H2}>{t('settings.dailyTitle')}</h2>
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-sans-display font-semibold ${
-                    isLocked
-                      ? 'bg-shell text-ink border border-line-strong'
-                      : hasPersonalPrefs
-                        ? 'bg-white text-ink border border-line'
-                        : 'bg-shell text-ink-soft'
-                  }`}
-                >
-                  {isLocked && <Lock className="w-3 h-3" />}
-                  <span>
-                    {isLocked
-                      ? t('settings.lockedBadge')
-                      : hasPersonalPrefs
-                        ? t('settings.personalBadge')
-                        : t('settings.defaultBadge')}
-                  </span>
+                <span className="inline-flex items-center gap-1 text-sm text-ink-soft">
+                  {isLocked ? <Lock size={14} /> : <span aria-hidden="true">·</span>}
+                  {isLocked ? t('settings.lockedBadge') : hasPersonalPrefs ? t('settings.personalBadge') : t('settings.defaultBadge')}
                 </span>
               </div>
               <SegmentedControl
@@ -416,10 +379,10 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
               </div>
             )}
 
-            {form.autoCalibrate.enabled ? (
+            {auto ? (
               <div className="space-y-4">
-                <p className="text-[13px] leading-[18px] text-ink-soft">{t('cfg.autoDesc')}</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <p className="text-sm text-ink-soft">{t('cfg.autoDesc')}</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div className="space-y-1.5">
                     <label htmlFor="settings-min-q" className={SETTINGS_LABEL}>
                       {t('cfg.minDailyQ')}
@@ -454,9 +417,9 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                       onCommit={(v) => updateAuto({ maxDailyQuestions: v })}
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <span className={SETTINGS_LABEL}>{t('cfg.writingScheduling')}</span>
-                    <label className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-line-strong bg-white px-3 text-[13px] leading-[18px] text-ink-soft cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-shell">
+                  <div className="col-span-2 sm:col-span-1 sm:space-y-1.5">
+                    <span className="hidden sm:block text-sm font-sans-display font-semibold">{t('cfg.writingScheduling')}</span>
+                    <label className="flex min-h-11 items-center gap-2.5 text-sm text-ink cursor-pointer has-[:disabled]:cursor-not-allowed">
                       <input
                         type="checkbox"
                         disabled={isLocked}
@@ -468,50 +431,13 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                     </label>
                   </div>
                 </div>
-
-                {/* Today's decided mix */}
-                <div className="rounded-[14px] bg-canvas border border-line p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[14px] font-sans-display font-semibold text-ink">
-                      {t('cfg.decidedMixTitle', {
-                        total: decidedTotal,
-                        minutes: todayPlan?.dailyGoalMinutes ?? form.dailyGoalMinutes,
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      disabled={recalibrating}
-                      onClick={handleRecalibrate}
-                      className={`${SETTINGS_SECONDARY_BTN} bg-white`}
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${recalibrating ? 'animate-spin' : ''}`} />
-                      <span>{recalibrating ? t('cfg.recalibratingBtn') : t('cfg.recalibrateBtn')}</span>
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {SECTION_ORDER.map((sec) => (
-                      <div key={sec} className="rounded-[10px] bg-white border border-line px-3 py-2">
-                        <div className="flex items-center gap-1.5 text-[13px] text-ink-muted">
-                          <span className={`w-2 h-2 rounded-full shrink-0 ${SECTION_TONE[sec].fill}`} aria-hidden="true" />
-                          <span>{sectionShortLabel(sec)}</span>
-                        </div>
-                        <div className="font-serif-display font-normal text-[22px] leading-[28px] text-ink tabular-nums">
-                          {decidedLimits[sec] ?? 0}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  {todayPlan && todayPlan.rationale && (
-                    <p className="text-[13px] leading-[18px] text-ink-soft">{todayPlan.rationale}</p>
-                  )}
-                </div>
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[13px] leading-[18px] text-ink-soft">{t('cfg.manualDesc')}</p>
+                  <p className="text-sm text-ink-soft">{t('cfg.manualDesc')}</p>
                   <span className="px-2.5 py-1 rounded-full bg-shell text-[12px] font-medium text-ink tabular-nums">
-                    {t('cfg.questionsPerDay', { count: manualTotal })}
+                    {t('cfg.questionsPerDay', { count: total })}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -561,9 +487,9 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 <h3 className="font-sans-display font-semibold text-[16px] leading-[22px] text-ink">
                   {t('settings.drillSectionTitle')}
                 </h3>
-                <p className="text-[13px] leading-[18px] text-ink-soft">{t('settings.drillSectionSub')}</p>
+                <p className="text-sm text-ink-soft">{t('settings.drillSectionSub')}</p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label htmlFor="settings-drill-count" className={SETTINGS_LABEL}>
                     {t('cfg.drillCountLabel')}
@@ -600,111 +526,151 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 </div>
               </div>
             </div>
-
-            {!isLocked && (JSON.stringify(form) !== JSON.stringify(savedForm) ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-white border border-ink/25 px-4 py-3 shadow-[0_2px_10px_rgba(31,30,29,0.06)]">
-                <span className="text-[13px] font-sans-display font-semibold text-ink">
-                  {t('settings.unsavedChanges')}
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => setForm(savedForm)}
-                    className={`${SETTINGS_SECONDARY_BTN} bg-white text-ink-soft`}
-                  >
-                    {t('settings.discardChanges')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={handleSavePlan}
-                    className="min-h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-[13px] font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,scale] duration-150 ease-out disabled:opacity-50"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{saving ? t('settings.savingPlan') : t('settings.savePlan')}</span>
-                  </button>
+          </div>
+          <aside className="order-last lg:order-none border-t lg:border-t-0 lg:border-l border-line p-4 sm:p-6 space-y-3 lg:space-y-4">
+            <div className="space-y-1">
+              <h2 className={SETTINGS_H2}>{auto ? t('settings.todayMix') : t('settings.manualMix')}</h2>
+              <p className="text-sm text-ink-soft tabular-nums">
+                {t('cfg.decidedMixTitle', { total, minutes: plan?.dailyGoalMinutes ?? form.dailyGoalMinutes })}
+              </p>
+            </div>
+            <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-track">
+              {SECTION_ORDER.map(sec => mix[sec] > 0 && (
+                <span key={sec} className={SECTION_TONE[sec].fill} style={{ flex: mix[sec] }} />
+              ))}
+            </div>
+            <dl className="grid grid-cols-2 gap-x-5 lg:block lg:divide-y divide-line">
+              {SECTION_ORDER.map(sec => (
+                <div key={sec} className="flex items-center justify-between py-2 text-[15px]">
+                  <dt className="flex items-center gap-2.5">
+                    <span className={`size-2.5 rounded-full ${SECTION_TONE[sec].fill}`} />
+                    {sectionShortLabel(sec)}
+                  </dt>
+                  <dd className="tabular-nums font-semibold">{mix[sec] ?? 0}</dd>
                 </div>
-              </div>
-            ) : hasPersonalPrefs ? (
-              <div className="flex items-center justify-between gap-3 text-[13px] text-ink-muted">
-                <span>{t('settings.allSaved')}</span>
+              ))}
+            </dl>
+            {plan?.rationale && <p className="text-sm text-ink-soft">{plan.rationale}</p>}
+            {auto && (
+              <button type="button" disabled={recalibrating || saving} onClick={handleRecalibrate}
+                className={SETTINGS_SECONDARY_BTN}>
+                <RefreshCw className={`size-4 ${recalibrating ? 'animate-spin' : ''}`} />
+                {recalibrating ? t('cfg.recalibratingBtn') : t('cfg.recalibrateBtn')}
+              </button>
+            )}
+          </aside>
+
+          {!isLocked && (dirty ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 sm:px-6 py-3 lg:col-span-2">
+              <span className="text-[13px] font-sans-display font-semibold text-ink">
+                {t('settings.unsavedChanges')}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={handleResetPlanDefaults}
-                  className="inline-flex min-h-11 items-center gap-1 px-1 font-sans-display font-semibold text-ink-soft hover:text-ink cursor-pointer disabled:opacity-50"
+                  onClick={() => setForm(savedForm)}
+                  className={`${SETTINGS_SECONDARY_BTN} bg-white text-ink-soft`}
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>{t('settings.resetToDefaults')}</span>
+                  {t('settings.discardChanges')}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSavePlan}
+                  className="min-h-11 px-5 rounded-[10px] bg-ink hover:bg-ink-hover text-white text-sm font-sans-display font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,scale] duration-150 ease-out disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? t('settings.savingPlan') : t('settings.savePlan')}</span>
                 </button>
               </div>
-            ) : null)}
-          </section>
-
-          {/* Flagged questions */}
-          <section className={`${SETTINGS_CARD} space-y-3`}>
-            <div className="space-y-1">
-              <h2 className={SETTINGS_H2}>{t('settings.flagsTitle')}</h2>
-              <p className="text-[13px] leading-[18px] text-ink-soft">{t('settings.flagsSub')}</p>
             </div>
-            {flags.length === 0 ? (
-              <p className="text-[13px] text-ink-muted">{t('settings.flagsEmpty')}</p>
-            ) : (
-              <div className="divide-y divide-line border-t border-line">
-                {flags.map((flag) => (
-                  <div key={flag.flagId} className="py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="font-mono-code text-[12px] font-semibold text-ink break-all">{flag.questionId}</div>
-                      <div className="text-ink-soft break-words">
-                        {flag.reason}
-                        {flag.notes ? ` (${flag.notes})` : ''}
-                      </div>
-                      <div className="text-[13px] text-ink-muted tabular-nums">{formatDate(flag.createdAt, true)}</div>
+          ) : hasPersonalPrefs ? (
+            <div className="flex items-center justify-between gap-3 text-sm text-ink-soft border-t border-line px-4 sm:px-6 py-2 lg:col-span-2">
+              <span>{t('settings.allSaved')}</span>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleResetPlanDefaults}
+                className="inline-flex min-h-11 items-center gap-1 px-1 font-sans-display font-semibold text-ink-soft hover:text-ink cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>{t('settings.resetToDefaults')}</span>
+              </button>
+            </div>
+          ) : null)}
+        </section>
+      ) : panel === 'flags' ? (
+        <section className={`${SETTINGS_CARD} space-y-3`}>
+          <div className="space-y-1">
+            <h2 className={SETTINGS_H2}>{t('settings.flagsTitle')}</h2>
+            <p className="text-sm text-ink-soft">{t('settings.flagsSub')}</p>
+          </div>
+          {flags.length === 0 ? (
+            <p className="text-[13px] text-ink-muted">{t('settings.flagsEmpty')}</p>
+          ) : (
+            <div className="divide-y divide-line border-t border-line">
+              {flags.slice(page * FLAGS_PER_PAGE, (page + 1) * FLAGS_PER_PAGE).map((flag) => (
+                <div key={flag.flagId} className="py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <div className="font-mono-code text-[12px] font-semibold text-ink break-all">{flag.questionId}</div>
+                    <div className="text-ink-soft break-words">
+                      {flag.reason}
+                      {flag.notes ? ` (${flag.notes})` : ''}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[12px] font-sans-display font-semibold ${
-                          flag.status === 'resolved' ? 'bg-mastered-bg text-mastered-text' : 'bg-shell text-ink'
-                        }`}
-                      >
-                        {flag.status === 'resolved' ? t('settings.flagResolved') : t('settings.flagOpen')}
-                      </span>
-                      {flag.status === 'open' && (
-                        <button
-                          type="button"
-                          onClick={() => setWithdrawTarget(flag)}
-                          aria-label={t('settings.flagWithdrawAria', { id: flag.questionId })}
-                          className={`${SETTINGS_SECONDARY_BTN} bg-white`}
-                        >
-                          {t('settings.flagWithdraw')}
-                        </button>
-                      )}
-                    </div>
+                    <div className="text-[13px] text-ink-muted tabular-nums">{formatDate(flag.createdAt, true)}</div>
                   </div>
-                ))}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[12px] font-sans-display font-semibold ${
+                        flag.status === 'resolved' ? 'bg-mastered-bg text-mastered-text' : 'bg-shell text-ink'
+                      }`}
+                    >
+                      {flag.status === 'resolved' ? t('settings.flagResolved') : t('settings.flagOpen')}
+                    </span>
+                    {flag.status === 'open' && (
+                      <button
+                        type="button"
+                        onClick={() => setWithdrawTarget(flag)}
+                        aria-label={t('settings.flagWithdrawAria', { id: flag.questionId })}
+                        className={`${SETTINGS_SECONDARY_BTN} bg-white`}
+                      >
+                        {t('settings.flagWithdraw')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {pages > 1 && (
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-line text-sm">
+              <span>{t('learners.paginationPage', { page: page + 1, totalPages: pages })}</span>
+              <div className="flex gap-2">
+                <button className={SETTINGS_SECONDARY_BTN} disabled={!page} onClick={() => setFlagPage(page - 1)}>{t('session.previous')}</button>
+                <button className={SETTINGS_SECONDARY_BTN} disabled={page + 1 === pages} onClick={() => setFlagPage(page + 1)}>{t('session.next')}</button>
               </div>
-            )}
-          </section>
-        </div>
-
-        <div className="space-y-5 min-w-0">
+            </div>
+          )}
+        </section>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2 items-start">
           {/* Study data */}
           <section className={`${SETTINGS_CARD} space-y-4`}>
             <div className="space-y-1">
               <h2 className={SETTINGS_H2}>{t('settings.studyDataTitle')}</h2>
-              <p className="text-[13px] leading-[18px] text-ink-soft">{t('settings.studyDataSub')}</p>
+              <p className="text-sm text-ink-soft">{t('settings.studyDataSub')}</p>
             </div>
-            <dl className="grid grid-cols-2 gap-2.5">
+            <dl className="grid grid-cols-2 gap-x-5 lg:block lg:divide-y divide-line">
               {[
                 [t('data.testSessions'), counts?.sessionsCount ?? 0],
                 [t('data.questionAttempts'), counts?.attemptsCount ?? 0],
                 [t('data.masteryRecords'), counts?.evidenceCount ?? 0],
                 [t('data.writingSubmissions'), counts?.writingCount ?? 0],
               ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-[12px] bg-canvas border border-line px-3.5 py-2.5">
-                  <dt className="text-[13px] leading-5 text-ink-muted">{label}</dt>
-                  <dd className="font-serif-display font-normal text-[22px] leading-[28px] text-ink tabular-nums">{value}</dd>
+                <div key={String(label)} className="flex justify-between items-center gap-3 py-2.5">
+                  <dt className="text-[15px] leading-5 text-ink">{label}</dt>
+                  <dd className="font-semibold text-[16px] text-ink tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -744,7 +710,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
             <div className="flex items-center justify-between gap-3 py-4">
               <div className="space-y-0.5 min-w-0">
                 <h2 className="font-sans-display font-semibold text-[16px] leading-[22px] text-ink">{t('settings.tourTitle')}</h2>
-                <p className="text-[13px] leading-[18px] text-ink-soft">{t('settings.tourSub')}</p>
+                <p className="text-sm text-ink-soft">{t('settings.tourSub')}</p>
               </div>
               <button type="button" onClick={onReplayTour} className={`${SETTINGS_SECONDARY_BTN} bg-white whitespace-nowrap shrink-0`}>
                 <Compass className="w-3.5 h-3.5" />
@@ -757,10 +723,10 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
                 <h2 className="font-sans-display font-semibold text-[16px] leading-[22px] text-repair-text">
                   {t('settings.deleteAccountTitle')}
                 </h2>
-                <p className="text-[13px] leading-[18px] text-ink-soft">{t('settings.deleteAccountSub')}</p>
+                <p className="text-sm text-ink-soft">{t('settings.deleteAccountSub')}</p>
               </div>
               {data?.isLocalPinAccount && (
-                <p className="rounded-[12px] bg-canvas border border-line px-3.5 py-2.5 text-sm leading-5 text-ink-soft">
+                <p className="flex justify-between items-center gap-3 py-2.5 text-sm leading-5 text-ink-soft">
                   {t('settings.localPinDeleteNote', { studentId: data.studentId })}
                 </p>
               )}
@@ -771,7 +737,7 @@ export function SettingsView({ onAccountDeleted, onReplayTour }: SettingsViewPro
             </div>
           </section>
         </div>
-      </div>
+      )}
 
       <ConfirmDialog
         open={withdrawTarget !== null}

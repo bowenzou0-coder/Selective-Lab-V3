@@ -2240,17 +2240,17 @@ test('AI endpoints enforce per-user 5-per-10-min sliding-window rate limits with
       }),
       submittedAt: new Date().toISOString(),
     });
-    for (let i = 0; i < 5; i++) {
-      const res = await fetch(`${srv.baseUrl}/api/student/writing/wsub_rl_1/evaluate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: userACookie },
-      });
-      assert.equal(res.status, 503, `Expected writing evaluate #${i + 1} to reach Gemini check`);
-    }
-    const sixthWrit = await fetch(`${srv.baseUrl}/api/student/writing/wsub_rl_1/evaluate`, {
+    const evaluate = (manual: boolean) => fetch(`${srv.baseUrl}/api/student/writing/wsub_rl_1/evaluate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: userACookie },
+      body: manual ? JSON.stringify({ manual: true }) : undefined,
     });
+    assert.equal((await evaluate(false)).status, 400, 'Only a real benchmark can auto-mark');
+    for (let i = 0; i < 5; i++) {
+      const res = await evaluate(true);
+      assert.equal(res.status, 503, `Expected writing evaluate #${i + 1} to reach Gemini check`);
+    }
+    const sixthWrit = await evaluate(true);
     assert.equal(sixthWrit.status, 429);
     assert.ok(Number(sixthWrit.headers.get('retry-after')) > 0);
     const sixthWritBody = (await sixthWrit.json()) as { retryAfterSeconds: number };

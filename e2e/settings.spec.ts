@@ -29,6 +29,12 @@ test('PIN student saves clamped settings, recalibrates, resets study data and si
   await count.fill('1');
   await count.blur();
   await expect(count).toHaveValue('3');
+  await expect(page.getByRole('button', { name: 'Delete my account' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Flags \(/ }).click();
+  await expect(page.getByRole('heading', { name: 'Your flagged questions' })).toBeVisible();
+  await page.getByRole('button', { name: /^Practice/ }).click();
+  await expect(count).toHaveValue('3');
+  await expect(page.getByRole('button', { name: 'Save daily plan' })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'Save daily plan' }).click();
   await expect(page.getByText('Unsaved changes')).toBeHidden();
   await page.reload();
@@ -37,6 +43,7 @@ test('PIN student saves clamped settings, recalibrates, resets study data and si
   await page.getByRole('button', { name: 'Recalibrate now' }).click();
   expect((await (await recalibrate).json()).plan.source).toBe('deterministic');
   await expect(page.getByText('Updated today’s daily mix.')).toBeVisible();
+  await page.getByRole('button', { name: 'Account & data' }).click();
   await page.getByRole('button', { name: 'Reset my study progress' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByPlaceholder('Type RESET').fill('RESET');
@@ -57,6 +64,7 @@ test('A registered learner can permanently delete their account in Settings', as
   const studentId = 'google_qa-self-delete';
   await seedLearners(request, { [studentId]: 'Self Delete' }, true);
   await openLearnerSettings(page, studentId, baseURL!);
+  await page.getByRole('button', { name: 'Account & data' }).click();
   await expect(page.getByRole('button', { name: 'Delete my account' })).toBeVisible();
   await expect(page.getByText(/signed in with the local preview PIN/)).toHaveCount(0);
   expect(await confirmDelete(page)).toMatchObject({ deletedUser: true, clearedSessions: 1, isLocalPinAccount: false });

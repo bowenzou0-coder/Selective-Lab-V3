@@ -32,6 +32,11 @@ export function registerStudentProgressRoutes(app: Express, ctx: AppContext): vo
 
         const session = sub.sessionId && await repo.getSession(sub.sessionId, studentId);
         const benchmark = session && session.mode === 'benchmark_exam' && !session.isSandbox;
+        // A report request must never consume a normal writing evaluation.
+        if (!benchmark && req.body?.manual !== true) {
+          res.status(400).json({ error: 'Request feedback manually for this writing task.' });
+          return;
+        }
         const mark = async () => {
           const snapshots = sub.sessionId ? await repo.getSessionSnapshots(studentId, sub.sessionId) : [];
           const pair = snapshots.find(s => s.questionId === sub.questionId) ?? await repo.getQuestionWithStimulus(sub.questionId);
