@@ -3,6 +3,7 @@ import {
   DEFAULT_BENCHMARK_POLICY,
   type BenchmarkLockStatus,
   type BenchmarkReportRecord,
+  type BenchmarkSitting,
   type ExamSectionBlock,
   type LearnerPreferences,
   type LearningConfig,
@@ -823,10 +824,7 @@ export async function finalizeSessionRecord(input: {
           session: finalized.session,
           questions: pairs.map((p) => p.question),
           reviewResults,
-          writingReview: writingReview.map((w) => ({
-            submissionId: w.submissionId,
-            evaluations: w.evaluations,
-          })),
+          writingReview,
         });
         await repo.saveBenchmarkReport(report);
       }
@@ -868,13 +866,14 @@ export async function finalizeSessionRecord(input: {
 export async function ensureBenchmarkReportForSession(
   repo: AppRepository,
   sessionId: string,
-  studentId: string
+  studentId: string,
+  afterMark = false
 ): Promise<BenchmarkReportRecord | null> {
   const existing = await repo.getBenchmarkReport(sessionId, studentId);
-  if (existing) return existing;
+  if (existing && (!afterMark || existing.writingStatus === 'graded')) return existing;
 
   const session = await repo.getSession(sessionId, studentId);
-  if (!session || session.status !== 'submitted' || session.isSandbox) return null;
+  if (session?.mode !== 'benchmark_exam' || session.status !== 'submitted' || session.isSandbox) return null;
 
   const { pairs } = await resolveSessionQuestionPairs(repo, session);
   let reviewResults: Record<string, MarkingResult[]> = {};
@@ -901,6 +900,13 @@ export async function ensureBenchmarkReportForSession(
   });
   await repo.saveBenchmarkReport(built);
   return built;
+}
+
+// Also strip estimates and stale coaching from legacy reports saved before marking.
+export function publicSitting(report: BenchmarkReportRecord): BenchmarkSitting {
+  if (report.writingStatus === 'graded') return report;
+  const { sessionId, batchId, batchLabel, completedAtIso, writingSubmissionId, writingStatus } = report;
+  return { sessionId, batchId, batchLabel, completedAtIso, writingSubmissionId, writingStatus };
 }
 
 /** Include legacy submitted benchmarks that pre-date persisted reports. */

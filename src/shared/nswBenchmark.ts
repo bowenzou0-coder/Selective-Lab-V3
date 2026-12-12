@@ -762,7 +762,7 @@ export function extractBenchmarkScoresFromSession(input: {
   const writScore = latestWritingEval
     ? latestWritingEval.totalMarks ??
       latestWritingEval.criteriaScores.reduce((sum, c) => sum + Math.round(c.score), 0)
-    : 14;
+    : 0;
   const writMax = latestWritingEval?.maxTotalMarks ?? OFFICIAL_SECTION_MAX_MARKS.WRIT;
 
   const scaleToOfficial = (sec: 'READ' | 'MATH' | 'THINK'): BenchmarkSectionInput => {
@@ -900,7 +900,7 @@ export function buildBenchmarkReportRecord(input: {
   session: SessionRecord;
   questions: Pick<QuestionItem, 'questionId' | 'section' | 'formatType' | 'batchId' | 'batchLabel' | 'parts'>[];
   reviewResults: Record<string, MarkingResult[]>;
-  writingReview?: { submissionId: string; evaluations: WritingEvaluationRecord[] }[];
+  writingReview?: { submissionId: string; responseText?: string; evaluations: WritingEvaluationRecord[] }[];
   existingAiCoaching?: BenchmarkReportRecord['aiCoaching'];
 }): BenchmarkReportRecord {
   const { session, questions, reviewResults, writingReview, existingAiCoaching } = input;
@@ -951,16 +951,17 @@ export function buildBenchmarkReportRecord(input: {
 
   const writingEntry = writingReview?.[0];
   const latestWritingEval = writingEntry?.evaluations?.[0];
+  const blank = !latestWritingEval && writingEntry?.responseText?.trim() === '';
   const writingStatus: BenchmarkReportRecord['writingStatus'] = !hasWritingTask
     ? 'missing'
-    : latestWritingEval
+    : latestWritingEval || blank
       ? 'graded'
       : 'pending';
   const writMax = latestWritingEval?.maxTotalMarks ?? OFFICIAL_SECTION_MAX_MARKS.WRIT;
   const writScore = latestWritingEval
     ? latestWritingEval.totalMarks ??
       latestWritingEval.criteriaScores.reduce((sum, c) => sum + Math.round(c.score), 0)
-    : 14; // Neutral Band B/C placeholder while awaiting Writing grading
+    : 0;
 
   const difficulty = detectBenchmarkDifficulty(`${detectedBatchLabel} ${session.title || ''}`);
 
@@ -1018,7 +1019,7 @@ export function buildBenchmarkReportRecord(input: {
       section: 'WRIT',
       correct: clamp(writScore, 0, writMax),
       total: writMax,
-      unanswered: hasWritingTask ? 0 : 1,
+      unanswered: hasWritingTask && !blank ? 0 : 1,
       accuracyPct: evaluated.sections.WRIT.rawPct,
       band: evaluated.sections.WRIT.band,
       estimatedPercentile: evaluated.sections.WRIT.estimatedPercentile,

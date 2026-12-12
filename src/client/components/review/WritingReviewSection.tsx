@@ -24,6 +24,7 @@ import {
 } from './reviewUtils';
 
 interface WritingReviewSectionProps {
+  benchmark?: boolean;
   question: StudentQuestionView;
   /** Submission + evaluations for the active writing task (null if none was saved). */
   writingReview: WritingReviewEntry | null;
@@ -54,6 +55,7 @@ function isBlankEssay(wr: WritingReviewEntry | null): boolean {
  * original prompt. All highlight derivations are memoized per evaluation/filter change.
  */
 export function WritingReviewSection({
+  benchmark,
   question: activeQuestion,
   writingReview: activeWritingReview,
   viewMode: writingViewMode,
@@ -413,7 +415,7 @@ export function WritingReviewSection({
             )}
 
             {/* Header action is re-marking only; first-time marking lives in the card below. */}
-            {wr && latestEval && (
+            {wr && !benchmark && latestEval && (
               <button
                 type="button"
                 disabled={isBusy}
@@ -506,7 +508,7 @@ export function WritingReviewSection({
 
         {latestEval && (
           <div className="space-y-2.5">
-            {isLegacyAnnotations && (
+            {!benchmark && isLegacyAnnotations && (
               <div className="px-3.5 py-2 rounded-[10px] bg-shell/70 border border-line-strong text-sm text-ink">
                 {t('rev.legacyUpgradeHint')}
               </div>
@@ -623,9 +625,9 @@ export function WritingReviewSection({
               {t('rev.exemplarEmptyTitle')}
             </h2>
             <p className="text-sm text-ink-soft leading-relaxed">
-              {t('rev.exemplarEmptyDesc')}
+              {benchmark && latestEval ? t('bm.noExemplar') : t('rev.exemplarEmptyDesc')}
             </p>
-            {wr && (
+            {wr && (!benchmark || !latestEval) && (
               <div className="pt-1">
                 <button
                   type="button"

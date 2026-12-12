@@ -6,6 +6,7 @@ import type {
   BankMasterySummary,
   BenchmarkLockStatus,
   BenchmarkReportRecord,
+  BenchmarkSitting,
   DailyFocusPlan,
   DifficultyPreset,
   ImportBatchRecord,
@@ -140,7 +141,7 @@ export interface SessionDetailResponse {
 
 export interface BenchmarkHubResponse {
   benchmarkBatches: CustomBatchOption[];
-  reports: BenchmarkReportRecord[];
+  reports: BenchmarkSitting[];
   benchmarkLock?: BenchmarkLockStatus;
 }
 
@@ -174,7 +175,7 @@ export interface ProgressResponse {
   }[];
   totalAttempts: number;
   masterySummary: BankMasterySummary;
-  benchmarkReports?: BenchmarkReportRecord[];
+  benchmarkReports?: BenchmarkSitting[];
   recurringTraps?: RecurringTrapStat[];
 }
 
@@ -665,6 +666,32 @@ async function downloadFile(url: string, fallbackFilename: string): Promise<void
   URL.revokeObjectURL(objUrl);
 }
 
+type MarkedBenchmark = { report: BenchmarkReportRecord; evaluations: WritingEvaluationRecord[] };
+function sharedBenchmarkRequest<T extends { report: BenchmarkReportRecord }>(url: (id: string) => string) {
+  const requests = new Map<string, Promise<T>>();
+  return (id: string) => {
+    const key = JSON.stringify([apiCacheScope, id]);
+    const pending = requests.get(key);
+    if (pending) return pending;
+    const run = withSavedReport(request<T>(url(encodeURIComponent(id)), { method: 'POST' }))
+      .finally(() => requests.delete(key));
+    requests.set(key, run);
+    return run;
+  };
+}
+
+function withSavedReport<T extends { report: BenchmarkReportRecord }>(request: Promise<T>) {
+  const scope = apiCacheScope;
+  return request.then((res) => {
+    if (scope !== apiCacheScope) return res;
+    patchCachedResource('benchmarks', hub => ({
+      ...hub, reports: hub.reports.map(r => r.sessionId === res.report.sessionId ? res.report : r),
+    }));
+    invalidateApiCache(['progress']);
+    return res;
+  });
+}
+
 export const api = {
   getHealth: () => request<HealthResponse>('/api/health'),
   getMe: () => rescoping(request<AuthState>('/api/auth/me')),
@@ -697,23 +724,8 @@ export const api = {
   /** Cached (SWR) — pass `{ force: true }` to skip the fresh window. */
   getDashboard: (options?: { force?: boolean }) => fetchCachedResource('dashboard', options),
   getBenchmarks: (options?: { force?: boolean }) => fetchCachedResource('benchmarks', options),
-  getBenchmarkReport: (sessionId: string) =>
-    request<{ report: BenchmarkReportRecord }>(`/api/student/benchmarks/${encodeURIComponent(sessionId)}`),
-  analyzeBenchmarkReport: (sessionId: string, force = false) =>
-    request<{ report: BenchmarkReportRecord }>(
-      `/api/student/benchmarks/${encodeURIComponent(sessionId)}/analyze`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ force }),
-      }
-    ).then((res) => {
-      patchCachedResource('benchmarks', (hub) => ({
-        ...hub,
-        reports: hub.reports.map((r) => (r.sessionId === sessionId ? res.report : r)),
-      }));
-      invalidateApiCache(['progress']);
-      return res;
-    }),
+  markBenchmark: sharedBenchmarkRequest<MarkedBenchmark>(id => `/api/student/writing/${id}/evaluate`),
+  analyzeBenchmarkReport: sharedBenchmarkRequest<{ report: BenchmarkReportRecord }>(id => `/api/student/benchmarks/${id}/analyze`),
   createSession: (payload: {
     mode: SessionMode;
     sectionFilter?: SectionCode;

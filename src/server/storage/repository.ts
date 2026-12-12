@@ -570,6 +570,9 @@ export interface AppRepository {
   getDailyFocusPlan(studentId: string, planDate: string): Promise<DailyFocusPlan | null>;
   saveDailyFocusPlan(studentId: string, plan: DailyFocusPlan): Promise<void>;
 
+  // Atomic across workers. A crashed request expires after the function deadline.
+  claimBenchmarkWork(sessionId: string, studentId: string, stage: 'pending' | 'graded'): Promise<boolean>;
+  releaseBenchmarkWork(sessionId: string, studentId: string): Promise<void>;
   saveBenchmarkReport(report: BenchmarkReportRecord): Promise<void>;
   getBenchmarkReport(sessionId: string, studentId?: string): Promise<BenchmarkReportRecord | null>;
   listBenchmarkReportsBySessionIds(studentId: string, sessionIds: string[]): Promise<BenchmarkReportRecord[]>;

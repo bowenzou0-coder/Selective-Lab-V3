@@ -43,6 +43,8 @@ interface PostSubmissionReviewProps {
   sessionId: string;
   sessionTitle?: string;
   sessionMode?: string;
+  startWithQuestions?: boolean;
+  isSandbox?: boolean;
   correctSlots: number;
   totalSlots: number;
   elapsedSec: number;
@@ -132,6 +134,8 @@ export function PostSubmissionReview({
   sessionId,
   sessionTitle,
   sessionMode,
+  isSandbox,
+  startWithQuestions,
   correctSlots,
   totalSlots,
   elapsedSec,
@@ -157,7 +161,7 @@ export function PostSubmissionReview({
   const hasBreakdownView =
     !externalSelectedQuestionId && !(isWritingOnly && questions.length <= 1);
 
-  const [view, setView] = useState<'breakdown' | 'question'>(hasBreakdownView ? 'breakdown' : 'question');
+  const [view, setView] = useState<'breakdown' | 'question'>(hasBreakdownView && !startWithQuestions ? 'breakdown' : 'question');
   const [navOpen, setNavOpen] = useState(false);
   const [filter, setFilter] = useState<ReviewFilter>('all');
   const [writingViewMode, setWritingViewMode] = useState<WritingViewMode>('critique');
@@ -191,7 +195,9 @@ export function PostSubmissionReview({
     }
   }, [externalSelectedQuestionId]);
 
+  const benchmark = sessionMode === 'benchmark_exam' && !isSandbox;
   const { evaluatingId, evalError, evaluateWriting } = useWritingEvaluation({
+    benchmark,
     sessionId,
     writingReview,
     setWritingReview,
@@ -255,8 +261,8 @@ export function PostSubmissionReview({
   );
 
   const showSessionBenchmark =
-    sessionMode === 'benchmark_exam' ||
-    (sessionBenchmark.hasObjectiveMultiSection && questions.length >= 20);
+    (benchmark || (sessionBenchmark.hasObjectiveMultiSection && questions.length >= 20)) &&
+    (sessionBenchmark.writingEvaluated || (benchmark && writingReview[0]?.responseText?.trim() === ''));
 
   const readOnlyBenchmarkEval = useMemo(() => {
     if (!showSessionBenchmark) return null;
@@ -514,7 +520,7 @@ export function PostSubmissionReview({
 
           <div className="flex flex-wrap items-center gap-2">
             <LanguageToggle compact />
-            {sessionMode === 'benchmark_exam' && onViewBenchmarks && (
+            {benchmark && onViewBenchmarks && (
               <button
                 type="button"
                 onClick={onViewBenchmarks}
@@ -593,6 +599,16 @@ export function PostSubmissionReview({
               </div>
             </section>
 
+            {benchmark && !showSessionBenchmark && (
+              <section role="status" className="rounded-[16px] border border-line bg-white p-5 flex flex-wrap items-center gap-3">
+                {evalError && writingReview[0] ? (
+                  <>
+                    <span>{t('bm.markFailed')}</span>
+                    <button className="min-h-11 px-4 bg-ink text-white rounded-[10px] cursor-pointer" onClick={() => evaluateWriting(writingReview[0].submissionId)}>{t('bm.retryMark')}</button>
+                  </>
+                ) : writingReview[0] ? <><Loader2 className="size-4 animate-spin" />{t('bm.marking')}</> : t('bm.missing')}
+              </section>
+            )}
             {/* Estimated NSW Selective Standing */}
             {showSessionBenchmark && readOnlyBenchmarkEval && (
               <section className="rounded-[20px] border border-line bg-white p-5 sm:p-6 space-y-4">
@@ -604,7 +620,7 @@ export function PostSubmissionReview({
                     <p className="text-[13px] text-ink-muted">
                       {sessionBenchmark.writingEvaluated
                         ? t('bench.seededFromSession')
-                        : t('bench.seededFromSessionNoWrit')}
+                        : t('bm.blank')}
                     </p>
                   </div>
 
@@ -978,6 +994,7 @@ export function PostSubmissionReview({
           {isActiveWriting ? (
             <WritingReviewSection
               question={activeQuestion}
+              benchmark={benchmark}
               writingReview={activeWritingReview}
               viewMode={writingViewMode}
               annotationFilter={annotationFilter}

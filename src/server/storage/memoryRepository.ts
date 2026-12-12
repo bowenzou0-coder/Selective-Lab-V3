@@ -1822,9 +1822,23 @@ export class MemoryRepository implements AppRepository {
     };
   }
 
+  private benchmarkWork = new Set<string>();
+
+  async claimBenchmarkWork(id: string, owner: string, stage: 'pending' | 'graded'): Promise<boolean> {
+    const r = this.benchmarkReportsBySession.get(id);
+    if (!r || r.studentId !== owner || r.writingStatus !== stage || (stage === 'graded' && r.aiCoaching) || this.benchmarkWork.has(id)) return false;
+    this.benchmarkWork.add(id);
+    return true;
+  }
+
+  async releaseBenchmarkWork(id: string, owner: string): Promise<void> {
+    if (this.benchmarkReportsBySession.get(id)?.studentId === owner) this.benchmarkWork.delete(id);
+  }
+
   async saveBenchmarkReport(report: BenchmarkReportRecord): Promise<void> {
     const sid = report.studentId || DEFAULT_STUDENT_ID;
     this.benchmarkReportsBySession.set(report.sessionId, structuredClone({ ...report, studentId: sid }));
+    this.benchmarkWork.delete(report.sessionId);
   }
 
   async getBenchmarkReport(sessionId: string, studentId?: string): Promise<BenchmarkReportRecord | null> {

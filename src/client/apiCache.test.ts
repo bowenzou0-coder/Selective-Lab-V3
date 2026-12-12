@@ -170,7 +170,7 @@ test('settings save and onboarding patch cached copies; analyze patches the repo
   const before = calls.length;
   await api.analyzeBenchmarkReport('s2');
   const hub = peekCachedResource('benchmarks');
-  assert.deepEqual(hub?.reports.map((r) => Boolean(r.aiCoaching)), [false, true]);
+  assert.deepEqual(hub?.reports.map((r) => 'aiCoaching' in r && Boolean(r.aiCoaching)), [false, true]);
   assert.equal(peekCachedResource('progress'), undefined);
   await api.getBenchmarks();
   assert.equal(calls.length, before + 1, 'patched benchmarks stay fresh (only the analyze POST ran)');

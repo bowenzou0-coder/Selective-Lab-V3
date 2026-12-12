@@ -1308,6 +1308,8 @@ export function SessionPlayerView({
           sessionId={session.sessionId}
           sessionTitle={session.title}
           sessionMode={session.mode}
+          isSandbox={session.isSandbox}
+          startWithQuestions={new URLSearchParams(window.location.search).get('view') === 'questions'}
           onStartRepairDrill={onLaunchSession}
           flashcardsEnabled={flashcardsEnabled}
           correctSlots={session.correctSlots}
@@ -1320,7 +1322,7 @@ export function SessionPlayerView({
           writingReview={writingReview}
           onDoneHome={() => onNavigate('/')}
           onViewProgress={() => onNavigate('/progress')}
-          onViewBenchmarks={() => onNavigate('/benchmarks')}
+          onViewBenchmarks={() => onNavigate(`/benchmarks?report=${encodeURIComponent(session.sessionId)}`)}
         />
       </Suspense>
     );

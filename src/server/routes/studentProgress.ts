@@ -4,9 +4,7 @@ import { requireAdmin, requireStudentOrAdmin, type AuthenticatedRequest } from '
 import { GeminiServiceError } from '../geminiClient.ts';
 import type { QuestionFlagRecord, WritingDeterministicMetrics } from '../../shared/contracts.ts';
 import { SKILLS_TAXONOMY } from '../../shared/skills.ts';
-import { buildBenchmarkReportRecord } from '../../shared/nswBenchmark.ts';
-import { gradeSubmission } from '../../shared/engine.ts';
-import { backfillBenchmarkReports, resolveSessionQuestionPairs } from '../sessionLifecycle.ts';
+import { backfillBenchmarkReports, ensureBenchmarkReportForSession, publicSitting } from '../sessionLifecycle.ts';
 import { enforceAiRateLimit } from '../rateLimit.ts';
 import { NotFoundError } from '../storage/repository.ts';
 import type { AppContext } from '../context.ts';
@@ -32,40 +30,68 @@ export function registerStudentProgressRoutes(app: Express, ctx: AppContext): vo
           return;
         }
 
-        let pair: { question: import('../../shared/contracts.ts').QuestionItem; stimulus?: import('../../shared/contracts.ts').StimulusGroup } | null = null;
-        if (sub.sessionId) {
-          const snapshots = await repo.getSessionSnapshots(studentId, sub.sessionId);
-          const snap = snapshots.find((s) => s.questionId === sub.questionId);
-          if (snap) {
-            pair = { question: snap.question, stimulus: snap.stimulus };
+        const session = sub.sessionId && await repo.getSession(sub.sessionId, studentId);
+        const benchmark = session && session.mode === 'benchmark_exam' && !session.isSandbox;
+        const mark = async () => {
+          const snapshots = sub.sessionId ? await repo.getSessionSnapshots(studentId, sub.sessionId) : [];
+          const pair = snapshots.find(s => s.questionId === sub.questionId) ?? await repo.getQuestionWithStimulus(sub.questionId);
+          if (!pair) throw new NotFoundError('Question not found.');
+          const { evaluateWritingWithGemini } = await import('../geminiWriting.ts');
+          const evaluation = await evaluateWritingWithGemini({
+            submissionId: sub.submissionId,
+            question: pair.question,
+            stimulus: pair.stimulus,
+            planNotes: sub.planNotes,
+            responseText: sub.responseText,
+            metrics: JSON.parse(sub.deterministicMetricsJson) as WritingDeterministicMetrics,
+          });
+          await repo.saveWritingEvaluation(evaluation, studentId);
+          return evaluation;
+        };
+
+        if (benchmark) {
+          const saved = await ensureBenchmarkReportForSession(repo, sub.sessionId, studentId);
+          if (!saved || saved.writingSubmissionId !== sub.submissionId) {
+            res.status(404).json({ error: 'Benchmark submission not found.' });
+            return;
           }
-        }
-        if (!pair) {
-          pair = await repo.getQuestionWithStimulus(sub.questionId);
-        }
-        if (!pair) {
-          res.status(404).json({ error: 'Question not found.' });
+          if (saved.writingStatus === 'graded') {
+            res.json({ report: saved, evaluation: sub.evaluations[0], evaluations: sub.evaluations });
+            return;
+          }
+          if (!await repo.claimBenchmarkWork(sub.sessionId, studentId, 'pending')) {
+            const report = await repo.getBenchmarkReport(sub.sessionId, studentId);
+            if (report?.writingStatus === 'graded') {
+              const latest = await repo.getWritingSubmission(sub.submissionId, studentId);
+              res.json({ report, evaluations: latest?.evaluations ?? [] });
+            } else res.status(409).json({ error: 'Writing is already being marked.' });
+            return;
+          }
+          let published = false;
+          try {
+            // Recover a saved grade after an interrupted report write without charging again.
+            const evaluations = [...sub.evaluations];
+            if (!evaluations.length && sub.responseText.trim()) {
+              if (!enforceAiRateLimit(ctx.aiRateLimiter, 'writing_evaluate', studentId, res, 'writing evaluation')) return;
+              evaluations.push(await mark());
+            }
+            const report = await ensureBenchmarkReportForSession(repo, sub.sessionId, studentId, true);
+            if (report?.writingStatus !== 'graded') throw new Error('Unable to save the marked report.');
+            published = true;
+            res.json({ report, evaluation: evaluations[0], evaluations });
+          } finally {
+            // Publishing replaces the pending record and its lease atomically.
+            if (!published) await repo.releaseBenchmarkWork(sub.sessionId, studentId);
+          }
           return;
         }
+
         let evalPromise = ctx.inFlightWritingEvaluations.get(sub.submissionId);
         if (!evalPromise) {
           if (!enforceAiRateLimit(ctx.aiRateLimiter, 'writing_evaluate', studentId, res, 'writing evaluation')) {
             return;
           }
-          const metrics = JSON.parse(sub.deterministicMetricsJson) as WritingDeterministicMetrics;
-          evalPromise = (async () => {
-            const { evaluateWritingWithGemini } = await import('../geminiWriting.ts');
-            const evaluation = await evaluateWritingWithGemini({
-              submissionId: sub.submissionId,
-              question: pair.question,
-              stimulus: pair.stimulus,
-              planNotes: sub.planNotes,
-              responseText: sub.responseText,
-              metrics,
-            });
-            await repo.saveWritingEvaluation(evaluation, studentId);
-            return evaluation;
-          })().finally(() => {
+          evalPromise = mark().finally(() => {
             ctx.inFlightWritingEvaluations.delete(sub.submissionId);
             ctx.inFlightWritingOwners.delete(sub.submissionId);
           });
@@ -74,43 +100,6 @@ export function registerStudentProgressRoutes(app: Express, ctx: AppContext): vo
         }
         const evaluation = await evalPromise;
         const updated = await repo.getWritingSubmission(sub.submissionId, studentId);
-
-        // If this writing submission belongs to a benchmark exam, refresh its saved official report
-        if (sub.sessionId) {
-          try {
-            const session = await repo.getSession(sub.sessionId, studentId);
-            if (session && session.status === 'submitted' && !session.isSandbox && session.mode === 'benchmark_exam') {
-              const { pairs } = await resolveSessionQuestionPairs(repo, session);
-              const reviewResults = session.submissionSummary?.reviewResults || (() => {
-                const out: Record<string, import('../../shared/contracts.ts').MarkingResult[]> = {};
-                const answers = session.checkpoint?.answersByPartId ?? {};
-                for (const p of pairs) {
-                  out[p.question.questionId] =
-                    p.question.formatType === 'WRIT_TYPED_TASK'
-                      ? []
-                      : gradeSubmission(p.question, answers).results;
-                }
-                return out;
-              })();
-              const refreshedReport = buildBenchmarkReportRecord({
-                session,
-                questions: pairs.map((p) => p.question),
-                reviewResults,
-                writingReview: [
-                  {
-                    submissionId: sub.submissionId,
-                    evaluations: updated?.evaluations || [evaluation],
-                  },
-                ],
-                // Clear stale pre-grading AI narrative so it regenerates with the graded essay
-                existingAiCoaching: undefined,
-              });
-              await repo.saveBenchmarkReport(refreshedReport);
-            }
-          } catch (reportErr) {
-            console.error('Failed to update benchmark report after writing grade:', reportErr);
-          }
-        }
 
         res.json({ evaluation, evaluations: updated?.evaluations || [evaluation] });
       } catch (err) {
@@ -210,7 +199,7 @@ export function registerStudentProgressRoutes(app: Express, ctx: AppContext): vo
         })),
         totalAttempts: stats.totalAttempts,
         masterySummary,
-        benchmarkReports,
+        benchmarkReports: benchmarkReports.map(publicSitting),
         recurringTraps,
       });
     } catch (err) {

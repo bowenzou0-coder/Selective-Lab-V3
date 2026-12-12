@@ -1469,6 +1469,8 @@ test('Admin lightweight endpoints: batch summaries, summary-free paging, and cro
 
 test('Official benchmark exam runs section-by-section with untimed breaks, server expiry auto-advance, and saved report on progress', async () => {
   const srv = await startTestServer();
+  const originalKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
   const studentCookie = signedCookie('bench_student', 'student');
   const studentId = 'google_bench_student';
   try {
@@ -1768,7 +1770,36 @@ test('Official benchmark exam runs section-by-section with untimed breaks, serve
     assert.equal(comp3.session.status, 'submitted');
     assert.equal(comp3.correctSlots, 2); // READ + THINK answered correctly, MATH expired unanswered
 
-    // 8. Progress API returns the persisted official BenchmarkReportRecord
+    // 8. A pending sitting has no placeholder, even if an old client asks for a brief.
+    const headers = { Cookie: studentCookie, 'Content-Type': 'application/json' };
+    const pending = (await (await fetch(`${srv.baseUrl}/api/student/progress`, { headers })).json()).benchmarkReports[0];
+    assert.equal(pending.writingStatus, 'pending');
+    assert.ok(pending.writingSubmissionId);
+    assert.equal(pending.scaledScore120, undefined);
+    assert.equal(pending.aiCoaching, undefined);
+    const analyze = () => fetch(`${srv.baseUrl}/api/student/benchmarks/${sid}/analyze`, {
+      method: 'POST', headers, body: JSON.stringify({ force: true }),
+    });
+    assert.equal((await analyze()).status, 409);
+    // Simulate interruption after saving the real rubric but before publishing the report.
+    await srv.repo.saveWritingEvaluation({
+      submissionId: pending.writingSubmissionId, evaluationId: 'actual_grade', evaluatorType: 'admin',
+      totalMarks: 11, maxTotalMarks: 20, overallBandEstimate: 'solid', topicAdherencePass: true,
+      criteriaScores: [], topStrengths: [], priorityFixes: [], createdAt: new Date().toISOString(),
+    }, studentId);
+    const mark = () => fetch(`${srv.baseUrl}/api/student/writing/${pending.writingSubmissionId}/evaluate`, { method: 'POST', headers });
+    const result = await mark();
+    assert.equal(result.status, 200);
+    const { report } = await result.json();
+    assert.equal(report.writingStatus, 'graded');
+    assert.equal(report.sections.WRIT.correct, 11);
+    assert.equal(report.aiCoaching, undefined);
+    const brief = (await (await analyze()).json()).report.aiCoaching;
+    assert.ok(brief);
+    assert.deepEqual((await (await mark()).json()).report.aiCoaching, brief);
+    assert.deepEqual((await (await analyze()).json()).report.aiCoaching, brief);
+    assert.equal((await srv.repo.listWritingSubmissions(studentId, sid))[0].evaluations.length, 1);
+
     const progAfterRes = await fetch(`${srv.baseUrl}/api/student/progress`, {
       headers: { Cookie: studentCookie },
     });
@@ -1782,6 +1813,7 @@ test('Official benchmark exam runs section-by-section with untimed breaks, serve
     assert.equal(progAfter.benchmarkReports[0].sections.MATH.correct, 0);
     assert.equal(progAfter.benchmarkReports[0].sections.THINK.correct, 1);
   } finally {
+    if (originalKey !== undefined) process.env.GEMINI_API_KEY = originalKey;
     await srv.close();
   }
 });
@@ -2134,7 +2166,7 @@ test('AI endpoints enforce per-user 5-per-10-min sliding-window rate limits with
     });
     assert.equal(userBRecal.status, 200);
 
-    // 2. Benchmark AI coaching refresh: cached read (force=false) skips limit, 5 forced refreshes allowed, 6th -> 429
+    // 2. Only distinct marked papers consume the coaching quota, even for legacy force requests.
     const benchSection = (section: SectionCode) => ({
       section,
       correct: 20,
@@ -2144,9 +2176,9 @@ test('AI endpoints enforce per-user 5-per-10-min sliding-window rate limits with
       band: 'next_25' as const,
       estimatedPercentile: 70,
     });
-    await srv.repo.saveBenchmarkReport({
+    const seedPaper = (id: number) => srv.repo.saveBenchmarkReport({
       reportId: 'bench_rl_1',
-      sessionId: 'sess_bench_rl_1',
+      sessionId: `sess_bench_rl_${id}`,
       studentId: userAId,
       batchLabel: '2026-11-26_b01',
       title: 'Rate Limit Benchmark',
@@ -2159,7 +2191,7 @@ test('AI endpoints enforce per-user 5-per-10-min sliding-window rate limits with
       estimatedPercentile: 82,
       estimatedStateRank: 2700,
       estimatedApplicantPool: 15000,
-      writingStatus: 'missing',
+      writingStatus: 'graded',
       sections: {
         READ: benchSection('READ'),
         MATH: benchSection('MATH'),
@@ -2169,31 +2201,24 @@ test('AI endpoints enforce per-user 5-per-10-min sliding-window rate limits with
       weakSkillStats: [],
     });
 
-    for (let i = 0; i < 5; i++) {
-      const res = await fetch(`${srv.baseUrl}/api/student/benchmarks/sess_bench_rl_1/analyze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: userACookie },
-        body: JSON.stringify({ force: true }),
-      });
-      assert.equal(res.status, 200, `Expected benchmark analyze #${i + 1} to succeed`);
-    }
-    // Cached read (force=false) still succeeds even after refresh quota is full
-    const cachedBench = await fetch(`${srv.baseUrl}/api/student/benchmarks/sess_bench_rl_1/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: userACookie },
-      body: JSON.stringify({ force: false }),
-    });
-    assert.equal(cachedBench.status, 200);
-
-    const sixthBench = await fetch(`${srv.baseUrl}/api/student/benchmarks/sess_bench_rl_1/analyze`, {
+    const analyze = (id: number) => fetch(`${srv.baseUrl}/api/student/benchmarks/sess_bench_rl_${id}/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: userACookie },
       body: JSON.stringify({ force: true }),
     });
+    for (let id = 1; id <= 5; id++) {
+      await seedPaper(id);
+      const res = await analyze(id);
+      assert.equal(res.status, 200);
+      const first = (await res.json()).report.aiCoaching;
+      assert.ok(first);
+      assert.deepEqual((await (await analyze(id)).json()).report.aiCoaching, first);
+    }
+    await seedPaper(6);
+    const sixthBench = await analyze(6);
     assert.equal(sixthBench.status, 429);
     assert.ok(Number(sixthBench.headers.get('retry-after')) > 0);
-    const sixthBenchBody = (await sixthBench.json()) as { retryAfterSeconds: number };
-    assert.ok(sixthBenchBody.retryAfterSeconds > 0);
+    assert.equal((await analyze(1)).status, 200);
 
     // 3. Writing evaluation: 5 attempts consume bucket (even when Gemini key is absent -> 503), 6th -> 429
     const writQ = (await srv.repo.listQuestions({ section: 'WRIT', qcStatus: 'active' }))[0];

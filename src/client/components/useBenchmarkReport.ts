@@ -12,13 +12,9 @@ export function bandChipClass(band: NswPerformanceBand): string {
   return 'bg-shell text-ink border-line-strong';
 }
 
-export function useBenchmarkReport(reports: BenchmarkReportRecord[], selectedId: string | null, genderFilter: ApplicantGenderFilter) {
+export function useBenchmarkReport(activeReport: BenchmarkReportRecord, genderFilter: ApplicantGenderFilter) {
   const { t } = useI18n();
-  const index = Math.max(0, reports.findIndex((r) => r.sessionId === selectedId));
-  const activeReport = reports[index] ?? null;
-  const previousReport = reports[index + 1] ?? null;
   const evaluated = useMemo(() => {
-    if (!activeReport) return null;
     const result = (code: SectionCode) => {
       const { correct, total } = activeReport.sections[code];
       return { score: correct, maxScore: Math.max(1, total) };
@@ -31,7 +27,7 @@ export function useBenchmarkReport(reports: BenchmarkReportRecord[], selectedId:
     });
   }, [activeReport, genderFilter]);
 
-  const verdict = useMemo(() => (evaluated ? buildParentVerdict(evaluated) : null), [evaluated]);
+  const verdict = useMemo(() => buildParentVerdict(evaluated), [evaluated]);
 
   const bandLabel = (band: NswPerformanceBand): string => {
     if (band === 'top_10') return t('bench.bandTop10');
@@ -40,5 +36,5 @@ export function useBenchmarkReport(reports: BenchmarkReportRecord[], selectedId:
     return t('bench.bandLowest50');
   };
 
-  return { activeReport, previousReport, evaluated, verdict, bandLabel };
+  return { evaluated, verdict, bandLabel };
 }

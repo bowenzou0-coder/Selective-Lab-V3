@@ -764,6 +764,11 @@ export interface BenchmarkReportRecord {
   aiCoaching?: BenchmarkAiCoaching;
 }
 
+// Pending sittings remain selectable, but have no placement score, rank or debrief.
+export type BenchmarkSitting = BenchmarkReportRecord | (Pick<BenchmarkReportRecord,
+  'sessionId' | 'batchId' | 'batchLabel' | 'completedAtIso' | 'writingSubmissionId'
+> & { writingStatus: 'pending' | 'missing' });
+
 export interface SessionQuestionSnapshot {
   questionId: string;
   snapshotIndex: number;

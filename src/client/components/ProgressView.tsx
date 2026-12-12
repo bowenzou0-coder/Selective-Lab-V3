@@ -355,8 +355,8 @@ export function ProgressView({ onOpenSession, onLaunchSession, onNavigate }: Pro
       {/* Official NSW Selective Benchmark Report (strictly read-only from real benchmark sittings) */}
       <BenchmarkReportSummaryCard
         reports={data.benchmarkReports ?? []}
-        onOpenBenchmarks={() => onNavigate?.('/benchmarks')}
-        onOpenSession={onOpenSession}
+        onOpenBenchmarks={id => onNavigate?.(id ? `/benchmarks?report=${encodeURIComponent(id)}` : '/benchmarks')}
+        onOpenSession={id => onNavigate?.(`/session/${encodeURIComponent(id)}?view=questions`)}
       />
 
       {/* Section Accuracy & Pace vs Target */}

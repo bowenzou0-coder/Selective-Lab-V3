@@ -1925,6 +1925,22 @@ export class PostgresRepository implements AppRepository {
     );
   }
 
+  async claimBenchmarkWork(id: string, owner: string, stage: 'pending' | 'graded'): Promise<boolean> {
+    await this.ensureSchema();
+    const result = await this.pool.query(
+      `UPDATE benchmark_reports SET data = data || jsonb_build_object('busyUntil', now() + interval '5 minutes')
+        WHERE session_id = $1 AND student_id = $2 AND data->>'writingStatus' = $3
+          AND ($3 = 'pending' OR data->>'aiCoaching' IS NULL)
+          AND COALESCE((data->>'busyUntil')::timestamptz, '-infinity') < now()`,
+      [id, owner, stage]
+    );
+    return result.rowCount === 1;
+  }
+
+  async releaseBenchmarkWork(id: string, owner: string): Promise<void> {
+    await this.pool.query("UPDATE benchmark_reports SET data = data - 'busyUntil' WHERE session_id = $1 AND student_id = $2 AND data ? 'busyUntil'", [id, owner]);
+  }
+
   async saveBenchmarkReport(report: BenchmarkReportRecord): Promise<void> {
     await this.ensureSchema();
     const sid = report.studentId || DEFAULT_STUDENT_ID;
@@ -1932,7 +1948,7 @@ export class PostgresRepository implements AppRepository {
       `INSERT INTO benchmark_reports (session_id, student_id, completed_at, data)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (session_id) DO UPDATE SET completed_at = EXCLUDED.completed_at, data = EXCLUDED.data`,
-      [report.sessionId, sid, report.completedAtIso, JSON.stringify({ ...report, studentId: sid })]
+      [report.sessionId, sid, report.completedAtIso, JSON.stringify({ ...report, studentId: sid, busyUntil: undefined })]
     );
   }
 

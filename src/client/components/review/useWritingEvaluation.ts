@@ -57,6 +57,7 @@ function clearPendingEval(submissionId: string): void {
 
 interface UseWritingEvaluationArgs {
   sessionId: string;
+  benchmark?: boolean;
   writingReview: WritingReviewEntry[];
   setWritingReview: Dispatch<SetStateAction<WritingReviewEntry[]>>;
   /** Called after a fresh evaluation lands (e.g. to clear selected annotations). */
@@ -69,6 +70,7 @@ interface UseWritingEvaluationArgs {
  */
 export function useWritingEvaluation({
   sessionId,
+  benchmark,
   writingReview,
   setWritingReview,
   onEvaluated,
@@ -86,11 +88,11 @@ export function useWritingEvaluation({
   const handleEvaluateWriting = async (submissionId: string) => {
     const currentWr = writingReviewRef.current.find((w) => w.submissionId === submissionId);
     const prevEvalCount = currentWr?.evaluations.length ?? 0;
-    writePendingEval(submissionId, prevEvalCount);
+    if (!benchmark) writePendingEval(submissionId, prevEvalCount);
     setEvaluatingId(submissionId);
     setEvalError('');
     try {
-      const res = await api.evaluateWriting(submissionId);
+      const res = benchmark ? await api.markBenchmark(submissionId) : await api.evaluateWriting(submissionId);
       clearPendingEval(submissionId);
       setWritingReview((prev) =>
         prev.map((w) =>
@@ -98,9 +100,8 @@ export function useWritingEvaluation({
             ? {
                 ...w,
                 evaluatingInProgress: false,
-                evaluations: res.evaluations?.length
-                  ? res.evaluations
-                  : [res.evaluation, ...w.evaluations],
+                evaluations: res.evaluations?.length ? res.evaluations
+                  : 'evaluation' in res ? [res.evaluation, ...w.evaluations] : w.evaluations,
               }
             : w
         )
@@ -118,6 +119,15 @@ export function useWritingEvaluation({
 
   // Reload-resilient evaluation recovery: poll in-flight server run or resume if aborted
   useEffect(() => {
+    if (benchmark) {
+      // Review and the report share one request, even if the learner switches pages.
+      const essay = writingReview[0];
+      if (essay?.responseText?.trim() && !essay.evaluations.length && !resumedIdsRef.current.has(essay.submissionId)) {
+        resumedIdsRef.current.add(essay.submissionId);
+        void handleEvaluateWriting(essay.submissionId);
+      }
+      return;
+    }
     const activeTarget = writingReview.find((wr) => {
       const pending = readPendingEval(wr.submissionId);
       if (pending && wr.evaluations.length > pending.prevEvalCount) {
@@ -183,7 +193,7 @@ export function useWritingEvaluation({
       if (timerId !== undefined) window.clearTimeout(timerId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, writingReview]);
+  }, [sessionId, writingReview, benchmark]);
 
   return { evaluatingId, evalError, evaluateWriting: handleEvaluateWriting };
 }

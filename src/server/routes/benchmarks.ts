@@ -3,7 +3,7 @@ import { requireAdmin, requireStudentOrAdmin, type AuthenticatedRequest } from '
 import type { AppContext } from '../context.ts';
 import { generateBenchmarkAiCoaching } from '../geminiBenchmarkCoach.ts';
 import { enforceAiRateLimit } from '../rateLimit.ts';
-import { backfillBenchmarkReports, computeBenchmarkLockStatus, ensureBenchmarkReportForSession } from '../sessionLifecycle.ts';
+import { backfillBenchmarkReports, computeBenchmarkLockStatus, ensureBenchmarkReportForSession, publicSitting } from '../sessionLifecycle.ts';
 
 /** Dedicated NSW Benchmark Exams & Saved Reports API (/api/student/benchmarks/*). */
 export function registerBenchmarkRoutes(app: Express, ctx: AppContext): void {
@@ -34,7 +34,7 @@ export function registerBenchmarkRoutes(app: Express, ctx: AppContext): void {
 
       res.json({
         benchmarkBatches: bankSummary.benchmarkBatches,
-        reports: allReports,
+        reports: allReports.map(publicSitting),
         benchmarkLock,
       });
     } catch (err) {
@@ -80,7 +80,7 @@ export function registerBenchmarkRoutes(app: Express, ctx: AppContext): void {
         res.status(404).json({ error: 'Benchmark report not found.' });
         return;
       }
-      res.json({ report });
+      res.json({ report: publicSitting(report) });
     } catch (err) {
       console.error('GET /api/student/benchmarks/:sessionId error:', err);
       res.status(500).json({ error: 'Failed to load benchmark report.' });
@@ -96,18 +96,30 @@ export function registerBenchmarkRoutes(app: Express, ctx: AppContext): void {
         res.status(404).json({ error: 'Benchmark report not found.' });
         return;
       }
-      const force = Boolean(req.body?.force);
-      if (report.aiCoaching && !force) {
+      if (report.writingStatus !== 'graded') {
+        res.status(409).json({ error: 'Writing must be marked first.' });
+        return;
+      }
+      if (report.aiCoaching) {
         res.json({ report });
         return;
       }
-      if (!enforceAiRateLimit(ctx.aiRateLimiter, 'benchmark_analyze', studentId, res, 'benchmark coaching analysis')) {
+      if (!await repo.claimBenchmarkWork(report.sessionId, studentId, 'graded')) {
+        const saved = await repo.getBenchmarkReport(report.sessionId, studentId);
+        if (saved?.aiCoaching) res.json({ report: saved });
+        else res.status(409).json({ error: 'This report is already being prepared.' });
         return;
       }
-      const coaching = await generateBenchmarkAiCoaching(report);
-      const updated = { ...report, aiCoaching: coaching };
-      await repo.saveBenchmarkReport(updated);
-      res.json({ report: updated });
+      let published = false;
+      try {
+        if (!enforceAiRateLimit(ctx.aiRateLimiter, 'benchmark_analyze', studentId, res, 'benchmark coaching analysis')) return;
+        const updated = { ...report, aiCoaching: await generateBenchmarkAiCoaching(report) };
+        await repo.saveBenchmarkReport(updated);
+        published = true;
+        res.json({ report: updated });
+      } finally {
+        if (!published) await repo.releaseBenchmarkWork(report.sessionId, studentId);
+      }
     } catch (err) {
       console.error('POST /api/student/benchmarks/:sessionId/analyze error:', err);
       res.status(500).json({ error: 'Failed to analyze benchmark report.' });

@@ -495,7 +495,7 @@ export default function App() {
             ) : effectivePath.startsWith('/settings') ? (
               <SettingsView onAccountDeleted={handleAccountDeleted} onReplayTour={handleReplayTour} />
             ) : effectivePath.startsWith('/benchmarks') ? (
-              <BenchmarksView isAdmin={auth.role === 'admin'} onOpenSession={handleOpenSession} />
+              <BenchmarksView isAdmin={auth.role === 'admin'} onOpenSession={handleOpenSession} onNavigate={navigate} />
             ) : effectivePath.startsWith('/progress') ? (
               <ProgressView
                 onOpenSession={(id) => navigate(`/session/${id}`)}

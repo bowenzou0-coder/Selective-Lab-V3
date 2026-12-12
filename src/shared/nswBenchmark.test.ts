@@ -177,7 +177,7 @@ test('buildParentVerdict produces clear parent headline and buildBenchmarkReport
       mode: 'benchmark_exam',
       title: 'Benchmark: 2026-11-22_b17 (Full Exam)',
       status: 'submitted',
-      plannedQuestionIds: ['q1', 'q2'],
+      plannedQuestionIds: ['q1', 'q2', 'q3'],
       timeLimitSec: 9300,
       totalSlots: 2,
       correctSlots: 1,
@@ -225,12 +225,17 @@ test('buildParentVerdict produces clear parent headline and buildBenchmarkReport
           },
         ],
       },
+      { questionId: 'q3', section: 'WRIT', formatType: 'WRIT_TYPED_TASK', parts: [] },
     ],
+    writingReview: [{ submissionId: 'empty', responseText: '  ', evaluations: [] }],
     reviewResults: {
       q1: [{ partId: 'q1_p1', isCorrect: true, selectedAnswer: 'A', correctAnswerKey: 'A', workedExplanation: 'x' }],
       q2: [{ partId: 'q2_p1', isCorrect: false, selectedAnswer: null, correctAnswerKey: 'B', workedExplanation: 'x' }],
     },
   });
+  assert.equal(report.writingStatus, 'graded');
+  assert.equal(report.sections.WRIT.correct, 0);
+  assert.equal(report.sections.WRIT.unanswered, 1);
   assert.equal(report.sections.MATH.correct, 1);
   assert.equal(report.sections.THINK.unanswered, 1);
   assert.equal(report.weakSkillStats[0]?.skillId, 'THINK.DEDUCT.WHOSE_REASONING_CORRECT');

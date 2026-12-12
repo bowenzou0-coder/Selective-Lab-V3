@@ -1301,17 +1301,24 @@ test('Postgres student flag lists and withdrawals enforce ownership and open sta
 
 test('Postgres benchmark reports are scoped, ordered and upsert AI coaching by session', postgresOnly, async t => {
   const repo = new PostgresRepository((await isolatedSchema(t))());
-  const report = sampleReport();
+  const report = { ...sampleReport(), writingStatus: 'graded' as const };
   const older = { ...report, sessionId: 'older', completedAtIso: '2026-11-01T00:00:00Z' };
   const other = { ...report, sessionId: 'other', studentId: 'other' };
   for (const item of [report, older, other]) await repo.saveBenchmarkReport(item);
   assert.deepEqual(await repo.getBenchmarkReport(report.sessionId, report.studentId), report);
   assert.equal(await repo.getBenchmarkReport(report.sessionId, other.studentId), null);
+  const claim = () => repo.claimBenchmarkWork(report.sessionId, report.studentId, 'graded');
+  assert.equal(await repo.claimBenchmarkWork(report.sessionId, 'other', 'graded'), false);
+  assert.equal(await repo.claimBenchmarkWork(report.sessionId, report.studentId, 'pending'), false);
+  assert.equal((await Promise.all([claim(), claim(), claim()])).filter(Boolean).length, 1);
+  await repo.releaseBenchmarkWork(report.sessionId, report.studentId);
+  assert.equal(await claim(), true);
   const coached: BenchmarkReportRecord = { ...report, aiCoaching: {
     generatedAtIso: report.completedAtIso, source: 'hybrid_gemini', rankedPriorities: [],
     parentSummaryEn: 'Focus on reading.', parentSummaryZh: '重点练习阅读。', actionPlanEn: [], actionPlanZh: [],
   } };
   await repo.saveBenchmarkReport(coached);
+  assert.equal(await claim(), false);
   assert.deepEqual(await repo.getBenchmarkReport(report.sessionId), coached);
   assert.deepEqual(await repo.listBenchmarkReports(report.studentId), [coached, older]);
   assert.deepEqual(await repo.listBenchmarkReports(report.studentId, 1), [coached]);
