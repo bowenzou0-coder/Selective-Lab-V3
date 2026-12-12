@@ -20,7 +20,7 @@ Use `docs/selective-lab-question-skill/SKILL.md` for both authoring and pasted q
 3. Fix fences, IDs, schema and rationale issues, then `node docs/selective-lab-question-skill/scripts/validate_manifest.mjs <file> --strict` until 0 errors and 0 warnings.
 4. Merge and archive (auto-standardizes IDs to `<YYYY-MM-DD_bNN>_<sec>_<nn>_v1` and normalizes SVG fonts):
    `node docs/selective-lab-question-skill/scripts/merge_manifests.mjs <inputs...> --out batches/ready-to-import.json --batch-label YYYY-MM-DD_b01 --append-scenarios batches/scenarios-log.txt`, copy to `batches/archive/YYYY-MM-DD_b01.json`, re-validate strictly, then `npm run db:push -- batches/ready-to-import.json --dry-run` (runs the server-side `manifestValidator.ts` checks read-only).
-5. Sync per the skill's "Output and local sync": generated batches ask once before publishing; pasted batches publish after validation. "Review only" overrides.
+5. Publish validated generated and pasted batches immediately for website review unless asked to draft, preview, review only or wait. Follow the question skill’s “Output & Local Sync” for follow-up edits. Keep the batch label and send only changed questions and affected passage groups. Skip sync when nothing changed.
 
 ## Flashcards
 Use `.agents/skills/selective-flashcards/SKILL.md` (which reads `~/.agents/skills/anki-cards/SKILL.md` live for card-craft and diagrams, and overrides only rendering format, Year 6 scope/pronumeral keys, and Neon CLI sync). Write manifests to `batches/flashcards/` (gitignored), verify with `npm run flashcards:push -- <file> --dry-run`, then push with `npm run flashcards:push -- <file>`.
