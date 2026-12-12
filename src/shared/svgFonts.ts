@@ -95,3 +95,47 @@ export function normalizeSvgFonts(markup: string): string {
 
   return out;
 }
+
+/**
+ * Ensures the root `<svg>` carries explicit numeric `width` and `height` attributes
+ * derived from `viewBox` when they are absent (or percentage-based), preventing
+ * inline SVGs from collapsing to 0×0 in WebKit/Blink flex and auto-sized containers.
+ */
+export function ensureSvgIntrinsicSize(markup: string): string {
+  if (!markup || typeof markup !== 'string' || !/<svg\b/i.test(markup)) return markup;
+
+  return markup.replace(/<svg\b([^>]*)>/i, (full, attrs: string) => {
+    const vbMatch = attrs.match(/\bviewBox\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+    if (!vbMatch) return full;
+    const nums = (vbMatch[1] ?? vbMatch[2] ?? '')
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    if (nums.length !== 4 || !Number.isFinite(nums[2]) || !Number.isFinite(nums[3]) || nums[2] <= 0 || nums[3] <= 0) {
+      return full;
+    }
+    const vbW = String(nums[2]);
+    const vbH = String(nums[3]);
+
+    let nextAttrs = attrs;
+    const hasNumericWidth = /\bwidth\s*=\s*(?:"\d+(?:\.\d+)?(?:px)?"|'\d+(?:\.\d+)?(?:px)?')/i.test(nextAttrs);
+    if (!hasNumericWidth) {
+      if (/\bwidth\s*=\s*(?:"[^"]*"|'[^']*')/i.test(nextAttrs)) {
+        nextAttrs = nextAttrs.replace(/\bwidth\s*=\s*(?:"[^"]*"|'[^']*')/i, `width="${vbW}"`);
+      } else {
+        nextAttrs += ` width="${vbW}"`;
+      }
+    }
+
+    const hasNumericHeight = /\bheight\s*=\s*(?:"\d+(?:\.\d+)?(?:px)?"|'\d+(?:\.\d+)?(?:px)?')/i.test(nextAttrs);
+    if (!hasNumericHeight) {
+      if (/\bheight\s*=\s*(?:"[^"]*"|'[^']*')/i.test(nextAttrs)) {
+        nextAttrs = nextAttrs.replace(/\bheight\s*=\s*(?:"[^"]*"|'[^']*')/i, `height="${vbH}"`);
+      } else {
+        nextAttrs += ` height="${vbH}"`;
+      }
+    }
+
+    return `<svg${nextAttrs}>`;
+  });
+}

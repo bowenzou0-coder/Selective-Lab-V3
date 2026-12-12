@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { LanguageToggle, useI18n } from '../i18n';
 import { formatDurationCompact } from '../i18n/sessionLabels';
 import { SegmentedControl } from './ui/SegmentedControl';
-import { Check, CheckCircle2, Clock, Loader2, Repeat2, Sparkles, Zap } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ChevronDown, Clock, Grid, Loader2, Repeat2, Sparkles, Zap } from 'lucide-react';
 import { api, type SessionDetailResponse } from '../api';
 import type {
   EvidenceCitationRef,
@@ -24,6 +24,7 @@ import {
   ReviewFilterTabs,
   ReviewItemPills,
   ReviewPrevNext,
+  ReviewProgressStrip,
   SaveToFlashcardsButton,
   type ItemStatus,
   type ReviewFilter,
@@ -126,6 +127,8 @@ function PaceLinks({
   );
 }
 
+const REVIEW_NAVIGATOR_ID = 'review-navigator-panel';
+
 export function PostSubmissionReview({
   sessionId,
   sessionTitle,
@@ -147,9 +150,16 @@ export function PostSubmissionReview({
   allowSimilarPractice = true,
   flashcardsEnabled = false,
 }: PostSubmissionReviewProps) {
-  const { t, sectionShortLabel } = useI18n();
+  const { t, isZh, sectionShortLabel } = useI18n();
   const [writingReview, setWritingReview] = useState(initialWritingReview || []);
 
+  const isWritingOnly =
+    questions.length > 0 && questions.every((q) => q.formatType === 'WRIT_TYPED_TASK');
+  const hasBreakdownView =
+    !externalSelectedQuestionId && !(isWritingOnly && questions.length <= 1);
+
+  const [view, setView] = useState<'breakdown' | 'question'>(hasBreakdownView ? 'breakdown' : 'question');
+  const [navOpen, setNavOpen] = useState(false);
   const [filter, setFilter] = useState<ReviewFilter>('all');
   const [writingViewMode, setWritingViewMode] = useState<WritingViewMode>('critique');
   const [annotationFilter, setAnnotationFilter] = useState<AnnotationFilter>('all');
@@ -177,6 +187,8 @@ export function PostSubmissionReview({
       setFilter('all');
       setSelectedQuestionId(externalSelectedQuestionId);
       setActiveEvidenceRef(null);
+      setNavOpen(false);
+      setView('question');
     }
   }, [externalSelectedQuestionId]);
 
@@ -287,12 +299,25 @@ export function PostSubmissionReview({
     setSelectedQuestionId(qid);
     setActiveEvidenceRef(null);
     setSimilarError('');
+    setNavOpen(false);
   }, []);
 
+  const openQuestionFromBreakdown = useCallback(
+    (qid: string, nextFilter?: ReviewFilter) => {
+      if (nextFilter) {
+        setFilter(nextFilter);
+      } else {
+        const status = itemStatusMap.get(qid);
+        if (!matchesReviewFilter(status, filter)) setFilter('all');
+      }
+      handleSelectQuestion(qid);
+      setView('question');
+    },
+    [filter, handleSelectQuestion, itemStatusMap]
+  );
+
   const jumpToQuestion = (qid: string) => {
-    const status = itemStatusMap.get(qid);
-    if (!matchesReviewFilter(status, filter)) setFilter('all');
-    handleSelectQuestion(qid);
+    openQuestionFromBreakdown(qid);
   };
 
   const handleOpenSimilarPractice = useCallback(async () => {
@@ -370,9 +395,6 @@ export function PostSubmissionReview({
     }
   };
 
-  const isWritingOnly =
-    questions.length > 0 && questions.every((q) => q.formatType === 'WRIT_TYPED_TASK');
-
   const isActiveWriting = activeQuestion?.formatType === 'WRIT_TYPED_TASK';
   const activeWritingReview = useMemo(
     () =>
@@ -424,12 +446,17 @@ export function PostSubmissionReview({
         sessionImpact.rushedMissCount > 0)
   );
   const writingFooterNav =
-    filteredQuestions.length > 1 ? (
+    filteredQuestions.length > 1 || activeQuestion ? (
       <ReviewPrevNext
         items={filteredQuestions}
         activeIndex={activeIndex}
         onSelect={handleSelectQuestion}
-        className="pt-4 mt-6 border-t border-line flex items-center justify-between gap-3"
+        className="pt-4 mt-6 border-t border-line flex flex-wrap items-center justify-between gap-2 sm:gap-3"
+        centerActions={
+          activeQuestion ? (
+            <FlagQuestionButton flagging={flagging} questionId={activeQuestion.questionId} />
+          ) : undefined
+        }
       />
     ) : null;
 
@@ -460,43 +487,33 @@ export function PostSubmissionReview({
     );
   }
 
-  return (
-    <div className="min-h-dvh min-[860px]:h-dvh min-[860px]:overflow-hidden flex flex-col bg-canvas text-ink">
-      {/* Quiet Review Top Rail */}
-      <header data-tour="review-header" className="shrink-0 relative z-30 border-b border-line bg-white px-4 sm:px-5 pt-2.5 pb-1">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-x-4 gap-y-2.5">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 min-w-0">
-            <div className="flex items-baseline gap-3">
-              <div className="font-serif-display font-normal text-[30px] leading-9 tracking-[-0.01em] text-ink tabular-nums whitespace-nowrap">
-                {totalSlots > 0 ? `${correctSlots}/${totalSlots}` : t('rev.writingSubmitted')}
-              </div>
-              {totalSlots > 0 && (
-                <span className="text-[15px] font-sans-display font-semibold text-ink tabular-nums">
-                  {accuracy}%
-                </span>
-              )}
-              <span className="text-[14px] text-ink-muted tabular-nums whitespace-nowrap">
-                {formatDurationCompact(elapsedSec, t, true)}
-              </span>
-            </div>
+  const firstQuestionId = questions[0]?.questionId;
+  const firstIncorrectId = useMemo(
+    () => questions.find((q) => itemStatusMap.get(q.questionId)?.hasIncorrect)?.questionId,
+    [questions, itemStatusMap]
+  );
 
-            {/* Filter Tabs (hidden for writing-only sessions) */}
-            {!isWritingOnly && (
-              <div data-tour="review-filters">
-                <ReviewFilterTabs filter={filter} counts={counts} onChange={handleFilterChange} />
-              </div>
+  if (view === 'breakdown' && hasBreakdownView) {
+    return (
+      <div className="min-h-dvh flex flex-col bg-canvas text-ink">
+        {/* Breakdown Top Rail */}
+        <header className="shrink-0 sticky top-0 z-30 border-b border-line bg-white px-4 sm:px-5 min-h-[60px] py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className="font-sans-display font-semibold text-[16px] leading-6 text-ink truncate">
+              {sessionTitle || t('rev.breakdownHeading')}
+            </h1>
+            {totalSlots > 0 && (
+              <span className="hidden sm:inline-flex items-baseline gap-2 text-[14px] text-ink-muted tabular-nums whitespace-nowrap">
+                <span className="font-sans-display font-semibold text-ink">
+                  {correctSlots}/{totalSlots}
+                </span>
+                <span>{accuracy}%</span>
+                <span>{formatDurationCompact(elapsedSec, t, true)}</span>
+              </span>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {onStartRepairDrill && (
-              <ReviewRepairButton
-                sessionMode={sessionMode}
-                questions={questions}
-                reviewResults={reviewResults}
-                onLaunched={onStartRepairDrill}
-              />
-            )}
             <LanguageToggle compact />
             {sessionMode === 'benchmark_exam' && onViewBenchmarks && (
               <button
@@ -522,104 +539,419 @@ export function PostSubmissionReview({
               {t('rev.backToStudio')}
             </button>
           </div>
+        </header>
+
+        <main className="flex-1 overflow-y-auto px-4 sm:px-5 py-6">
+          <div className="mx-auto max-w-[1360px] space-y-5">
+            {/* Score & Primary Actions */}
+            <section className="rounded-[20px] border border-line bg-white p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <div className="font-serif-display font-normal text-[40px] leading-[44px] tracking-[-0.015em] text-ink tabular-nums">
+                    {totalSlots > 0 ? `${correctSlots}/${totalSlots}` : t('rev.writingSubmitted')}
+                  </div>
+                  {totalSlots > 0 && (
+                    <span className="font-sans-display font-semibold text-[20px] leading-[26px] text-ink tabular-nums">
+                      {accuracy}%
+                    </span>
+                  )}
+                  <span className="text-[15px] text-ink-muted tabular-nums">
+                    {formatDurationCompact(elapsedSec, t, true)}
+                  </span>
+                </div>
+                {sessionTitle && (
+                  <p className="text-[14px] text-ink-soft">{sessionTitle}</p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {firstQuestionId && (
+                  <button
+                    type="button"
+                    onClick={() => openQuestionFromBreakdown(firstQuestionId, 'all')}
+                    className="h-11 px-5 inline-flex items-center rounded-[10px] bg-ink hover:bg-ink-hover text-white text-[14px] font-sans-display font-semibold cursor-pointer transition-tactile whitespace-nowrap"
+                  >
+                    {t('rev.reviewQuestions')}
+                  </button>
+                )}
+                {firstIncorrectId && counts.incorrect > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => openQuestionFromBreakdown(firstIncorrectId, 'incorrect')}
+                    className="h-11 px-4 inline-flex items-center rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[14px] font-sans-display font-semibold text-ink cursor-pointer transition-tactile whitespace-nowrap"
+                  >
+                    {t('rev.reviewMistakes', { count: counts.incorrect })}
+                  </button>
+                )}
+                {onStartRepairDrill && (
+                  <ReviewRepairButton
+                    sessionMode={sessionMode}
+                    questions={questions}
+                    reviewResults={reviewResults}
+                    onLaunched={onStartRepairDrill}
+                  />
+                )}
+              </div>
+            </section>
+
+            {/* Estimated NSW Selective Standing */}
+            {showSessionBenchmark && readOnlyBenchmarkEval && (
+              <section className="rounded-[20px] border border-line bg-white p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h2 className="font-sans-display font-semibold text-[16px] text-ink">
+                      {t('bm.reviewStripTitle')}
+                    </h2>
+                    <p className="text-[13px] text-ink-muted">
+                      {sessionBenchmark.writingEvaluated
+                        ? t('bench.seededFromSession')
+                        : t('bench.seededFromSessionNoWrit')}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] tabular-nums">
+                    <span className="px-3.5 py-1.5 rounded-full bg-ink text-white font-sans-display font-semibold">
+                      {readOnlyBenchmarkEval.scaledScore120.toFixed(1)} / 120
+                    </span>
+                    <span className="px-3 py-1.5 rounded-full bg-canvas border border-line text-ink-soft">
+                      {t('bench.stateRankShort', {
+                        rank: readOnlyBenchmarkEval.estimatedStateRank.toLocaleString(),
+                        pct: readOnlyBenchmarkEval.estimatedPercentile,
+                      })}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[13px] tabular-nums">
+                  {(['READ', 'MATH', 'THINK', 'WRIT'] as const).map((sec) => {
+                    const ev = readOnlyBenchmarkEval.sections[sec];
+                    return (
+                      <span
+                        key={sec}
+                        className="px-3 py-1.5 rounded-full bg-canvas border border-line text-ink"
+                      >
+                        {sectionShortLabel(sec)} {ev.score}/{ev.maxScore} ({bandShortLabel(ev.band)})
+                      </span>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Session Momentum & Pace Impact */}
+            {showImpactStrip && sessionImpact && (
+              <section className="rounded-[20px] border border-line bg-white p-5 sm:p-6">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[13px] tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 font-sans-display font-semibold text-[15px] text-ink">
+                    <Sparkles className="w-4 h-4 text-ink-soft" />
+                    <span>{t('rev.impactTitle')}</span>
+                  </span>
+                  {sessionImpact.repairsCleared > 0 && (
+                    <span className="inline-flex items-center gap-1 text-mastered-text font-medium">
+                      <Check className="w-3.5 h-3.5" aria-hidden />
+                      {t('rev.repairsCleared', { count: sessionImpact.repairsCleared })}
+                    </span>
+                  )}
+                  {(timeTrapIds.length > 0 || sessionImpact.timeTrapCount > 0) && (
+                    <PaceLinks
+                      icon={<Clock className="w-3.5 h-3.5" aria-hidden />}
+                      label={t('rev.timeTrapsLabel')}
+                      hint={t('rev.timeTrapHint')}
+                      ids={timeTrapIds}
+                      fallback={t('rev.timeTrapCount', { count: sessionImpact.timeTrapCount })}
+                      activeId={undefined}
+                      numberOf={(qid) => questionNumberById.get(qid) ?? 1}
+                      onJump={jumpToQuestion}
+                    />
+                  )}
+                  {(rushedIds.length > 0 || sessionImpact.rushedMissCount > 0) && (
+                    <PaceLinks
+                      icon={<Zap className="w-3.5 h-3.5" aria-hidden />}
+                      label={t('rev.rushedLabel')}
+                      hint={t('rev.rushedHint')}
+                      ids={rushedIds}
+                      fallback={t('rev.rushedMissCount', { count: sessionImpact.rushedMissCount })}
+                      activeId={undefined}
+                      numberOf={(qid) => questionNumberById.get(qid) ?? 1}
+                      onJump={jumpToQuestion}
+                    />
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* Wrapped Rows-of-30 Question Map */}
+            {questions.length > 0 && (
+              <section className="rounded-[20px] border border-line bg-white p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h2 className="font-sans-display font-semibold text-[16px] text-ink">
+                      {t('rev.questionsMapTitle')}
+                    </h2>
+                    <p className="text-[13px] text-ink-muted">{t('rev.questionsMapHint')}</p>
+                  </div>
+                  {!isWritingOnly && (
+                    <ReviewFilterTabs filter={filter} counts={counts} onChange={handleFilterChange} />
+                  )}
+                </div>
+
+                {filteredQuestions.length === 0 ? (
+                  <div className="py-6 text-center space-y-3">
+                    <p className="text-[14px] text-ink-soft">{t('rev.noFilteredItems', { filter })}</p>
+                    <button
+                      type="button"
+                      onClick={() => handleFilterChange('all')}
+                      className="h-11 px-4 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[14px] font-sans-display font-semibold text-ink cursor-pointer transition-tactile"
+                    >
+                      {t('rev.showAllItems')}
+                    </button>
+                  </div>
+                ) : (
+                  <ReviewItemPills
+                    items={filteredQuestions}
+                    questionNumberById={questionNumberById}
+                    itemStatusMap={itemStatusMap}
+                    activeQuestionId={undefined}
+                    onSelect={(qid) => openQuestionFromBreakdown(qid)}
+                  />
+                )}
+              </section>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const showNavigatorToggle =
+    filteredQuestions.length > 0 && !(isWritingOnly && filteredQuestions.length <= 1);
+
+  const objectiveFooterActions = activeQuestion ? (
+    <>
+      {canPractiseSimilar && (
+        <button
+          type="button"
+          disabled={Boolean(generatingSimilarForQid)}
+          onClick={() => void handleOpenSimilarPractice()}
+          className="inline-flex h-11 items-center gap-1.5 px-3 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[13px] font-sans-display font-semibold text-ink cursor-pointer whitespace-nowrap disabled:opacity-55 transition-tactile"
+        >
+          {isGeneratingCurrentSimilar ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden />
+          ) : (
+            <Repeat2 className="w-3.5 h-3.5 shrink-0" aria-hidden />
+          )}
+          <span>
+            {isGeneratingCurrentSimilar
+              ? t('similar.generating')
+              : hasCachedUnfinishedSimilar
+                ? t('similar.resumeBtn')
+                : t('similar.practiseFiveBtn')}
+          </span>
+        </button>
+      )}
+      {flashcardsEnabled && !isActiveWriting && (
+        <SaveToFlashcardsButton
+          question={activeQuestion}
+          results={reviewResults[activeQuestion.questionId] || []}
+        />
+      )}
+      <FlagQuestionButton flagging={flagging} questionId={activeQuestion.questionId} />
+    </>
+  ) : undefined;
+
+  return (
+    <div className="min-h-dvh min-[860px]:h-dvh min-[860px]:overflow-hidden flex flex-col bg-canvas text-ink">
+      {/* Quiet Review Top Rail — aligned in height and structure with Exam Browser */}
+      <header data-tour="review-header" className="shrink-0 sticky top-0 z-30 border-b border-line bg-white">
+        <div className="px-4 sm:px-5 min-h-[60px] py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-2">
+          {/* Left: Breakdown button + Question X of Y + status/dwell (or Writing mode tabs) */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
+            {hasBreakdownView && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNavOpen(false);
+                  setView('breakdown');
+                }}
+                className="inline-flex h-11 items-center gap-1.5 px-3 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[14px] font-sans-display font-medium text-ink cursor-pointer whitespace-nowrap transition-tactile shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>{t('rev.breakdownBtn')}</span>
+              </button>
+            )}
+
+            {activeQuestion && (!isActiveWriting || questions.length > 1) && (
+              <span className="font-sans-display font-semibold text-[14px] text-ink tabular-nums whitespace-nowrap">
+                {t('session.qOfTotal', {
+                  current: questionNumberById.get(activeQuestion.questionId) ?? 1,
+                  total: questions.length,
+                })}
+              </span>
+            )}
+
+            {activeQuestion && isActiveWriting ? (
+              <div data-tour="review-writing-tabs">
+                <SegmentedControl<WritingViewMode>
+                  ariaLabel={t('rev.writingMetricsTitle')}
+                  className="bg-canvas border-line"
+                  segmentClassName="px-3 min-h-11"
+                  value={writingViewMode}
+                  onChange={(nextMode) => {
+                    setWritingViewMode(nextMode);
+                    if (nextMode === 'exemplar') onReviewInteraction?.('exemplar');
+                  }}
+                  options={[
+                    { value: 'critique', label: t('rev.tabCritique') },
+                    { value: 'exemplar', label: t('rev.tabExemplar') },
+                    { value: 'prompt', label: t('rev.tabPrompt') },
+                  ]}
+                />
+              </div>
+            ) : activeQuestion ? (
+              <>
+                {activeStatus && <ObjectiveStatusChip status={activeStatus} />}
+                {typeof activeDwellSec === 'number' && activeDwellSec > 0 && (
+                  <span data-tour="review-dwell" className="inline-flex items-center gap-2 whitespace-nowrap">
+                    {activePaceFlag && (
+                      <span
+                        title={activePaceFlag === 'time_trap' ? t('rev.timeTrapHint') : t('rev.rushedHint')}
+                        className="inline-flex h-7 items-center gap-1 rounded-full border border-ink bg-white px-2.5 text-[13px] font-sans-display font-semibold text-ink"
+                      >
+                        {activePaceFlag === 'time_trap' ? (
+                          <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                        ) : (
+                          <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                        )}
+                        {activePaceFlag === 'time_trap' ? t('rev.timeTrapBadge') : t('rev.rushedBadge')}
+                      </span>
+                    )}
+                    <span
+                      className={`inline-flex items-center gap-1 text-[13px] font-medium tabular-nums ${
+                        activePaceFlag ? 'text-ink' : 'text-ink-muted'
+                      }`}
+                    >
+                      {!activePaceFlag && <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden />}
+                      {t('rev.questionDwell', {
+                        spent: formatDurationCompact(activeDwellSec, t),
+                        target: formatDurationCompact(activeTargetSec || 60, t),
+                      })}
+                    </span>
+                  </span>
+                )}
+              </>
+            ) : null}
+          </div>
+
+          {/* Right: Filter tabs, Navigator toggle, Language, Back to studio */}
+          <div className="flex flex-wrap lg:flex-nowrap items-center justify-end gap-2 ml-auto">
+            {!isWritingOnly && (
+              <div data-tour="review-filters">
+                <ReviewFilterTabs filter={filter} counts={counts} onChange={handleFilterChange} />
+              </div>
+            )}
+
+            {showNavigatorToggle && (
+              <button
+                type="button"
+                onClick={() => setNavOpen((v) => !v)}
+                aria-expanded={navOpen}
+                aria-controls={REVIEW_NAVIGATOR_ID}
+                aria-label={t('session.navigator')}
+                className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 px-3 rounded-[10px] border text-[14px] font-sans-display font-medium cursor-pointer whitespace-nowrap transition-tactile ${
+                  navOpen
+                    ? 'border-ink bg-canvas text-ink'
+                    : 'border-line-strong bg-white hover:bg-canvas text-ink'
+                }`}
+              >
+                <Grid className="w-4 h-4" />
+                <span className="hidden xl:inline">{t('session.navigator')}</span>
+                <ChevronDown
+                  className={`w-4 h-4 opacity-70 transition-transform ${navOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+            )}
+
+            <span className="hidden sm:inline-flex">
+              <LanguageToggle compact />
+            </span>
+
+            <button
+              type="button"
+              onClick={onDoneHome}
+              className="h-11 px-4 inline-flex items-center rounded-[10px] bg-ink hover:bg-ink-hover text-white text-[14px] font-sans-display font-semibold cursor-pointer transition-tactile whitespace-nowrap"
+            >
+              {t('rev.backToStudio')}
+            </button>
+          </div>
         </div>
 
-        {/* Item Selector Pills (hidden for single-task writing sprints) */}
-        {filteredQuestions.length > 0 && !(isWritingOnly && filteredQuestions.length <= 1) && (
-          <div className="mt-1">
-            <ReviewItemPills
-              items={filteredQuestions}
-              questionNumberById={questionNumberById}
-              itemStatusMap={itemStatusMap}
-              activeQuestionId={activeQuestion?.questionId}
-              onSelect={handleSelectQuestion}
-            />
+        {/* Thin 6px progress overview (mirrors Exam Browser's ExamProgressStrip) */}
+        {showNavigatorToggle && (
+          <ReviewProgressStrip
+            items={filteredQuestions}
+            itemStatusMap={itemStatusMap}
+            activeQuestionId={activeQuestion?.questionId}
+          />
+        )}
+
+        {/* Collapsible rows-of-30 Navigator drawer (aligned with Test's SessionNavigatorDrawer) */}
+        {navOpen && showNavigatorToggle && (
+          <div
+            id={REVIEW_NAVIGATOR_ID}
+            role="region"
+            aria-label={t('session.navigator')}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return;
+              e.preventDefault();
+              e.stopPropagation();
+              setNavOpen(false);
+              document.querySelector<HTMLElement>(`[aria-controls="${REVIEW_NAVIGATOR_ID}"]`)?.focus();
+            }}
+            className="border-t border-line bg-canvas px-4 sm:px-5 py-4"
+          >
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-ink-soft">
+                <span className="font-medium tabular-nums">
+                  {totalSlots > 0 ? `${correctSlots}/${totalSlots} (${accuracy}%)` : t('rev.writingSubmitted')}
+                </span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-[4px] bg-mastered-bg ring-1 ring-mastered-text/40" /> {t('ws.correct')}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-[4px] bg-repair-bg ring-1 ring-repair-text/40" /> {isZh ? '错题' : 'Incorrect'}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-[4px] bg-track" /> {t('ws.unanswered')}
+                  </span>
+                </div>
+              </div>
+              <ReviewItemPills
+                items={filteredQuestions}
+                questionNumberById={questionNumberById}
+                itemStatusMap={itemStatusMap}
+                activeQuestionId={activeQuestion?.questionId}
+                onSelect={handleSelectQuestion}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* On-demand inline flag form or similar-practice error (0px when idle) */}
+        {activeQuestion && (similarError || flagging.flaggingQid === activeQuestion.questionId) && (
+          <div className="border-t border-line bg-canvas px-4 sm:px-5 py-2">
+            {similarError && (
+              <div
+                role="alert"
+                className="px-3 py-2 rounded-[10px] bg-repair-bg text-repair-text text-[13px] font-medium"
+              >
+                {similarError}
+              </div>
+            )}
+            <FlagQuestionModal flagging={flagging} questionId={activeQuestion.questionId} />
           </div>
         )}
       </header>
-
-      {/* Session Momentum & Pace Impact Strip */}
-      {showImpactStrip && sessionImpact && (
-        <div className="shrink-0 border-b border-line bg-canvas px-4 sm:px-5 py-2.5">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] tabular-nums">
-            <span className="inline-flex items-center gap-1.5 font-sans-display font-semibold text-ink">
-              <Sparkles className="w-4 h-4 text-ink-soft" />
-              <span>{t('rev.impactTitle')}</span>
-            </span>
-            {sessionImpact.repairsCleared > 0 && (
-              <span className="inline-flex items-center gap-1 text-mastered-text font-medium">
-                <Check className="w-3.5 h-3.5" aria-hidden />
-                {t('rev.repairsCleared', { count: sessionImpact.repairsCleared })}
-              </span>
-            )}
-            {(timeTrapIds.length > 0 || sessionImpact.timeTrapCount > 0) && (
-              <PaceLinks
-                icon={<Clock className="w-3.5 h-3.5" aria-hidden />}
-                label={t('rev.timeTrapsLabel')}
-                hint={t('rev.timeTrapHint')}
-                ids={timeTrapIds}
-                fallback={t('rev.timeTrapCount', { count: sessionImpact.timeTrapCount })}
-                activeId={activeQuestion?.questionId}
-                numberOf={(qid) => questionNumberById.get(qid) ?? 1}
-                onJump={jumpToQuestion}
-              />
-            )}
-            {(rushedIds.length > 0 || sessionImpact.rushedMissCount > 0) && (
-              <PaceLinks
-                icon={<Zap className="w-3.5 h-3.5" aria-hidden />}
-                label={t('rev.rushedLabel')}
-                hint={t('rev.rushedHint')}
-                ids={rushedIds}
-                fallback={t('rev.rushedMissCount', { count: sessionImpact.rushedMissCount })}
-                activeId={activeQuestion?.questionId}
-                numberOf={(qid) => questionNumberById.get(qid) ?? 1}
-                onJump={jumpToQuestion}
-              />
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Read-only Benchmark Standing Summary (for full mocks & benchmark exams) */}
-      {showSessionBenchmark && readOnlyBenchmarkEval && (
-        <div className="shrink-0 border-b border-line bg-canvas px-4 sm:px-5 py-3">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <div className="font-sans-display font-semibold text-[14px] text-ink">
-                {t('bm.reviewStripTitle')}
-              </div>
-              <div className="text-[13px] text-ink-muted">
-                {sessionBenchmark.writingEvaluated
-                  ? t('bench.seededFromSession')
-                  : t('bench.seededFromSessionNoWrit')}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-[13px] tabular-nums">
-              <span className="px-3 py-1 rounded-full bg-ink text-white font-sans-display font-semibold">
-                {readOnlyBenchmarkEval.scaledScore120.toFixed(1)} / 120
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-white border border-line text-ink-soft">
-                {t('bench.stateRankShort', {
-                  rank: readOnlyBenchmarkEval.estimatedStateRank.toLocaleString(),
-                  pct: readOnlyBenchmarkEval.estimatedPercentile,
-                })}
-              </span>
-              {(['READ', 'MATH', 'THINK', 'WRIT'] as const).map((sec) => {
-                const ev = readOnlyBenchmarkEval.sections[sec];
-                return (
-                  <span
-                    key={sec}
-                    className="px-2.5 py-1 rounded-full bg-white border border-line text-ink"
-                  >
-                    {sectionShortLabel(sec)} {ev.score}/{ev.maxScore} ({bandShortLabel(ev.band)})
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Main Review Workspace */}
       {filteredQuestions.length === 0 ? (
@@ -640,117 +972,6 @@ export function PostSubmissionReview({
         </main>
       ) : activeQuestion ? (
         <div className="flex-1 min-h-0 flex flex-col">
-          {/* Item Flag & Status Strip */}
-          <div className="shrink-0 border-b border-line bg-canvas px-4 sm:px-5 py-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[13px]">
-              <div className="flex flex-wrap items-center gap-2.5 min-h-11">
-                {(!isActiveWriting || questions.length > 1) && (
-                  <span className="font-sans-display font-semibold text-[14px] text-ink tabular-nums">
-                    {t('session.qOfTotal', {
-                      current: questionNumberById.get(activeQuestion.questionId) ?? 1,
-                      total: questions.length,
-                    })}
-                  </span>
-                )}
-                {isActiveWriting ? (
-                  <div data-tour="review-writing-tabs">
-                    <SegmentedControl<WritingViewMode>
-                      ariaLabel={t('rev.writingMetricsTitle')}
-                      className="bg-white border-line"
-                      segmentClassName="px-3 min-h-11"
-                      value={writingViewMode}
-                      onChange={(nextMode) => {
-                        setWritingViewMode(nextMode);
-                        if (nextMode === 'exemplar') onReviewInteraction?.('exemplar');
-                      }}
-                      options={[
-                        { value: 'critique', label: t('rev.tabCritique') },
-                        { value: 'exemplar', label: t('rev.tabExemplar') },
-                        { value: 'prompt', label: t('rev.tabPrompt') },
-                      ]}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    {activeStatus && <ObjectiveStatusChip status={activeStatus} />}
-                    {typeof activeDwellSec === 'number' && activeDwellSec > 0 && (
-                      <span data-tour="review-dwell" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {activePaceFlag && (
-                          <span className="inline-flex h-7 items-center gap-1 rounded-full border border-ink bg-white px-2.5 text-[13px] font-sans-display font-semibold text-ink">
-                            {activePaceFlag === 'time_trap' ? (
-                              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                            ) : (
-                              <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                            )}
-                            {activePaceFlag === 'time_trap' ? t('rev.timeTrapBadge') : t('rev.rushedBadge')}
-                          </span>
-                        )}
-                        <span
-                          className={`inline-flex items-center gap-1 text-[13px] font-medium tabular-nums ${
-                            activePaceFlag ? 'text-ink' : 'text-ink-muted'
-                          }`}
-                        >
-                          {!activePaceFlag && <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden />}
-                          {t('rev.questionDwell', {
-                            spent: formatDurationCompact(activeDwellSec, t),
-                            target: formatDurationCompact(activeTargetSec || 60, t),
-                          })}
-                        </span>
-                        {activePaceFlag && (
-                          <span className="hidden sm:inline text-[13px] text-ink-muted">
-                            {activePaceFlag === 'time_trap' ? t('rev.timeTrapHint') : t('rev.rushedHint')}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {canPractiseSimilar && (
-                  <button
-                    type="button"
-                    disabled={Boolean(generatingSimilarForQid)}
-                    onClick={() => void handleOpenSimilarPractice()}
-                    className="inline-flex h-11 items-center gap-1.5 px-3.5 rounded-[10px] border border-line-strong bg-white hover:bg-canvas text-[14px] font-sans-display font-semibold text-ink cursor-pointer whitespace-nowrap disabled:opacity-55 transition-tactile"
-                  >
-                    {isGeneratingCurrentSimilar ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden />
-                    ) : (
-                      <Repeat2 className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                    )}
-                    <span>
-                      {isGeneratingCurrentSimilar
-                        ? t('similar.generating')
-                        : hasCachedUnfinishedSimilar
-                          ? t('similar.resumeBtn')
-                          : t('similar.practiseFiveBtn')}
-                    </span>
-                  </button>
-                )}
-                {flashcardsEnabled && !isActiveWriting && (
-                  <SaveToFlashcardsButton
-                    question={activeQuestion}
-                    results={reviewResults[activeQuestion.questionId] || []}
-                  />
-                )}
-                <FlagQuestionButton flagging={flagging} questionId={activeQuestion.questionId} />
-              </div>
-            </div>
-
-            {similarError && (
-              <div
-                role="alert"
-                className="mt-1.5 px-3 py-2 rounded-[10px] bg-repair-bg text-repair-text text-[13px] font-medium"
-              >
-                {similarError}
-              </div>
-            )}
-
-            <FlagQuestionModal flagging={flagging} questionId={activeQuestion.questionId} />
-          </div>
-
           {isActiveWriting ? (
             <WritingReviewSection
               question={activeQuestion}
@@ -785,7 +1006,8 @@ export function PostSubmissionReview({
                   items={filteredQuestions}
                   activeIndex={activeIndex}
                   onSelect={handleSelectQuestion}
-                  className="flex items-center justify-between gap-3"
+                  className="flex flex-wrap items-center justify-between gap-2 sm:gap-3"
+                  centerActions={objectiveFooterActions}
                 />
               }
             />

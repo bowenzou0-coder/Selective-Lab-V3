@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Layers, Minus, X, XCircle } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import type { MarkingResult, StudentQuestionView } from '../../../shared/contracts';
@@ -20,8 +20,8 @@ export function matchesReviewFilter(status: ItemStatus | undefined, filter: Revi
 }
 
 /**
- * Up to ~90 item pills; memoized so typing in the flag form or toggling essay markers
- * does not re-render the whole strip.
+ * Wrapped grid of item pills (up to 30 per row on iPad landscape, matching Test's QuestionNavigator).
+ * Memoized so typing in the flag form or toggling essay markers does not re-render the grid.
  */
 export const ReviewItemPills = memo(function ReviewItemPills({
   items,
@@ -37,16 +37,9 @@ export const ReviewItemPills = memo(function ReviewItemPills({
   onSelect: (questionId: string) => void;
 }) {
   const { t, isZh } = useI18n();
-  const stripRef = useRef<HTMLDivElement>(null);
-
-  // Keep the current pill in view when the selection moves (keyboard, Next, filters).
-  useEffect(() => {
-    const active = stripRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
-    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [activeQuestionId, items]);
 
   return (
-    <div ref={stripRef} className="flex flex-nowrap items-center overflow-x-auto overscroll-x-contain [scrollbar-width:thin] -mx-1 px-1">
+    <div className="flex flex-wrap items-center max-w-[1320px] -mx-1">
       {items.map((q) => {
         const globalNum = questionNumberById.get(q.questionId) ?? 1;
         const st = itemStatusMap.get(q.questionId);
@@ -65,7 +58,7 @@ export const ReviewItemPills = memo(function ReviewItemPills({
             className="group shrink-0 size-11 inline-flex items-center justify-center cursor-pointer"
           >
             <span
-              className={`relative inline-flex h-[30px] w-[30px] items-center justify-center rounded-[8px] font-sans-display text-[13px] font-semibold tabular-nums transition-tactile ${
+              className={`relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-[8px] font-sans-display text-[13px] font-semibold tabular-nums transition-tactile ${
                 outcome === 'unanswered'
                   ? 'bg-track text-ink-soft'
                   : outcome === 'incorrect'
@@ -85,6 +78,38 @@ export const ReviewItemPills = memo(function ReviewItemPills({
             </span>
           </button>
         );
+      })}
+    </div>
+  );
+});
+
+/**
+ * Thin 6px read-only overview under the review header, mirroring Test's ExamProgressStrip:
+ * green = correct, red = incorrect, track = unanswered, ink = current.
+ */
+export const ReviewProgressStrip = memo(function ReviewProgressStrip({
+  items,
+  itemStatusMap,
+  activeQuestionId,
+}: {
+  items: StudentQuestionView[];
+  itemStatusMap: Map<string, ItemStatus>;
+  activeQuestionId: string | undefined;
+}) {
+  if (items.length < 2) return null;
+  return (
+    <div aria-hidden="true" data-testid="review-progress-strip" className="flex gap-[3px] px-4 sm:px-5 pb-2.5">
+      {items.map((q) => {
+        const st = itemStatusMap.get(q.questionId);
+        const isCurrent = q.questionId === activeQuestionId;
+        const tone = isCurrent
+          ? 'bg-ink'
+          : st?.hasUnanswered
+            ? 'bg-track'
+            : st?.hasIncorrect
+              ? 'bg-repair'
+              : 'bg-mastered';
+        return <span key={q.questionId} className={`h-1.5 min-w-1 max-w-10 flex-1 rounded-full ${tone}`} />;
       })}
     </div>
   );
@@ -161,17 +186,19 @@ export function ObjectiveStatusChip({ status }: { status: ItemStatus }) {
   );
 }
 
-/** Previous / next item buttons under the review workspace. */
+/** Previous / next item buttons under the review workspace, with optional centered item actions. */
 export function ReviewPrevNext({
   items,
   activeIndex,
   onSelect,
   className,
+  centerActions,
 }: {
   items: StudentQuestionView[];
   activeIndex: number;
   onSelect: (questionId: string) => void;
   className: string;
+  centerActions?: ReactNode;
 }) {
   const { t } = useI18n();
   return (
@@ -185,6 +212,11 @@ export function ReviewPrevNext({
         <ArrowLeft className="w-4 h-4" />
         <span>{t('rev.previousItem')}</span>
       </button>
+      {centerActions && (
+        <div className="order-last sm:order-none w-full sm:w-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+          {centerActions}
+        </div>
+      )}
       <button
         type="button"
         disabled={activeIndex >= items.length - 1}

@@ -3,7 +3,7 @@ import { useI18n } from '../i18n';
 import { createPortal } from 'react-dom';
 import { ImageOff, Maximize2, X } from 'lucide-react';
 import type { VisualSpec } from '../../shared/contracts';
-import { normalizeSvgFonts } from '../../shared/svgFonts';
+import { ensureSvgIntrinsicSize, normalizeSvgFonts } from '../../shared/svgFonts';
 import { useFocusTrap } from './ui/focusTrap';
 
 // Admin-authored SVG only; strip anything executable and normalize diagram fonts to Anthropic faces.
@@ -14,7 +14,7 @@ function sanitizeSvg(markup: string): string {
     .replace(/<(iframe|object|embed)\b[^>]*\/?>/gi, '')
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/javascript:/gi, '');
-  return normalizeSvgFonts(safe);
+  return ensureSvgIntrinsicSize(normalizeSvgFonts(safe));
 }
 
 interface VisualRendererProps {
@@ -60,14 +60,12 @@ export const VisualRenderer = memo(function VisualRenderer({
               isOptionTile
                 ? 'visual-svg-host w-full h-full flex items-center justify-center [&_svg]:max-h-full [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-full'
                 : isFlashcard
-                  ? `visual-svg-host flex justify-center cursor-zoom-in ${
-                      compact
-                        ? '[&_svg]:max-h-[150px] [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-auto'
-                        : '[&_svg]:max-h-[210px] sm:[&_svg]:max-h-[235px] [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-auto'
+                  ? `visual-svg-host cursor-zoom-in [&_svg]:block [&_svg]:mx-auto [&_svg]:max-w-full [&_svg]:h-auto ${
+                      compact ? '[&_svg]:max-h-[150px]' : '[&_svg]:max-h-[210px] sm:[&_svg]:max-h-[235px]'
                     }`
                   : isCompact
-                    ? 'visual-svg-host flex justify-center overflow-hidden max-h-28 [&_svg]:max-h-28 [&_svg]:max-w-full [&_svg]:w-auto [&_svg]:h-auto'
-                    : 'visual-svg-host flex justify-center overflow-x-auto [&_svg]:max-w-full [&_svg]:max-h-[42dvh] [&_svg]:w-auto [&_svg]:h-auto'
+                    ? 'visual-svg-host overflow-hidden max-h-28 [&_svg]:block [&_svg]:mx-auto [&_svg]:max-h-28 [&_svg]:max-w-full [&_svg]:h-auto'
+                    : 'visual-svg-host overflow-x-auto [&_svg]:block [&_svg]:mx-auto [&_svg]:max-w-full [&_svg]:max-h-[42dvh] [&_svg]:h-auto'
             }
             role="img"
             aria-label={visual.altText}
@@ -242,7 +240,7 @@ export const VisualRenderer = memo(function VisualRenderer({
               </div>
               {visual.visualType === 'inline_svg' && visual.svgMarkup && (
                 <div
-                  className="visual-svg-host flex justify-center [&_svg]:w-full [&_svg]:max-h-[70vh]"
+                  className="visual-svg-host [&_svg]:block [&_svg]:mx-auto [&_svg]:w-full [&_svg]:h-auto [&_svg]:max-h-[70vh]"
                   dangerouslySetInnerHTML={safeSvg}
                 />
               )}
